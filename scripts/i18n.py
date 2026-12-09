@@ -421,8 +421,9 @@ def main(argv=None):
             header, catalog, sizes = render(locales)
             HEADER.parent.mkdir(parents=True, exist_ok=True)
             CATALOG.parent.mkdir(parents=True, exist_ok=True)
-            HEADER.write_text(header, encoding="utf-8")
-            CATALOG.write_text(catalog, encoding="utf-8")
+            # newline: keep LF on every platform, like the checked-in files (text mode on Windows writes CRLF).
+            HEADER.write_text(header, encoding="utf-8", newline="\n")
+            CATALOG.write_text(catalog, encoding="utf-8", newline="\n")
             for code, (text, offsets) in sizes.items():
                 print(f"{code}: {text} bytes of text, {offsets} bytes of offsets")
         elif args.command == "check":

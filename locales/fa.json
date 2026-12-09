@@ -1,0 +1,4610 @@
+{
+    "schema": 1,
+    "language": {
+        "code": "fa",
+        "name": "فارسی",
+        "english": "Persian"
+    },
+    "strings": {
+        "acquisition_title": {
+            "full": "نمونه‌برداری"
+        },
+        "adc_codes": {
+            "full": "{value} کد"
+        },
+        "adjustment_for_run": {
+            "full": "{parameter} برای RUN"
+        },
+        "always_on": {
+            "full": "همیشه روشن"
+        },
+        "amplitude": {
+            "full": "دامنه"
+        },
+        "amplitude_clamped": {
+            "full": "دامنه به حد شکل محدود شد"
+        },
+        "amplitude_nominal": {
+            "full": "{amplitude} V (بیشینه {maximum}) اسمی"
+        },
+        "analog_layout_title": {
+            "full": "چیدمان آنالوگ"
+        },
+        "analog_zero": {
+            "full": "صفر آنالوگ"
+        },
+        "analyze_bode": {
+            "full": "بود (FRA)"
+        },
+        "analyze_center_channels": {
+            "full": "مرکز کردن کانال‌ها"
+        },
+        "analyze_colors": {
+            "full": "رنگ‌ها"
+        },
+        "analyze_cursors": {
+            "full": "نشانگرها"
+        },
+        "analyze_decoder": {
+            "full": "دیکودر"
+        },
+        "analyze_display": {
+            "full": "نمایش"
+        },
+        "analyze_layout": {
+            "full": "چیدمان"
+        },
+        "analyze_rearm_single": {
+            "full": "بازآماده‌سازی تکی"
+        },
+        "analyze_reset_pan": {
+            "full": "بازنشانی جابه‌جایی"
+        },
+        "analyze_save_csv": {
+            "full": "ذخیره CSV.gz شکل موج"
+        },
+        "analyze_save_raw": {
+            "full": "ذخیره RAW.gz شکل موج"
+        },
+        "analyze_spectrum": {
+            "full": "طیف FFT"
+        },
+        "analyze_spectrum_settings": {
+            "full": "تنظیمات FFT"
+        },
+        "analyze_title": {
+            "full": "تحلیل"
+        },
+        "analyze_trigger_midpoint": {
+            "full": "تریگر 50%"
+        },
+        "appearance_all_reset": {
+            "full": "همه عناصر به پایه بازنشانی شدند"
+        },
+        "appearance_default": {
+            "full": "پیش‌فرض"
+        },
+        "appearance_element": {
+            "full": "عنصر"
+        },
+        "appearance_element_reset": {
+            "full": "عنصر به پایه بازنشانی شد"
+        },
+        "appearance_font": {
+            "full": "قلم"
+        },
+        "appearance_reset_all": {
+            "full": "بازنشانی همه"
+        },
+        "appearance_reset_element": {
+            "full": "بازنشانی عنصر"
+        },
+        "appearance_scheme": {
+            "full": "طرح رنگ"
+        },
+        "appearance_style": {
+            "full": "سبک"
+        },
+        "arbitrary_dac_codes": {
+            "full": "کدهای DAC"
+        },
+        "arbitrary_dac_codes_detail": {
+            "full": "AWG: کدهای DAC شکل موج 0-4095"
+        },
+        "arbitrary_module_codes": {
+            "full": "کدهای 8 بیتی"
+        },
+        "arbitrary_module_codes_detail": {
+            "full": "AWG: کدهای 0-4095 به‌صورت بایت ماژول 0-255 ارسال می‌شوند"
+        },
+        "archived_gain": {
+            "full": "بهره"
+        },
+        "archived_interleave": {
+            "full": "میان‌آمیزی"
+        },
+        "archived_pwm": {
+            "full": "PWM"
+        },
+        "archived_zero": {
+            "full": "صفر"
+        },
+        "auto": {
+            "full": "خودکار"
+        },
+        "auto_key_classic": {
+            "full": "کلاسیک: نگه‌داشتن برای تنظیم"
+        },
+        "auto_key_quick": {
+            "full": "سریع: ضربه برای تنظیم"
+        },
+        "auto_offset_keep_zero": {
+            "full": "حفظ 0 V"
+        },
+        "awg_code_above": {
+            "full": "کد بیشتر از 4095"
+        },
+        "awg_fewer_than2": {
+            "full": "کمتر از 2 کد"
+        },
+        "awg_fewer_than20": {
+            "full": "کمتر از 20 کد"
+        },
+        "awg_file": {
+            "full": "فایل AWG"
+        },
+        "awg_file_points": {
+            "full": "{file}، {points} نقطه"
+        },
+        "awg_file_too_large": {
+            "full": "فایل بزرگ‌تر از 64 KiB"
+        },
+        "awg_files_title": {
+            "full": "فایل‌های AWG"
+        },
+        "awg_line_error": {
+            "full": "سطر {line}: {reason}"
+        },
+        "awg_line_too_long": {
+            "full": "سطر بیش از حد طولانی"
+        },
+        "awg_loaded": {
+            "full": "{file} بارگذاری شد: {points} نقطه"
+        },
+        "awg_loading": {
+            "full": "در حال بارگذاری {file}..."
+        },
+        "awg_memory_taken": {
+            "full": "حافظه شکل موج پر است"
+        },
+        "awg_more_than1024": {
+            "full": "بیش از 1024 کد"
+        },
+        "awg_more_than255": {
+            "full": "بیش از 255 کد"
+        },
+        "awg_none": {
+            "full": "هیچ‌کدام: MENU برای بارگذاری"
+        },
+        "awg_not_code": {
+            "full": "کد 0-4095 نیست"
+        },
+        "awg_not_loaded": {
+            "full": "بارگذاری نشد: {reason}"
+        },
+        "awg_not_text": {
+            "full": "فایل متنی نیست"
+        },
+        "awg_usb_points": {
+            "full": "داده USB، {points} نقطه"
+        },
+        "back": {
+            "full": "بازگشت"
+        },
+        "basis_record": {
+            "full": "رکورد کامل (همه نقاط)"
+        },
+        "basis_screen": {
+            "full": "صفحه (پنجره دید، سریع)"
+        },
+        "battery_charging": {
+            "full": "CHG"
+        },
+        "battery_icon": {
+            "full": "آیکون"
+        },
+        "battery_percent": {
+            "full": "درصد"
+        },
+        "battery_volts": {
+            "full": "ولت"
+        },
+        "block_buttons": {
+            "full": "دکمه‌ها"
+        },
+        "block_dial": {
+            "full": "دیال"
+        },
+        "block_frequency": {
+            "full": "فرکانس"
+        },
+        "block_measurements": {
+            "full": "اندازه‌گیری‌ها"
+        },
+        "block_preview": {
+            "full": "پیش‌نمایش"
+        },
+        "block_reading": {
+            "full": "قرائت"
+        },
+        "block_waveform": {
+            "full": "شکل موج"
+        },
+        "bode_above_nyquist": {
+            "full": "فراتر از نایکوییست",
+            "short": "بالای نایکوییست",
+            "compact": "آلیاس"
+        },
+        "bode_at": {
+            "full": "در {frequency}"
+        },
+        "bode_averages": {
+            "full": "میانگین‌ها"
+        },
+        "bode_bandwidth": {
+            "full": "پهنای باند"
+        },
+        "bode_centre_gain": {
+            "full": "بهره {name}"
+        },
+        "bode_centre_gain_f0": {
+            "full": "بهره {name} در f0"
+        },
+        "bode_centre_kind": {
+            "full": "{name} {kind}"
+        },
+        "bode_clip_ch1": {
+            "full": "CH1 بریده شد",
+            "short": "CH1 بریده",
+            "compact": "برش CH1"
+        },
+        "bode_clip_ch2": {
+            "full": "CH2 بریده شد",
+            "short": "CH2 بریده",
+            "compact": "برش CH2"
+        },
+        "bode_csv_cancelled_shutdown": {
+            "full": "FRA CSV لغو شد: خاموشی"
+        },
+        "bode_csv_not_saved": {
+            "full": "CSV بود ذخیره نشد: {reason}"
+        },
+        "bode_csv_saved": {
+            "full": "CSV بود ذخیره شد: {path}"
+        },
+        "bode_custom_high": {
+            "full": "کد سفارشی بالا"
+        },
+        "bode_custom_low": {
+            "full": "کد سفارشی پایین"
+        },
+        "bode_cutoff_high": {
+            "full": "قطع بالا -3 dB"
+        },
+        "bode_cutoff_low": {
+            "full": "قطع پایین -3 dB"
+        },
+        "bode_done": {
+            "full": "انجام شد"
+        },
+        "bode_drive": {
+            "full": "درایو"
+        },
+        "bode_drive_custom": {
+            "full": "درایو {drive}: سینوسی، کدهای DAC {low}-{high}"
+        },
+        "bode_drive_from_generator": {
+            "full": "GEN: {level}"
+        },
+        "bode_drive_generator_level": {
+            "full": "درایو از GEN: سینوسی، سطح {level}"
+        },
+        "bode_drive_level": {
+            "full": "درایو: سینوسی، سطح {level}"
+        },
+        "bode_drive_module": {
+            "full": "درایو از GEN: سینوسی، {amplitude} (اسمی ماژول)"
+        },
+        "bode_ended_all": {
+            "full": "{word}: {valid}/{measured} معتبر"
+        },
+        "bode_ended_part": {
+            "full": "{word} {measured}/{count}، {valid} معتبر"
+        },
+        "bode_fail": {
+            "full": "ناموفق"
+        },
+        "bode_few_cycles": {
+            "full": "چرخه‌های خیلی کم",
+            "short": "چرخه‌ها کم",
+            "compact": "چرخه کم"
+        },
+        "bode_fewer_averages": {
+            "full": "میانگین کمتر"
+        },
+        "bode_from_generator": {
+            "full": "از GEN"
+        },
+        "bode_gain": {
+            "full": "بهره"
+        },
+        "bode_gain_margin": {
+            "full": "حاشیه بهره"
+        },
+        "bode_header_gain": {
+            "full": "بهره dB"
+        },
+        "bode_header_phase": {
+            "full": "فاز {degree}"
+        },
+        "bode_incomplete": {
+            "full": "رکورد ناقص",
+            "short": "ناتمام",
+            "compact": "ناقص"
+        },
+        "bode_index_invalid": {
+            "full": "#{index} نامعتبر: {reason}"
+        },
+        "bode_low_ch2": {
+            "full": "CH2 کم"
+        },
+        "bode_measuring_first": {
+            "full": "اندازه‌گیری نقطه اول"
+        },
+        "bode_no_capture": {
+            "full": "بدون گرفتن داده",
+            "short": "بدون ضبط",
+            "compact": "بی‌ضبط"
+        },
+        "bode_no_points": {
+            "full": "نقطه‌ای نیست: F1 اجرا"
+        },
+        "bode_no_reference": {
+            "full": "بدون مرجع CH1",
+            "short": "بی مرجع CH1",
+            "compact": "بی مرجع"
+        },
+        "bode_no_run": {
+            "full": "هنوز اجرا نشده: F1 اجرا"
+        },
+        "bode_no_tone": {
+            "full": "بدون تون"
+        },
+        "bode_notch": {
+            "full": "ناچ"
+        },
+        "bode_notch_width": {
+            "full": "عرض ناچ"
+        },
+        "bode_notch_word": {
+            "full": "ناچ"
+        },
+        "bode_partial_average": {
+            "full": "میانگین جزئی"
+        },
+        "bode_peak": {
+            "full": "قله"
+        },
+        "bode_peak_word": {
+            "full": "قله"
+        },
+        "bode_phase": {
+            "full": "فاز"
+        },
+        "bode_phase_margin": {
+            "full": "حاشیه فاز"
+        },
+        "bode_plot": {
+            "full": "نمودار"
+        },
+        "bode_point_invalid": {
+            "full": "#{index}  {frequency}  نامعتبر: {reason}"
+        },
+        "bode_point_weak": {
+            "full": "#{index}  {frequency}  {gain} dB  فاز {none}  CH2 کم"
+        },
+        "bode_points_per_decade": {
+            "full": "نقطه/دهه"
+        },
+        "bode_results": {
+            "full": "نتایج"
+        },
+        "bode_rule_margins": {
+            "full": "حاشیه‌ها: کوچک‌ترین؛ -- هیچ‌کدام مجاز نیست"
+        },
+        "bode_rule_notch": {
+            "full": "-3 dB: باند عبور هر طرف، از ناچ"
+        },
+        "bode_rule_peak": {
+            "full": "-3 dB: نزدیک‌ترین در هر طرف قله"
+        },
+        "bode_run_averages": {
+            "full": "، میانگین {count}"
+        },
+        "bode_run_line": {
+            "full": "اجرا {start}-{stop}، {density}/دهه، تثبیت {settle} ms"
+        },
+        "bode_run_sweep": {
+            "full": "اجرای جاروب"
+        },
+        "bode_save_csv": {
+            "full": "ذخیره CSV"
+        },
+        "bode_settle": {
+            "full": "تثبیت"
+        },
+        "bode_show_plot": {
+            "full": "نمایش نمودار"
+        },
+        "bode_start": {
+            "full": "شروع"
+        },
+        "bode_stop": {
+            "full": "توقف"
+        },
+        "bode_stopped": {
+            "full": "متوقف"
+        },
+        "bode_sweep_progress": {
+            "full": "جاروب {measured}/{count}"
+        },
+        "bode_table_gain": {
+            "full": "بهره dB"
+        },
+        "bode_table_phase": {
+            "full": "فاز {degree}"
+        },
+        "bode_uncalibrated": {
+            "full": "کالیبراسیون نشده",
+            "short": "کالیبره نشده",
+            "compact": "بی‌کالیبره"
+        },
+        "boot_guard_not_confirmed": {
+            "full": "شروع 360 MHz تأیید نشد؛ 200 MHz فعال است"
+        },
+        "boot_guard_not_confirmed_saved": {
+            "full": "شروع 360 MHz تأیید نشد؛ حالت اجرا روی 200 MHz تنظیم شد"
+        },
+        "boot_guard_unavailable": {
+            "full": "360 MHz شروع نشد: boot guard در دسترس نیست؛ 200 MHz فعال است"
+        },
+        "cal_calibration_disk_unavailable": {
+            "full": "دیسک کالیبراسیون در دسترس نیست"
+        },
+        "cal_cannot_preserve_invalid_gain_json": {
+            "full": "حفظ JSON بهره نامعتبر ممکن نیست"
+        },
+        "cal_cannot_preserve_invalid_hardware_zero_json": {
+            "full": "حفظ JSON صفر سخت‌افزار نامعتبر ممکن نیست"
+        },
+        "cal_cannot_preserve_invalid_interleave_json": {
+            "full": "حفظ JSON میان‌آمیزی نامعتبر ممکن نیست"
+        },
+        "cal_cannot_preserve_invalid_zero_json": {
+            "full": "حفظ JSON صفر نامعتبر ممکن نیست"
+        },
+        "cal_cannot_read_gain_json": {
+            "full": "خواندن JSON بهره ممکن نیست"
+        },
+        "cal_cannot_read_hardware_zero_json": {
+            "full": "خواندن JSON صفر سخت‌افزار ممکن نیست"
+        },
+        "cal_cannot_read_interleave_json": {
+            "full": "خواندن JSON میان‌آمیزی ممکن نیست"
+        },
+        "cal_cannot_read_scope_zero_json": {
+            "full": "خواندن JSON صفر اسکوپ ممکن نیست"
+        },
+        "cal_cannot_save_gain_json": {
+            "full": "ذخیره JSON بهره ممکن نیست"
+        },
+        "cal_cannot_save_hardware_zero_json": {
+            "full": "ذخیره JSON صفر سخت‌افزار ممکن نیست"
+        },
+        "cal_cannot_save_interleave_json": {
+            "full": "ذخیره JSON میان‌آمیزی ممکن نیست"
+        },
+        "cal_cannot_save_scope_zero_json": {
+            "full": "ذخیره JSON صفر اسکوپ ممکن نیست"
+        },
+        "cal_gain_loaded_file_restore_failed": {
+            "full": "بهره بارگذاری شد؛ بازگردانی فایل ناموفق بود"
+        },
+        "cal_hardware_zero_loaded_file_restore_failed": {
+            "full": "صفر سخت‌افزار بارگذاری شد؛ بازگردانی فایل ناموفق بود"
+        },
+        "cal_interleave_loaded_file_restore_failed": {
+            "full": "میان‌آمیزی بارگذاری شد؛ بازگردانی فایل ناموفق بود"
+        },
+        "cal_invalid_gain_correction": {
+            "full": "اصلاح بهره نامعتبر"
+        },
+        "cal_invalid_hardware_zero": {
+            "full": "صفر سخت‌افزار نامعتبر"
+        },
+        "cal_invalid_interleave_offset": {
+            "full": "آفست میان‌آمیزی نامعتبر"
+        },
+        "cal_invalid_zero_correction": {
+            "full": "اصلاح صفر نامعتبر"
+        },
+        "cal_zero_loaded_file_restore_failed": {
+            "full": "صفر بارگذاری شد؛ بازگردانی فایل ناموفق بود"
+        },
+        "calibration_archived": {
+            "full": "JSON کالیبراسیون بایگانی شد (*.bad):{list}"
+        },
+        "calibration_key": {
+            "full": "کالیبراسیون"
+        },
+        "calibration_outcome": {
+            "full": "{name} {outcome}"
+        },
+        "cancel": {
+            "full": "لغو"
+        },
+        "captured": {
+            "full": "ضبط شد"
+        },
+        "card_analyze": {
+            "full": "تحلیل"
+        },
+        "card_cursor": {
+            "full": "نشانگر"
+        },
+        "card_output": {
+            "full": "خروجی"
+        },
+        "card_parameters": {
+            "full": "پارامترها"
+        },
+        "card_position": {
+            "full": "موقعیت"
+        },
+        "card_rise_fall": {
+            "full": "خیز/افت"
+        },
+        "card_shape_arbitrary": {
+            "full": "AWG"
+        },
+        "card_shape_invalid": {
+            "full": "نامعتبر"
+        },
+        "card_shape_positive_sine": {
+            "full": "سینوسی مثبت"
+        },
+        "card_trigger": {
+            "full": "تریگر"
+        },
+        "card_zoom": {
+            "full": "بزرگ‌نمایی {factor}"
+        },
+        "ch1_last_on": {
+            "full": "CH1 آخرین کانال روشن است"
+        },
+        "ch2_last_on": {
+            "full": "CH2 آخرین کانال روشن است"
+        },
+        "channel": {
+            "full": "کانال"
+        },
+        "channel_off": {
+            "full": "CH{channel} خاموش"
+        },
+        "channel_off_other_points": {
+            "full": "خاموش، CH{channel} {points} نقطه"
+        },
+        "channel_on_points": {
+            "full": "روشن، {points} نقطه"
+        },
+        "channel_readout": {
+            "full": "CH{channel} قرائت {index}"
+        },
+        "channel_swapped_input1": {
+            "full": "CH2 (ورودی 1)"
+        },
+        "channel_swapped_input2": {
+            "full": "CH1 (ورودی 2)"
+        },
+        "channel_title": {
+            "full": "کانال"
+        },
+        "codes_as_bytes": {
+            "full": "کدهای 0-4095 به‌صورت 8 بیتی"
+        },
+        "color": {
+            "full": "رنگ"
+        },
+        "color_amber": {
+            "full": "کهربایی"
+        },
+        "color_black": {
+            "full": "مشکی"
+        },
+        "color_blue": {
+            "full": "آبی"
+        },
+        "color_channel_blue": {
+            "full": "آبی"
+        },
+        "color_channel_green": {
+            "full": "سبز"
+        },
+        "color_channel_red": {
+            "full": "قرمز"
+        },
+        "color_cyan": {
+            "full": "فیروزه‌ای"
+        },
+        "color_graphite": {
+            "full": "گرافیتی"
+        },
+        "color_gray": {
+            "full": "خاکستری"
+        },
+        "color_green": {
+            "full": "سبز"
+        },
+        "color_navy": {
+            "full": "سرمه‌ای"
+        },
+        "color_orange": {
+            "full": "نارنجی"
+        },
+        "color_paper": {
+            "full": "کاغذ"
+        },
+        "color_red": {
+            "full": "قرمز"
+        },
+        "color_silver": {
+            "full": "نقره‌ای"
+        },
+        "color_sky": {
+            "full": "آسمانی"
+        },
+        "color_violet": {
+            "full": "بنفش"
+        },
+        "color_white": {
+            "full": "سفید"
+        },
+        "color_yellow": {
+            "full": "زرد"
+        },
+        "colors_title": {
+            "full": "رنگ‌ها"
+        },
+        "companion_access_point": {
+            "full": "نقطه دسترسی"
+        },
+        "companion_address": {
+            "full": "نشانی IPv4"
+        },
+        "companion_ap_password": {
+            "full": "رمز AP"
+        },
+        "companion_ap_signal": {
+            "full": "حداقل RSSI کلاینت"
+        },
+        "companion_ble_pin": {
+            "full": "BLE PIN"
+        },
+        "companion_ble_signal": {
+            "full": "BLE RSSI"
+        },
+        "companion_bluetooth": {
+            "full": "بلوتوث LE"
+        },
+        "companion_connect": {
+            "full": "اتصال"
+        },
+        "companion_connecting": {
+            "full": "در حال اتصال"
+        },
+        "companion_delete_last": {
+            "full": "حذف آخرین"
+        },
+        "companion_development": {
+            "full": "حالت توسعه"
+        },
+        "companion_find_networks": {
+            "full": "یافتن شبکه‌های Wi-Fi"
+        },
+        "companion_local_time": {
+            "full": "زمان محلی"
+        },
+        "companion_network": {
+            "full": "شبکه"
+        },
+        "companion_network_signal": {
+            "full": "{security} {signal} dBm"
+        },
+        "companion_never": {
+            "full": "هرگز"
+        },
+        "companion_no_reply": {
+            "full": "بدون پاسخ"
+        },
+        "companion_offline": {
+            "full": "آفلاین"
+        },
+        "companion_open": {
+            "full": "باز"
+        },
+        "companion_power": {
+            "full": "انرژی"
+        },
+        "companion_secured": {
+            "full": "رمزدار"
+        },
+        "companion_signal_fair": {
+            "full": "متوسط"
+        },
+        "companion_signal_good": {
+            "full": "خوب"
+        },
+        "companion_signal_value": {
+            "full": "{signal} dBm ({quality})"
+        },
+        "companion_signal_weak": {
+            "full": "ضعیف"
+        },
+        "companion_sleep_idle": {
+            "full": "خواب در بیکاری"
+        },
+        "companion_space": {
+            "full": "فاصله"
+        },
+        "companion_starting": {
+            "full": "در حال شروع"
+        },
+        "companion_station": {
+            "full": "ایستگاه"
+        },
+        "companion_stopping": {
+            "full": "در حال توقف"
+        },
+        "companion_swd": {
+            "full": "SWD"
+        },
+        "companion_sync_time": {
+            "full": "همگام‌سازی زمان",
+            "short": "همگام زمان"
+        },
+        "companion_time_zone": {
+            "full": "منطقه زمانی"
+        },
+        "companion_tx_power": {
+            "full": "قدرت TX وای‌فای"
+        },
+        "companion_unsynced": {
+            "full": "همگام نشده"
+        },
+        "companion_update_esp": {
+            "full": "به‌روزرسانی ESP"
+        },
+        "companion_utc": {
+            "full": "UTC"
+        },
+        "companion_waiting_capture": {
+            "full": "در انتظار برداشت"
+        },
+        "companion_wifi_mode": {
+            "full": "حالت Wi-Fi"
+        },
+        "companion_wifi_scpi": {
+            "full": "Wi-Fi SCPI"
+        },
+        "companion_wifi_signal": {
+            "full": "Wi-Fi RSSI"
+        },
+        "companion_wireless_swd": {
+            "full": "SWD بی‌سیم"
+        },
+        "confirm_power_off": {
+            "full": "خاموش کردن"
+        },
+        "confirm_power_off_title": {
+            "full": "خاموش شود؟"
+        },
+        "confirm_recovery": {
+            "full": "باز کردن ری‌کاوری"
+        },
+        "confirm_recovery_title": {
+            "full": "ری‌کاوری باز شود؟"
+        },
+        "confirm_restart": {
+            "full": "ذخیره و راه‌اندازی مجدد"
+        },
+        "confirm_restart_title": {
+            "full": "دستگاه ری‌استارت شود؟"
+        },
+        "contrast_high": {
+            "full": "کنتراست بالا"
+        },
+        "contrast_theme": {
+            "full": "پوسته"
+        },
+        "controls_auto_reduction": {
+            "full": "خودکار (HD/قله)"
+        },
+        "controls_average": {
+            "full": "میانگین"
+        },
+        "controls_below5khz": {
+            "full": "CH{channel} زیر 5 kHz"
+        },
+        "controls_capture_reference": {
+            "full": "گرفتن مرجع CH{channel}"
+        },
+        "controls_clear": {
+            "full": "پاک کردن تاریخچه و مرجع"
+        },
+        "controls_clock_correction": {
+            "full": "تصحیح ساعت"
+        },
+        "controls_counter": {
+            "full": "شمارنده فرکانس"
+        },
+        "controls_counter_average": {
+            "full": "میانگین‌گیری از قرائت‌ها"
+        },
+        "controls_counter_decimals": {
+            "full": "ارقام اعشار"
+        },
+        "controls_counter_source": {
+            "full": "شمارنده"
+        },
+        "controls_cursor_a_frequency": {
+            "full": "فرکانس نشانگر A"
+        },
+        "controls_cursor_a_level": {
+            "full": "سطح نشانگر a"
+        },
+        "controls_cursor_a_time": {
+            "full": "زمان نشانگر A"
+        },
+        "controls_cursor_b_frequency": {
+            "full": "فرکانس نشانگر B"
+        },
+        "controls_cursor_b_level": {
+            "full": "سطح نشانگر b"
+        },
+        "controls_cursor_b_time": {
+            "full": "زمان نشانگر B"
+        },
+        "controls_dbfs": {
+            "full": "dBFS"
+        },
+        "controls_digital_gain": {
+            "full": "بهره دیجیتال CH{channel}"
+        },
+        "controls_digital_offset": {
+            "full": "افست دیجیتال CH{channel}"
+        },
+        "controls_envelope": {
+            "full": "پوش"
+        },
+        "controls_fft": {
+            "full": "FFT"
+        },
+        "controls_fft_averages": {
+            "full": "میانگین‌های FFT"
+        },
+        "controls_fft_full_rate": {
+            "full": "نرخ کامل FFT"
+        },
+        "controls_fft_remove_dc": {
+            "full": "حذف DC در FFT"
+        },
+        "controls_fft_scale": {
+            "full": "مقیاس FFT"
+        },
+        "controls_fft_source": {
+            "full": "منبع FFT"
+        },
+        "controls_fft_thd": {
+            "full": "THD"
+        },
+        "controls_fft_window": {
+            "full": "پنجره FFT"
+        },
+        "controls_frequency_cursors": {
+            "full": "نشانگرهای فرکانس"
+        },
+        "controls_gate": {
+            "full": "گیت"
+        },
+        "controls_glow": {
+            "full": "درخشش"
+        },
+        "controls_grid": {
+            "full": "شبکه"
+        },
+        "controls_grid_axes": {
+            "full": "محورها"
+        },
+        "controls_grid_brightness": {
+            "full": "روشنایی شبکه"
+        },
+        "controls_grid_full": {
+            "full": "کامل"
+        },
+        "controls_grid_major": {
+            "full": "اصلی"
+        },
+        "controls_grid_none": {
+            "full": "هیچ"
+        },
+        "controls_hd_mean": {
+            "full": "میانگین HD"
+        },
+        "controls_history": {
+            "full": "تاریخچه"
+        },
+        "controls_infinite": {
+            "full": "بی‌نهایت"
+        },
+        "controls_interpolation": {
+            "full": "درون‌یابی"
+        },
+        "controls_invert": {
+            "full": "وارونگی CH{channel}"
+        },
+        "controls_level_cursors": {
+            "full": "نشانگرهای سطح"
+        },
+        "controls_linear": {
+            "full": "خطی"
+        },
+        "controls_math_coupling": {
+            "full": "کوپلینگ MATH"
+        },
+        "controls_no_edges": {
+            "full": "لبه‌ای شمارش نشد"
+        },
+        "controls_no_signal": {
+            "full": "بدون سیگنال"
+        },
+        "controls_off_density": {
+            "full": "خاموش (تراکم {seconds} s)"
+        },
+        "controls_pan": {
+            "full": "موقعیت افقی"
+        },
+        "controls_peak": {
+            "full": "قله"
+        },
+        "controls_peak_hold": {
+            "full": "نگه‌داشتن قله"
+        },
+        "controls_persistence": {
+            "full": "ماندگاری"
+        },
+        "controls_points": {
+            "full": "نقاط"
+        },
+        "controls_remove_dc": {
+            "full": "حذف DC"
+        },
+        "controls_rendering": {
+            "full": "رندر برداشت"
+        },
+        "controls_samples": {
+            "full": "نمونه‌ها"
+        },
+        "controls_section": {
+            "full": "بخش"
+        },
+        "controls_sinc": {
+            "full": "Sinc"
+        },
+        "controls_spline": {
+            "full": "Spline"
+        },
+        "controls_square_grid": {
+            "full": "شبکه مربعی"
+        },
+        "controls_time_cursors": {
+            "full": "نشانگرهای زمان"
+        },
+        "controls_timed_edges": {
+            "full": "لبه‌های زمان‌دار"
+        },
+        "controls_trace": {
+            "full": "خط"
+        },
+        "controls_trace_frequency": {
+            "full": "فرکانس خط (~)"
+        },
+        "controls_vectors": {
+            "full": "بردارها"
+        },
+        "controls_view": {
+            "full": "نما"
+        },
+        "controls_visible": {
+            "full": "CH{channel} نمایان"
+        },
+        "controls_voltage_cursors": {
+            "full": "نشانگرهای ولتاژ"
+        },
+        "controls_zoom": {
+            "full": "بزرگ‌نمایی",
+            "short": "زوم"
+        },
+        "counter_fps": {
+            "full": "FPS"
+        },
+        "counter_no_signal": {
+            "full": "بدون سیگنال"
+        },
+        "counter_sample_rate": {
+            "full": "نرخ نمونه‌برداری"
+        },
+        "coupling": {
+            "full": "کوپلینگ"
+        },
+        "csv_cannot_check_decode_file_name": {
+            "full": "بررسی نام فایل دیکود ممکن نیست"
+        },
+        "csv_cannot_check_fra_file_name": {
+            "full": "بررسی نام فایل FRA ممکن نیست"
+        },
+        "csv_cannot_create_decode_directory": {
+            "full": "ساخت پوشه دیکود ممکن نیست"
+        },
+        "csv_cannot_create_decode_file": {
+            "full": "ساخت فایل دیکود ممکن نیست"
+        },
+        "csv_cannot_create_fra_directory": {
+            "full": "ساخت پوشه FRA ممکن نیست"
+        },
+        "csv_cannot_create_fra_file": {
+            "full": "ساخت فایل FRA ممکن نیست"
+        },
+        "csv_decode_csv_busy": {
+            "full": "CSV دیکود مشغول: خروجی‌گیری در جریان",
+            "short": "CSV دیکود مشغول"
+        },
+        "csv_decode_csv_cancelled": {
+            "full": "CSV دیکود لغو شد"
+        },
+        "csv_decode_csv_disk_full": {
+            "full": "CSV دیکود: دیسک پر"
+        },
+        "csv_decode_csv_finalize_failed": {
+            "full": "CSV دیکود: پایان‌بندی ناموفق"
+        },
+        "csv_decode_csv_sync_failed": {
+            "full": "CSV دیکود: همگام‌سازی ناموفق"
+        },
+        "csv_decode_csv_write_failed": {
+            "full": "CSV دیکود: نوشتن ناموفق"
+        },
+        "csv_decode_file_name_limit_reached": {
+            "full": "سقف نام فایل دیکود پر شد"
+        },
+        "csv_fra_csv_cancelled": {
+            "full": "CSV FRA لغو شد"
+        },
+        "csv_fra_csv_disk_full": {
+            "full": "CSV FRA: دیسک پر"
+        },
+        "csv_fra_csv_finalize_failed": {
+            "full": "CSV FRA: پایان‌بندی ناموفق"
+        },
+        "csv_fra_csv_invalid_run": {
+            "full": "CSV FRA: اجرای نامعتبر"
+        },
+        "csv_fra_csv_line_too_long": {
+            "full": "CSV FRA: خط بسیار طولانی"
+        },
+        "csv_fra_csv_no_points": {
+            "full": "CSV FRA: بدون نقطه"
+        },
+        "csv_fra_csv_sync_failed": {
+            "full": "CSV FRA: همگام‌سازی ناموفق"
+        },
+        "csv_fra_csv_write_failed": {
+            "full": "CSV FRA: نوشتن ناموفق"
+        },
+        "csv_fra_file_name_limit_reached": {
+            "full": "سقف نام فایل FRA پر شد"
+        },
+        "csv_not_enough_free_space": {
+            "full": "فضای آزاد کافی نیست"
+        },
+        "csv_storage_not_available": {
+            "full": "حافظه در دسترس نیست"
+        },
+        "cursor_frequency": {
+            "full": "فرکانس"
+        },
+        "cursor_frequency_a": {
+            "full": "فرکانس A"
+        },
+        "cursor_frequency_b": {
+            "full": "فرکانس B"
+        },
+        "cursor_frequency_level": {
+            "full": "فرکانس+سطح"
+        },
+        "cursor_level": {
+            "full": "سطح"
+        },
+        "cursor_level_a": {
+            "full": "سطح a"
+        },
+        "cursor_level_b": {
+            "full": "سطح b"
+        },
+        "cursor_time": {
+            "full": "زمان"
+        },
+        "cursor_time_a": {
+            "full": "زمان A"
+        },
+        "cursor_time_b": {
+            "full": "زمان B"
+        },
+        "cursor_time_level": {
+            "full": "زمان+سطح"
+        },
+        "custom_rgb": {
+            "full": "RGB سفارشی"
+        },
+        "dac_codes_range": {
+            "full": "کدهای DAC: 0-4095"
+        },
+        "dac_maximum": {
+            "full": "بیشینه DAC"
+        },
+        "dac_minimum": {
+            "full": "کمینه DAC"
+        },
+        "decode_baud_applied": {
+            "full": "{protocol} {baud} bd اعمال شد ({valid} درست، {invalid} خراب)"
+        },
+        "decode_bit_time": {
+            "full": "زمان بیت در این Fs خارج از بازه است"
+        },
+        "decode_cancelled": {
+            "full": "لغو شد"
+        },
+        "decode_channel_off": {
+            "full": "یک کانال منبع خاموش یا ثبت‌نشده است"
+        },
+        "decode_coupling": {
+            "full": "منبع با کوپلینگ AC است: DC را روی CH1 و CH2 بگذارید"
+        },
+        "decode_csv_busy": {
+            "full": "CSV دیکود مشغول: خروجی‌گیری در جریان"
+        },
+        "decode_csv_cancelled_shutdown": {
+            "full": "CSV دیکود لغو شد: خاموشی"
+        },
+        "decode_decoding": {
+            "full": "در حال دیکود",
+            "short": "دیکود"
+        },
+        "decode_decoding_record": {
+            "full": "در حال دیکود رکورد..."
+        },
+        "decode_detail_hint": {
+            "full": "DETAIL  پیمایش Up/Down  بازگشت MENU/F4"
+        },
+        "decode_events_record": {
+            "full": "{count} پیشامد #{record}"
+        },
+        "decode_hold_first": {
+            "full": "اول HOLD"
+        },
+        "decode_measuring_percent": {
+            "full": "در حال اندازه‌گیری {percent}%"
+        },
+        "decode_menu_measure": {
+            "full": "MENU: اندازه‌گیری"
+        },
+        "decode_no_events": {
+            "full": "در این رکورد پیشامدی نیست"
+        },
+        "decode_no_result": {
+            "full": "بدون نتیجه"
+        },
+        "decode_no_scale": {
+            "full": "منبع کالیبره نیست: بدون آستانه"
+        },
+        "decode_no_sure_rate": {
+            "full": "نرخ قطعی نیست"
+        },
+        "decode_none_status": {
+            "full": "هیچ: {status}"
+        },
+        "decode_nothing_complete": {
+            "full": "دیکود کامل برای ذخیره نیست\n{reason}"
+        },
+        "decode_off_nothing": {
+            "full": "دیکودر خاموش: دیکودی برای ذخیره نیست"
+        },
+        "decode_result_unreadable": {
+            "full": "نتیجه دیکود ناخواناست: ذخیره نشد"
+        },
+        "decode_saving_csv": {
+            "full": "ذخیره CSV: {protocol} {count} پیشامد، رکورد {record}"
+        },
+        "decode_threshold_outside": {
+            "full": "آستانه خارج از بازه منبع است"
+        },
+        "decode_unsupported": {
+            "full": "این فریم‌ور آن را دیکود نمی‌کند"
+        },
+        "decode_view_split": {
+            "full": "تقسیم"
+        },
+        "decode_view_wave": {
+            "full": "موج+حاشیه"
+        },
+        "decode_waiting_record": {
+            "full": "در انتظار رکورد"
+        },
+        "decoder_after_pause": {
+            "full": "پس از مکث"
+        },
+        "decoder_auto_floor": {
+            "full": "خودکار ({percent} %، کمینه {volts} V)"
+        },
+        "decoder_auto_swing": {
+            "full": "خودکار ({percent} % از نوسان)"
+        },
+        "decoder_baud": {
+            "full": "باود"
+        },
+        "decoder_bit_order": {
+            "full": "ترتیب بیت"
+        },
+        "decoder_bit_rate": {
+            "full": "نرخ بیت"
+        },
+        "decoder_checksum": {
+            "full": "جمع کنترلی"
+        },
+        "decoder_classic": {
+            "full": "کلاسیک"
+        },
+        "decoder_complete": {
+            "full": "کامل"
+        },
+        "decoder_data_bits": {
+            "full": "بیت‌های داده"
+        },
+        "decoder_data_line": {
+            "full": "داده"
+        },
+        "decoder_detect_baud": {
+            "full": "تشخیص باود"
+        },
+        "decoder_differential": {
+            "full": "داده+ CH1 - داده- CH2"
+        },
+        "decoder_dshot_bidirectional": {
+            "full": "دوطرفه"
+        },
+        "decoder_dshot_normal": {
+            "full": "یکطرفه"
+        },
+        "decoder_enhanced": {
+            "full": "بهبودیافته"
+        },
+        "decoder_fd_rate": {
+            "full": "نرخ داده FD"
+        },
+        "decoder_fd_sample_point": {
+            "full": "SP داده FD"
+        },
+        "decoder_hysteresis": {
+            "full": "هیسترزیس"
+        },
+        "decoder_hysteresis_mv": {
+            "full": "هیسترزیس mV"
+        },
+        "decoder_id_bytes": {
+            "full": "ID: {id} بایت"
+        },
+        "decoder_id_length": {
+            "full": "طول ID"
+        },
+        "decoder_idle_inverted": {
+            "full": "پایین (وارونه)"
+        },
+        "decoder_idle_level": {
+            "full": "سطح بیکاری"
+        },
+        "decoder_inverted_idle_low": {
+            "full": "وارونه (بیکاری پایین)"
+        },
+        "decoder_line": {
+            "full": "خط {role}"
+        },
+        "decoder_live": {
+            "full": "زنده"
+        },
+        "decoder_live_refused": {
+            "full": "زنده هنوز در دسترس نیست: کامل کنید"
+        },
+        "decoder_live_unavailable": {
+            "full": "زنده (در دسترس نیست)"
+        },
+        "decoder_lsb_first": {
+            "full": "LSB اول"
+        },
+        "decoder_manual_millivolts": {
+            "full": "دستی (mV)"
+        },
+        "decoder_manual_start": {
+            "full": "شروع دستی"
+        },
+        "decoder_min_pulse": {
+            "full": "حداقل پالس"
+        },
+        "decoder_msb_first": {
+            "full": "MSB اول"
+        },
+        "decoder_normal_idle_high": {
+            "full": "عادی (بیکاری بالا)"
+        },
+        "decoder_notice_can": {
+            "full": "CAN کلاسیک و ISO CAN FD با FDF؛ نرخ داده پس از BRS"
+        },
+        "decoder_notice_dmx": {
+            "full": "250 kbaud 8N2؛ BREAK >= 88 us، MAB >= 8 us"
+        },
+        "decoder_notice_off": {
+            "full": "دیکودر خاموش: همان اسکوپ عادی"
+        },
+        "decoder_notice_rs232": {
+            "full": "کوپلینگ DC؛ بیکاری منفی، آستانه نزدیک 0 V"
+        },
+        "decoder_notice_rs485": {
+            "full": "CH1 دیتا+، CH2 دیتا-، هر دو DC؛ در بیکاری CH1 > CH2"
+        },
+        "decoder_notice_spi": {
+            "full": "SPI بدون CS: کلمه‌ها از توقف‌ها یا شروع دستی"
+        },
+        "decoder_notice_uart": {
+            "full": "بادریت: با Up/Down نرخ‌های استاندارد، با Left/Right تنظیم ریز"
+        },
+        "decoder_notice_whole": {
+            "full": "رکورد در حال نمایش را کامل دیکود می‌کند"
+        },
+        "decoder_parity": {
+            "full": "پریتی"
+        },
+        "decoder_parity_even": {
+            "full": "زوج"
+        },
+        "decoder_parity_mark": {
+            "full": "مارک"
+        },
+        "decoder_parity_none": {
+            "full": "هیچ"
+        },
+        "decoder_parity_odd": {
+            "full": "فرد"
+        },
+        "decoder_parity_space": {
+            "full": "اسپیس"
+        },
+        "decoder_pause": {
+            "full": "توقف"
+        },
+        "decoder_point": {
+            "full": "نقطه {point}"
+        },
+        "decoder_receiver_ro": {
+            "full": "گیرنده RO روی CH1/CH2"
+        },
+        "decoder_rxd_on": {
+            "full": "RXD روی {channel}"
+        },
+        "decoder_sample_point": {
+            "full": "نقطه نمونه‌برداری",
+            "short": "نقطه نمونه"
+        },
+        "decoder_sclk_data": {
+            "full": "SCLK / دیتا"
+        },
+        "decoder_sclk_data_channels": {
+            "full": "SCLK CH{sclk}، دیتا CH{data}"
+        },
+        "decoder_sda_scl": {
+            "full": "SDA / SCL"
+        },
+        "decoder_sda_scl_channels": {
+            "full": "SDA CH{sda}، SCL CH{scl}"
+        },
+        "decoder_spi_mode": {
+            "full": "حالت SPI"
+        },
+        "decoder_start_point": {
+            "full": "نقطه شروع"
+        },
+        "decoder_stop_bits": {
+            "full": "بیت‌های توقف"
+        },
+        "decoder_threshold": {
+            "full": "آستانه {pair}"
+        },
+        "decoder_threshold_channel": {
+            "full": "آستانه {role} {channel}"
+        },
+        "decoder_title": {
+            "full": "دیکودر"
+        },
+        "decoder_update": {
+            "full": "به‌روزرسانی"
+        },
+        "decoder_view_annotations": {
+            "full": "شکل موج + حاشیه‌نویسی",
+            "short": "موج + حاشیه‌نویسی"
+        },
+        "decoder_view_table": {
+            "full": "فقط دیکودر"
+        },
+        "decoder_word_bits": {
+            "full": "بیت‌های کلمه"
+        },
+        "decoder_word_start": {
+            "full": "شروع کلمه"
+        },
+        "deep_higher_rate": {
+            "full": "نرخ نمونه‌برداری بالاتر"
+        },
+        "deep_longer_record": {
+            "full": "رکورد طولانی‌تر"
+        },
+        "deep_memory": {
+            "full": "حافظه عمیق"
+        },
+        "density": {
+            "full": "چگالی"
+        },
+        "density_color": {
+            "full": "رنگ چگالی"
+        },
+        "density_colors": {
+            "full": "رنگ‌ها"
+        },
+        "density_duration": {
+            "full": "مدت چگالی"
+        },
+        "density_mono": {
+            "full": "تک‌رنگ"
+        },
+        "dial_thousand_counts": {
+            "full": "x1000 شمارش"
+        },
+        "digital_layout_title": {
+            "full": "چیدمان دیجیتال"
+        },
+        "disabled": {
+            "full": "غیرفعال"
+        },
+        "dmm_command_function": {
+            "full": "تابع"
+        },
+        "dmm_command_group": {
+            "full": "کلید گروه"
+        },
+        "dmm_command_key": {
+            "full": "کلید"
+        },
+        "dmm_command_range": {
+            "full": "رنج"
+        },
+        "dmm_command_unconfirmed": {
+            "full": "فرمان {command} مولتی‌متر تأیید نشد"
+        },
+        "drive_factory": {
+            "full": "کارخانه: DAC <1kHz"
+        },
+        "drive_now": {
+            "full": "{drive}، اکنون {path}"
+        },
+        "drive_pwm": {
+            "full": "PWM"
+        },
+        "drive_pwm_always": {
+            "full": "همیشه PWM"
+        },
+        "duty": {
+            "full": "دیوتی سایکل"
+        },
+        "enabled": {
+            "full": "فعال"
+        },
+        "face_ibm": {
+            "full": "IBM"
+        },
+        "face_mono": {
+            "full": "Mono"
+        },
+        "face_segment": {
+            "full": "Segment"
+        },
+        "factory": {
+            "full": "کارخانه"
+        },
+        "field": {
+            "full": "فیلد"
+        },
+        "frequency": {
+            "full": "فرکانس"
+        },
+        "frequency_clamped": {
+            "full": "فرکانس به حداکثر شکل محدود شد"
+        },
+        "frequency_draft": {
+            "full": "پیش‌نویس"
+        },
+        "frequency_maximum": {
+            "full": "{frequency} (بیشینه {maximum})"
+        },
+        "frequency_title": {
+            "full": "فرکانس"
+        },
+        "from_counter": {
+            "full": "از شمارنده"
+        },
+        "function_capacitance": {
+            "full": "ظرفیت خازن"
+        },
+        "function_continuity": {
+            "full": "اکوستیک"
+        },
+        "function_current_ac": {
+            "full": "جریان AC"
+        },
+        "function_current_dc": {
+            "full": "جریان DC"
+        },
+        "function_diode": {
+            "full": "دیود"
+        },
+        "function_diode_beep": {
+            "full": "دیود + بوق"
+        },
+        "function_milliamps_ac": {
+            "full": "میلی‌آمپر AC"
+        },
+        "function_milliamps_dc": {
+            "full": "میلی‌آمپر DC"
+        },
+        "function_millivolts_ac": {
+            "full": "میلی‌ولت AC"
+        },
+        "function_millivolts_dc": {
+            "full": "میلی‌ولت DC"
+        },
+        "function_resistance": {
+            "full": "مقاومت"
+        },
+        "function_thermocouple": {
+            "full": "ترموکوپل"
+        },
+        "function_voltage_ac": {
+            "full": "ولتاژ AC"
+        },
+        "function_voltage_dc": {
+            "full": "ولتاژ DC"
+        },
+        "gain_apply_reference": {
+            "full": "مرجع را به نوک بده"
+        },
+        "gain_apply_to_tip": {
+            "full": "{volts} را به نوک CH{channel} بده"
+        },
+        "gain_at_limit": {
+            "full": "در حد ADC"
+        },
+        "gain_calibration_name": {
+            "full": "کالیبراسیون بهره"
+        },
+        "gain_calibration_title": {
+            "full": "کالیبراسیون بهره"
+        },
+        "gain_cell": {
+            "full": "سلول"
+        },
+        "gain_connect_tip": {
+            "full": "نوک CH{channel} را به GND وصل کنید",
+            "short": "نوک CH{channel} به GND"
+        },
+        "gain_correction": {
+            "full": "تصحیح"
+        },
+        "gain_failed_ground": {
+            "full": "ناموفق: سطح نوک خارج از بازه صفر"
+        },
+        "gain_failed_implausible": {
+            "full": "ناموفق: تصحیح خارج از 0.8..1.25"
+        },
+        "gain_failed_reference": {
+            "full": "ناموفق: بازه مرجع 40..110 کد نیست"
+        },
+        "gain_failed_saturated": {
+            "full": "ناموفق: ورودی در حد ADC"
+        },
+        "gain_failed_sign": {
+            "full": "ناموفق: علامت مرجع اشتباه"
+        },
+        "gain_failed_span": {
+            "full": "ناموفق: بازه زیر 40 کد"
+        },
+        "gain_failed_unstable": {
+            "full": "ناموفق: ورودی ناپایدار"
+        },
+        "gain_ground": {
+            "full": "زمین"
+        },
+        "gain_input": {
+            "full": "ورودی"
+        },
+        "gain_keep_ground": {
+            "full": "نوک پروب را روی GND نگه دار"
+        },
+        "gain_keep_reference": {
+            "full": "مرجع را روی نوک نگه دار"
+        },
+        "gain_match_title": {
+            "full": "تطبیق بهره کانال"
+        },
+        "gain_measured_span": {
+            "full": "بازه اندازه‌گیری‌شده",
+            "short": "بازه اندازه‌گیری"
+        },
+        "gain_no_factory_scale": {
+            "full": "بدون مقیاس کارخانه"
+        },
+        "gain_none": {
+            "full": "هیچ"
+        },
+        "gain_now": {
+            "full": "{value} (اکنون {current})"
+        },
+        "gain_outside_zero": {
+            "full": "خارج از بازه صفر"
+        },
+        "gain_phase_percent": {
+            "full": "{phase} {percent}%"
+        },
+        "gain_probe_ratio": {
+            "full": "{numerator}:{denominator} (ورودی CH{channel})"
+        },
+        "gain_reference_applied": {
+            "full": "مرجع اعمال شد"
+        },
+        "gain_reference_voltage": {
+            "full": "ولتاژ مرجع"
+        },
+        "gain_retry_ground": {
+            "full": "سیگنال را جدا کنید و نوک را به GND بزنید"
+        },
+        "gain_retry_ground_row": {
+            "full": "تکرار مرحله زمین",
+            "short": "تکرار زمین"
+        },
+        "gain_save_or_cancel": {
+            "full": "نتیجه را ذخیره یا لغو کنید"
+        },
+        "gain_span_codes_over": {
+            "full": "{codes} کد (بیش از 110)"
+        },
+        "gain_span_codes_under": {
+            "full": "{codes} کد (زیر 40)"
+        },
+        "gain_step": {
+            "full": "مرحله"
+        },
+        "gain_step_ground": {
+            "full": "زمین CH{channel}"
+        },
+        "gain_step_reference": {
+            "full": "مرجع CH{channel}"
+        },
+        "gain_step_retry": {
+            "full": "تکرار زمین CH{channel}"
+        },
+        "gain_step_review": {
+            "full": "بازبینی CH{channel}"
+        },
+        "gain_step_wait": {
+            "full": "انتظار مرجع CH{channel}"
+        },
+        "gain_unstable": {
+            "full": "ناپایدار"
+        },
+        "generator_applied": {
+            "full": "اعمال شد {frequency}"
+        },
+        "generator_applied_points": {
+            "full": "اعمال شد {frequency}، {points} نقطه در {rate}"
+        },
+        "generator_fault_limit": {
+            "full": "ژنراتور خاموش: فرکانس بالاتر از حد DAC این کلاک"
+        },
+        "generator_fault_transfer": {
+            "full": "ژنراتور متوقف شد: خطای انتقال DMA"
+        },
+        "generator_fault_underrun": {
+            "full": "ژنراتور متوقف شد: کمبود داده DAC"
+        },
+        "generator_fixed": {
+            "full": "ثابت"
+        },
+        "generator_layout_title": {
+            "full": "چیدمان ژنراتور"
+        },
+        "generator_no_ack": {
+            "full": "بدون ACK"
+        },
+        "generator_note": {
+            "full": "GEN {frequency}"
+        },
+        "generator_note_halved": {
+            "full": "GEN {shape} {frequency}، حداکثر ADC /2"
+        },
+        "generator_note_shape": {
+            "full": "GEN {shape} {frequency}"
+        },
+        "generator_on": {
+            "full": "GEN روشن"
+        },
+        "generator_output_error": {
+            "full": "خطای خروجی"
+        },
+        "generator_points": {
+            "full": "{points} نقطه"
+        },
+        "generator_preview": {
+            "full": "پیش‌نمایش"
+        },
+        "generator_repetition_rate": {
+            "full": "نرخ تکرار"
+        },
+        "generator_sending": {
+            "full": "در حال ارسال"
+        },
+        "generator_set_frequency": {
+            "full": "تنظیم فرکانس"
+        },
+        "hardware_zero_name": {
+            "full": "صفر سخت‌افزاری"
+        },
+        "hardware_zero_requirement": {
+            "full": "هر دو ورودی اسکوپ را زمین نگه دارید"
+        },
+        "hardware_zero_title": {
+            "full": "صفر سخت‌افزاری"
+        },
+        "header_calibration": {
+            "full": "صفر: زمین‌کردن ورودی‌ها. بهره: مرجع DC"
+        },
+        "header_gain": {
+            "full": "ولتاژ روی نوک پروب، نسبت یک بار"
+        },
+        "header_interleave": {
+            "full": "آفست ADC بالا، رکوردهای جدید CH1"
+        },
+        "header_performance": {
+            "full": "داده USB فقط در 200 MHz، بدون ری‌استارت"
+        },
+        "header_power": {
+            "full": "USB / خروجی فعال: مانع خاموشی خودکار"
+        },
+        "header_scope_keys": {
+            "full": "AUTO و نگه‌داشتن با F2/F4 در صفحه اسکوپ"
+        },
+        "hold_delay": {
+            "full": "تأخیر"
+        },
+        "hold_delayed": {
+            "full": "با تأخیر"
+        },
+        "hold_digits": {
+            "full": "{count} رقم"
+        },
+        "hold_minimum_readings": {
+            "full": "حداقل قرائت‌ها"
+        },
+        "hold_notice_auto": {
+            "full": "HOLD خودکار از V/A/F نزدیک صفر می‌گذرد"
+        },
+        "hold_notice_delayed": {
+            "full": "HOLD: شمارش معکوس، سپس یک قرائت"
+        },
+        "hold_notice_instant": {
+            "full": "HOLD: قرائت در لحظه فشردن کلید"
+        },
+        "hold_notice_stable": {
+            "full": "HOLD: منتظر یک قرائت پایدار می‌ماند"
+        },
+        "hold_rearm": {
+            "full": "آستانه فعال‌سازی مجدد",
+            "short": "آستانه مجدد"
+        },
+        "hold_row": {
+            "full": "نگه‌داشتن"
+        },
+        "hold_stable": {
+            "full": "پایدار"
+        },
+        "hold_stable_band": {
+            "full": "بازه پایداری"
+        },
+        "hold_stable_time": {
+            "full": "زمان پایداری"
+        },
+        "hold_title": {
+            "full": "HOLD"
+        },
+        "hold_zero_threshold": {
+            "full": "آستانه صفر"
+        },
+        "image_title": {
+            "full": "تصویر"
+        },
+        "interleave_active": {
+            "full": "{mode}، فعال"
+        },
+        "interleave_active_uncalibrated": {
+            "full": "{mode}، فعال، کالیبره‌نشده"
+        },
+        "interleave_auto_ch1": {
+            "full": "خودکار: CH1، 10/25 ns"
+        },
+        "interleave_auto_factory": {
+            "full": "خودکار: قواعد کارخانه"
+        },
+        "interleave_cancelled": {
+            "full": "آفست اینترلیو لغو شد"
+        },
+        "interleave_cannot_save": {
+            "full": "ذخیره آفست اینترلیو ممکن نیست"
+        },
+        "interleave_clipped": {
+            "full": "ورودی در حد ADC: CH1 را زمین کنید؛ ذخیره نشد"
+        },
+        "interleave_interrupted": {
+            "full": "آفست اینترلیو قطع شد: ذخیره نشد"
+        },
+        "interleave_no_records": {
+            "full": "رکوردی نیست: آفست اینترلیو ذخیره نشد"
+        },
+        "interleave_not_quiet": {
+            "full": "ورودی آرام نیست ({spread} کد): CH1 را زمین کنید"
+        },
+        "interleave_offset_saved_at": {
+            "full": "آفست اینترلیو {offset} ذخیره شد ({mhz} MHz)"
+        },
+        "interleave_on_alone": {
+            "full": "روشن: فقط CH1"
+        },
+        "interleave_out_of_range": {
+            "full": "آفست اینترلیو خارج از بازه: ذخیره نشد"
+        },
+        "interleave_wait_ch2": {
+            "full": "CH2 روشن"
+        },
+        "interleave_wait_generator_dac": {
+            "full": "DAC ژنراتور"
+        },
+        "interleave_wait_roll": {
+            "full": "Roll"
+        },
+        "interleave_wait_run_mode": {
+            "full": "حالت اجرا"
+        },
+        "interleave_wait_trial": {
+            "full": "آزمایش"
+        },
+        "interleave_waits": {
+            "full": "{mode}، در انتظار: {reason}"
+        },
+        "invert": {
+            "full": "وارونه"
+        },
+        "junction_live": {
+            "full": "زنده"
+        },
+        "junction_mcu_live": {
+            "full": "MCU زنده"
+        },
+        "junction_mcu_startup": {
+            "full": "MCU در روشن‌شدن"
+        },
+        "junction_set": {
+            "full": "تنظیم °C"
+        },
+        "junction_startup": {
+            "full": "روشن‌شدن"
+        },
+        "junction_unknown": {
+            "full": "{source} --"
+        },
+        "junction_value": {
+            "full": "{source} {value} °C"
+        },
+        "layout_position": {
+            "full": "موقعیت {position}"
+        },
+        "layout_title": {
+            "full": "چیدمان"
+        },
+        "left_key_step": {
+            "full": "گام"
+        },
+        "level": {
+            "full": "سطح"
+        },
+        "level_custom": {
+            "full": "سفارشی"
+        },
+        "level_custom_range": {
+            "full": "DAC سفارشی {low}-{high}"
+        },
+        "level_dac_label": {
+            "full": "DAC {low}-{high}، برچسب کارخانه {label}V"
+        },
+        "level_dedicated": {
+            "full": "اختصاصی"
+        },
+        "level_high": {
+            "full": "بالا"
+        },
+        "level_low": {
+            "full": "پایین"
+        },
+        "level_module_nominal": {
+            "full": "دامنه {volts} V، مطابق اسمی ماژول"
+        },
+        "level_pwm_label": {
+            "full": "سطح منطقی PWM، برچسب کارخانه {label}V"
+        },
+        "locked": {
+            "full": "قفل"
+        },
+        "log_bad_records": {
+            "full": "{count} خراب"
+        },
+        "log_duration": {
+            "full": "مدت"
+        },
+        "log_end_duration": {
+            "full": "مدت"
+        },
+        "log_end_error": {
+            "full": "خطا"
+        },
+        "log_end_manual": {
+            "full": "دستی"
+        },
+        "log_end_mode_change": {
+            "full": "تغییر حالت"
+        },
+        "log_end_none": {
+            "full": "پایان"
+        },
+        "log_end_shutdown": {
+            "full": "خاموشی"
+        },
+        "log_end_storage_full": {
+            "full": "حافظه پر"
+        },
+        "log_estimate": {
+            "full": "برآورد"
+        },
+        "log_event": {
+            "full": "رویداد"
+        },
+        "log_event_band": {
+            "full": "باند رویداد"
+        },
+        "log_interval": {
+            "full": "بازه"
+        },
+        "log_interval_row": {
+            "full": "بازه"
+        },
+        "log_notice_event": {
+            "full": "هر بار که قرائت از باند خارج شود، یک رکورد"
+        },
+        "log_notice_interval": {
+            "full": "هر بازه یک سطر: کمینه، بیشینه، میانگین"
+        },
+        "log_notice_recording": {
+            "full": "در حال ضبط: تغییرات در جلسه بعد اعمال می‌شود"
+        },
+        "log_recording_time": {
+            "full": "REC {time}"
+        },
+        "log_records": {
+            "full": "{count} رکورد"
+        },
+        "log_rows_kilobytes": {
+            "full": "{rows} سطر، {size} KB"
+        },
+        "log_saved_sessions": {
+            "full": "جلسات ذخیره‌شده"
+        },
+        "log_saving": {
+            "full": "ذخیره جلسه"
+        },
+        "log_saving_time": {
+            "full": "ذخیره {time}"
+        },
+        "log_start": {
+            "full": "شروع جلسه"
+        },
+        "log_stop": {
+            "full": "توقف جلسه"
+        },
+        "log_summary": {
+            "full": "{mode} {setting}  {function}  {span}"
+        },
+        "log_too_long": {
+            "full": "خیلی طولانی: حداکثر {rows} سطر"
+        },
+        "log_unfinished": {
+            "full": "ناتمام"
+        },
+        "log_up_to_kilobytes": {
+            "full": "تا {size} KB"
+        },
+        "manual": {
+            "full": "دستی"
+        },
+        "match_both_tips": {
+            "full": "هر دو نوک روی یک مربع پایدار"
+        },
+        "match_correct": {
+            "full": "صحیح"
+        },
+        "match_edge_delta": {
+            "full": "اختلاف لبه CH1/CH2"
+        },
+        "match_first_pass": {
+            "full": "گذر اول"
+        },
+        "match_fit_step": {
+            "full": "برازش {step}/{steps}"
+        },
+        "match_flat": {
+            "full": "پلتوها صاف نیستند: پروب‌ها را جبران کنید"
+        },
+        "match_implausible": {
+            "full": "تصحیح خارج از 0.8..1.25: پروب‌ها را بررسی کنید"
+        },
+        "match_keep_tips": {
+            "full": "هر دو نوک را روی منبع نگه دارید"
+        },
+        "match_measure": {
+            "full": "اندازه‌گیری"
+        },
+        "match_measure_again": {
+            "full": "اندازه‌گیری دوباره",
+            "short": "اندازه‌گیری مجدد"
+        },
+        "match_need_square": {
+            "full": "مربعی با پلتوهای کامل روی صفحه لازم است"
+        },
+        "match_no_frame": {
+            "full": "رکورد تازه‌ای نیست: RUN"
+        },
+        "match_pass_percent": {
+            "full": "گذر {pass} {percent}%"
+        },
+        "match_probes": {
+            "full": "پروب‌ها CH1/CH2"
+        },
+        "match_probes_differ": {
+            "full": "پروب‌ها متفاوت‌اند",
+            "short": "پروب‌ها متفاوت"
+        },
+        "match_probes_swapped": {
+            "full": "پروب‌ها جابه‌جا شده‌اند",
+            "short": "پروب‌ها عوض شدند"
+        },
+        "match_ratio_separated": {
+            "full": "نسبت پروب‌ها جدا است"
+        },
+        "match_reference": {
+            "full": "مرجع"
+        },
+        "match_reference_frequency": {
+            "full": "فرکانس مرجع"
+        },
+        "match_resolution": {
+            "full": "رزولوشن"
+        },
+        "match_saturated": {
+            "full": "ورودی در حد ADC است: V/div را افزایش دهید"
+        },
+        "match_save_or_swap": {
+            "full": "ذخیره، یا برای لغو، پروب‌ها را جابه‌جا کنید"
+        },
+        "match_setup_changed": {
+            "full": "تنظیمات تغییر کرد: اندازه‌گیری دوباره"
+        },
+        "match_sine_error_limit": {
+            "full": "خطای سینوس / حد"
+        },
+        "match_span": {
+            "full": "کمتر از 60 کد است: V/div را کم کنید"
+        },
+        "match_spans": {
+            "full": "دامنه CH1/CH2"
+        },
+        "match_swap": {
+            "full": "جابه‌جایی پروب‌ها"
+        },
+        "match_swap_needs_equal": {
+            "full": "جابه‌جایی به نسبت پروب برابر نیاز دارد"
+        },
+        "match_swap_probes": {
+            "full": "پروب‌ها را جابه‌جا کنید، هر دو روی منبع"
+        },
+        "match_target": {
+            "full": "CH{target} به CH{reference}"
+        },
+        "measure_ac_rms": {
+            "full": "AC RMS"
+        },
+        "measure_amplitude": {
+            "full": "دامنه (بالا - پایین)"
+        },
+        "measure_bottom": {
+            "full": "پایین (مقاوم)"
+        },
+        "measure_counter_frequency": {
+            "full": "فرکانس سخت‌افزاری / FCNT"
+        },
+        "measure_duty": {
+            "full": "Duty"
+        },
+        "measure_frequency": {
+            "full": "فرکانس"
+        },
+        "measure_maximum": {
+            "full": "بیشینه"
+        },
+        "measure_mean": {
+            "full": "میانگین"
+        },
+        "measure_minimum": {
+            "full": "کمینه"
+        },
+        "measure_over": {
+            "full": "اندازه‌گیری روی"
+        },
+        "measure_peak_to_peak": {
+            "full": "پیک تا پیک"
+        },
+        "measure_period": {
+            "full": "دوره"
+        },
+        "measure_pulses": {
+            "full": "پالس‌ها (لبه‌های بالا رونده)"
+        },
+        "measure_rms": {
+            "full": "RMS"
+        },
+        "measure_top": {
+            "full": "بالا (مقاوم)"
+        },
+        "measurement_title": {
+            "full": "اندازه‌گیری"
+        },
+        "measurements_title": {
+            "full": "اندازه‌گیری‌ها"
+        },
+        "measuring": {
+            "full": "در حال اندازه‌گیری...",
+            "short": "در حال سنجش..."
+        },
+        "memory_free": {
+            "full": "آزاد"
+        },
+        "memory_gui_heap": {
+            "full": "هیپ رابط کاربری",
+            "short": "هیپ"
+        },
+        "memory_heap_detail": {
+            "full": "اوج {peak}، بزرگ‌ترین بلوک آزاد {block}",
+            "short": "اوج {peak}، بزرگ‌ترین بلوک {block}",
+            "compact": "اوج {peak}، بلوک {block}"
+        },
+        "memory_note": {
+            "full": "{stack} آزاد، فضای پشته است؛ هیپ رابط کاربری در {heap}",
+            "short": "{stack} آزاد: پشته؛ هیپ در {heap}"
+        },
+        "memory_size": {
+            "full": "اندازه"
+        },
+        "memory_static": {
+            "full": "ایستا، کیلوبایت",
+            "short": "کیلوبایت"
+        },
+        "memory_used": {
+            "full": "استفاده‌شده",
+            "short": "مصرف"
+        },
+        "meter_analog": {
+            "full": "آنالوگ"
+        },
+        "meter_bar_graph": {
+            "full": "نمودار میله‌ای",
+            "short": "میله‌ای"
+        },
+        "meter_bar_unit": {
+            "full": "واحد مقیاس میله"
+        },
+        "meter_base_colors": {
+            "full": "رنگ‌های پایه"
+        },
+        "meter_base_digits": {
+            "full": "ارقام پایه"
+        },
+        "meter_csv_logging": {
+            "full": "ثبت CSV"
+        },
+        "meter_diode_tones": {
+            "full": "صداهای دیود"
+        },
+        "meter_invalid": {
+            "full": "نامعتبر"
+        },
+        "meter_junction_source": {
+            "full": "منبع اتصال سرد"
+        },
+        "meter_live": {
+            "full": "زنده"
+        },
+        "meter_manual_junction": {
+            "full": "اتصال دستی"
+        },
+        "meter_measurement": {
+            "full": "اندازه‌گیری"
+        },
+        "meter_no_value": {
+            "full": "بدون مقدار"
+        },
+        "meter_overload": {
+            "full": "اضافه‌بار"
+        },
+        "meter_primary": {
+            "full": "اصلی"
+        },
+        "meter_range": {
+            "full": "رنج {value}"
+        },
+        "meter_range_row": {
+            "full": "رنج"
+        },
+        "meter_range_unavailable": {
+            "full": "رنج در دسترس نیست"
+        },
+        "meter_relative": {
+            "full": "نسبی"
+        },
+        "meter_relative_controller": {
+            "full": "مرجع REL: کنترلر"
+        },
+        "meter_relative_reference": {
+            "full": "مرجع REL {value}"
+        },
+        "meter_reset_statistics": {
+            "full": "بازنشانی آمار"
+        },
+        "meter_serial": {
+            "full": "سریال 115200"
+        },
+        "meter_session_log": {
+            "full": "گزارش جلسه"
+        },
+        "meter_stale": {
+            "full": "قدیمی"
+        },
+        "meter_statistics": {
+            "full": "آمار"
+        },
+        "meter_temperature_units": {
+            "full": "واحد دما"
+        },
+        "meter_thermocouple_type": {
+            "full": "نوع ترموکوپل"
+        },
+        "meter_trend": {
+            "full": "روند"
+        },
+        "meter_waiting": {
+            "full": "در انتظار"
+        },
+        "midpoint_done": {
+            "full": "سطح تریگر و پیش‌تریگر 50%"
+        },
+        "midpoint_needs_capture": {
+            "full": "50% به یک رکورد کامل کانال نیاز دارد"
+        },
+        "midpoint_pretrigger_only": {
+            "full": "پیش‌تریگر 50%؛ سطح به رکورد نیاز دارد"
+        },
+        "minutes_old": {
+            "full": "{minutes} دقیقه (قدیمی)"
+        },
+        "mode": {
+            "full": "حالت"
+        },
+        "more_below": {
+            "full": "بیشتر ↓"
+        },
+        "msg_360_mhz_not_started_boot_guard_unavailable": {
+            "full": "360 MHz شروع نشد: محافظ بوت در دسترس نیست"
+        },
+        "msg_a_file_is_open_over_usb": {
+            "full": "فایلی از طریق USB باز است"
+        },
+        "msg_all": {
+            "full": "همه"
+        },
+        "msg_all_four_profile_slots_are_used": {
+            "full": "هر چهار جایگاه پروفایل استفاده شده‌اند"
+        },
+        "msg_any_dc_on_an_input_is_taken": {
+            "full": "هر DC روی ورودی آفست در نظر گرفته می‌شود"
+        },
+        "msg_apply_the_requested_sine_to_ch1": {
+            "full": "سینوس درخواستی را روی CH1 اعمال کنید"
+        },
+        "msg_auto_cancelled": {
+            "full": "خودکار لغو شد"
+        },
+        "msg_auto_cannot_apply_acquisition": {
+            "full": "خودکار: تنظیمات اکتساب قابل اعمال نیست"
+        },
+        "msg_auto_needs_factory_calibration": {
+            "full": "خودکار به کالیبراسیون کارخانه نیاز دارد"
+        },
+        "msg_auto_no_signal": {
+            "full": "خودکار: سیگنالی نیست"
+        },
+        "msg_auto_no_stable_capture_timeout": {
+            "full": "خودکار: رکورد پایدار نبود / تایم‌اوت"
+        },
+        "msg_auto_setup": {
+            "full": "تنظیم خودکار..."
+        },
+        "msg_auto_setup_complete": {
+            "full": "تنظیم خودکار کامل شد"
+        },
+        "msg_auto_signal_outside_range": {
+            "full": "خودکار: سیگنال خارج از رنج"
+        },
+        "msg_awg_memory_in_use_over_usb": {
+            "full": "حافظه AWG توسط USB اشغال است"
+        },
+        "msg_bad_settings_archived_backup_copy_restored": {
+            "full": "تنظیمات خراب بایگانی شد؛ نسخه پشتیبان بازیابی شد"
+        },
+        "msg_bad_settings_archived_defaults_written": {
+            "full": "تنظیمات خراب بایگانی شد؛ پیش‌فرض‌ها نوشته شد"
+        },
+        "msg_bad_theme_archived_defaults_restored": {
+            "full": "تم خراب بایگانی شد؛ پیش‌فرض‌ها بازیابی شد"
+        },
+        "msg_bad_theme_archived_previous_copy_restored": {
+            "full": "تم خراب بایگانی شد؛ نسخه قبلی بازیابی شد"
+        },
+        "msg_bode": {
+            "full": "Bode"
+        },
+        "msg_bode_a_csv_is_being_saved": {
+            "full": "Bode: در حال ذخیره CSV"
+        },
+        "msg_bode_cannot_start": {
+            "full": "Bode: شروع ممکن نیست"
+        },
+        "msg_bode_closed_restoring_gen": {
+            "full": "Bode بسته شد: در حال بازیابی GEN"
+        },
+        "msg_bode_closed_scope_restored": {
+            "full": "Bode بسته شد، اسکوپ بازیابی شد"
+        },
+        "msg_bode_fra": {
+            "full": "BODE (FRA)"
+        },
+        "msg_bode_gen_amplitude_is_0_v": {
+            "full": "Bode: دامنه GEN برابر 0 V است"
+        },
+        "msg_bode_gen_did_not_confirm_its_restore": {
+            "full": "Bode: GEN بازیابی را تأیید نکرد: GEN را بررسی کنید"
+        },
+        "msg_bode_instrument_busy_restoring": {
+            "full": "Bode: دستگاه مشغول است، در حال بازیابی"
+        },
+        "msg_bode_needs_channels": {
+            "full": "برای Bode، CH1 و CH2 را فعال کنید"
+        },
+        "msg_bode_needs_no_interleave": {
+            "full": "برای Bode، Interleave CH1 را خاموش کنید"
+        },
+        "msg_bode_needs_run": {
+            "full": "ابتدا RUN را بزنید: Bode به رکورد در حال اجرا نیاز دارد"
+        },
+        "msg_bode_needs_scope": {
+            "full": "Bode به اسکوپ نیاز دارد (نه Remote)"
+        },
+        "msg_bode_no_csv_while_shutting_down": {
+            "full": "Bode: در حین خاموشی، CSV ذخیره نمی‌شود"
+        },
+        "msg_bode_nothing_finished_to_save": {
+            "full": "Bode: چیزی برای ذخیره کامل نشده"
+        },
+        "msg_bode_restore_refused_check_gen_and_the": {
+            "full": "Bode: بازیابی رد شد: GEN و اسکوپ را بررسی کنید"
+        },
+        "msg_bode_saving_csv": {
+            "full": "Bode: در حال ذخیره CSV..."
+        },
+        "msg_bode_saving_the_csv_the_next_sweep": {
+            "full": "Bode: در حال ذخیره CSV؛ سوئیپ بعدی پس از آن"
+        },
+        "msg_bode_stop_must_be_above_start": {
+            "full": "Bode: توقف باید بالاتر از شروع باشد"
+        },
+        "msg_bode_stopped_capture_refused": {
+            "full": "Bode متوقف شد: رکورد رد شد"
+        },
+        "msg_bode_stopped_generator_did_not_confirm_the": {
+            "full": "Bode متوقف شد: ژنراتور فرکانس را تأیید نکرد"
+        },
+        "msg_bode_stopped_generator_refused_the_frequency": {
+            "full": "Bode متوقف شد: ژنراتور فرکانس را رد کرد"
+        },
+        "msg_bode_stopped_remote": {
+            "full": "Bode متوقف شد: USB Remote"
+        },
+        "msg_bode_stopped_repeated_dac_underrun": {
+            "full": "Bode متوقف شد: آندرران مکرر DAC"
+        },
+        "msg_bode_stopped_the_capture_was_taken_over": {
+            "full": "Bode متوقف شد: رکورد اشغال شد"
+        },
+        "msg_bode_the_drive_s_codes_are_not": {
+            "full": "Bode: کدهای درایو معتبر نیستند"
+        },
+        "msg_bode_the_last_sweep_s_restore_is": {
+            "full": "Bode: بازیابی آخرین سوئیپ در انتظار است"
+        },
+        "msg_both_channels_on_same_v_div_dc": {
+            "full": "هر دو کانال روشن، V/div یکسان، DC"
+        },
+        "msg_calibrate_interleave_offset_first": {
+            "full": "ابتدا آفست Interleave را کالیبره کنید"
+        },
+        "msg_calibration_disk_unavailable": {
+            "full": "دیسک کالیبراسیون در دسترس نیست"
+        },
+        "msg_calibration_failed": {
+            "full": "کالیبراسیون ناموفق بود"
+        },
+        "msg_calibration_json_repaired": {
+            "full": "JSON کالیبراسیون ترمیم شد"
+        },
+        "msg_calibration_loaded_for_new_captures": {
+            "full": "کالیبراسیون برای رکوردهای جدید بارگذاری شد"
+        },
+        "msg_cannot_arm_single_capture": {
+            "full": "آماده‌سازی رکورد تکی ممکن نیست"
+        },
+        "msg_cannot_change_interleave_now": {
+            "full": "اکنون تغییر Interleave ممکن نیست"
+        },
+        "msg_cannot_check_screenshot_name": {
+            "full": "بررسی نام اسکرین‌شات ممکن نیست"
+        },
+        "msg_cannot_close_image": {
+            "full": "بستن تصویر ممکن نیست"
+        },
+        "msg_cannot_create_default_theme_json": {
+            "full": "ایجاد JSON تم پیش‌فرض ممکن نیست"
+        },
+        "msg_cannot_create_openosc_awg": {
+            "full": "ایجاد /openosc/AWG ممکن نیست"
+        },
+        "msg_cannot_create_screenshot_file": {
+            "full": "ایجاد فایل اسکرین‌شات ممکن نیست"
+        },
+        "msg_cannot_create_screenshots_directory": {
+            "full": "ایجاد پوشه اسکرین‌شات‌ها ممکن نیست"
+        },
+        "msg_cannot_delete_session": {
+            "full": "حذف جلسه ممکن نیست"
+        },
+        "msg_cannot_enable_output": {
+            "full": "فعال‌سازی خروجی ممکن نیست"
+        },
+        "msg_cannot_load_calibration_json": {
+            "full": "بارگذاری JSON کالیبراسیون ممکن نیست"
+        },
+        "msg_cannot_open_file": {
+            "full": "باز کردن فایل ممکن نیست",
+            "short": "فایل باز نشد"
+        },
+        "msg_cannot_open_image": {
+            "full": "باز کردن تصویر ممکن نیست",
+            "short": "تصویر باز نشد"
+        },
+        "msg_cannot_open_session": {
+            "full": "باز کردن جلسه ممکن نیست"
+        },
+        "msg_cannot_open_session_file": {
+            "full": "باز کردن فایل جلسه ممکن نیست"
+        },
+        "msg_cannot_preserve_invalid_settings": {
+            "full": "حفظ تنظیمات نامعتبر ممکن نیست"
+        },
+        "msg_cannot_preserve_invalid_theme": {
+            "full": "حفظ تم نامعتبر ممکن نیست"
+        },
+        "msg_cannot_read_openosc_awg": {
+            "full": "خواندن /openosc/AWG ممکن نیست"
+        },
+        "msg_cannot_read_settings_json": {
+            "full": "خواندن JSON تنظیمات ممکن نیست"
+        },
+        "msg_cannot_read_the_logs_directory": {
+            "full": "خواندن پوشه LOGS ممکن نیست"
+        },
+        "msg_cannot_read_theme_json": {
+            "full": "خواندن JSON تم ممکن نیست"
+        },
+        "msg_cannot_read_theme_resources": {
+            "full": "خواندن منابع تم ممکن نیست"
+        },
+        "msg_cannot_retain_hold_frame_release_usb_waveform": {
+            "full": "حفظ فریم HOLD ممکن نیست: شکل موج USB را آزاد کنید"
+        },
+        "msg_cannot_run_the_record_is_in_use": {
+            "full": "اجرا ممکن نیست: رکورد اشغال است"
+        },
+        "msg_cannot_save_display_json": {
+            "full": "ذخیره JSON نمایش ممکن نیست"
+        },
+        "msg_cannot_save_profile_retry": {
+            "full": "ذخیره پروفایل ممکن نیست. دوباره تلاش کنید.",
+            "short": "ذخیره ناموفق؛ دوباره تلاش کنید"
+        },
+        "msg_cannot_save_settings_json": {
+            "full": "ذخیره JSON تنظیمات ممکن نیست"
+        },
+        "msg_cannot_save_zero_selection_unchanged": {
+            "full": "ذخیره انتخاب صفر ممکن نیست؛ بدون تغییر"
+        },
+        "msg_cannot_start_csv_logging": {
+            "full": "شروع ثبت CSV ممکن نیست"
+        },
+        "msg_cannot_start_the_session": {
+            "full": "شروع جلسه ممکن نیست"
+        },
+        "msg_cannot_start_waveform_save": {
+            "full": "شروع ذخیره شکل موج ممکن نیست"
+        },
+        "msg_cannot_stop_generator": {
+            "full": "توقف ژنراتور ممکن نیست"
+        },
+        "msg_cannot_switch_measurement_hardware": {
+            "full": "تغییر سخت‌افزار اندازه‌گیری ممکن نیست"
+        },
+        "msg_capture_rate": {
+            "full": "نرخ رکورد"
+        },
+        "msg_capture_settings_changed_start_again": {
+            "full": "تنظیمات رکورد تغییر کرد. دوباره شروع کنید."
+        },
+        "msg_center_trigger_needs_y_t": {
+            "full": "تریگر مرکزی به Y-T نیاز دارد"
+        },
+        "msg_ch1_dut_input_ch2_dut_output": {
+            "full": "CH1: ورودی DUT، CH2: خروجی DUT"
+        },
+        "msg_ch1_reference_captured": {
+            "full": "مرجع CH1 ثبت شد"
+        },
+        "msg_ch2_reference_captured": {
+            "full": "مرجع CH2 ثبت شد"
+        },
+        "msg_check_generator_frequency": {
+            "full": "بسامد ژنراتور را بررسی کنید."
+        },
+        "msg_check_sine_level_and_frequency": {
+            "full": "سطح و بسامد سینوسی را بررسی کنید."
+        },
+        "msg_checks_ch1_ch2_across_all_ranges": {
+            "full": "CH1/CH2 را در همه رنج‌ها بررسی می‌کند"
+        },
+        "msg_clear_screenshots": {
+            "full": "پاک کردن اسکرین‌شات‌ها؟"
+        },
+        "msg_clear_waveforms": {
+            "full": "پاک کردن شکل‌های موج؟"
+        },
+        "msg_clock_did_not_lock_200_mhz_fallback": {
+            "full": "کلاک قفل نشد؛ بازگشت به 200 MHz"
+        },
+        "msg_clock_did_not_lock_previous_mode_restored": {
+            "full": "کلاک قفل نشد؛ حالت قبلی بازگردانی شد"
+        },
+        "msg_clock_failure_running_on_hsi_restart": {
+            "full": "خطای کلاک: کار با HSI، راه‌اندازی دوباره"
+        },
+        "msg_companion_asleep": {
+            "full": "همراه در خواب است"
+        },
+        "msg_companion_asleep_after_inactivity": {
+            "full": "همراه پس از بی‌فعالیتی به خواب رفت"
+        },
+        "msg_companion_choose_find": {
+            "full": "برای راه‌اندازی Station، «یافتن شبکه‌های Wi-Fi» را انتخاب کنید"
+        },
+        "msg_companion_command_unavailable": {
+            "full": "فرمان همراه در دسترس نیست"
+        },
+        "msg_companion_dma_error": {
+            "full": "خطای DMA همراه"
+        },
+        "msg_companion_link_release_unconfirmed": {
+            "full": "قطع پیوند همراه تأیید نشد"
+        },
+        "msg_companion_link_timed_out": {
+            "full": "پیوند همراه تایم‌اوت شد"
+        },
+        "msg_companion_off": {
+            "full": "همراه خاموش است"
+        },
+        "msg_companion_pins_or_clock_unavailable": {
+            "full": "پین‌ها یا کلاک همراه در دسترس نیست"
+        },
+        "msg_companion_refused": {
+            "full": "ماژول بی‌سیم درخواست را نپذیرفت"
+        },
+        "msg_companion_sleep_unconfirmed": {
+            "full": "ماژول بی‌سیم خواب را تأیید نکرد"
+        },
+        "msg_csv_logging_failed": {
+            "full": "ثبت CSV ناموفق بود"
+        },
+        "msg_cursors_need_a_y_t_or_fft": {
+            "full": "کرسرها به نمای Y-T یا FFT نیاز دارند",
+            "short": "کرسر: نمای Y-T یا FFT"
+        },
+        "msg_delete": {
+            "full": "حذف"
+        },
+        "msg_delete_all_screenshots": {
+            "full": "حذف همه اسکرین‌شات‌ها"
+        },
+        "msg_delete_all_waveforms": {
+            "full": "حذف همه شکل‌های موج"
+        },
+        "msg_delete_selected_image": {
+            "full": "حذف تصویر انتخاب‌شده"
+        },
+        "msg_delete_selected_session": {
+            "full": "حذف جلسه انتخاب‌شده"
+        },
+        "msg_delete_selected_waveform": {
+            "full": "حذف شکل موج انتخاب‌شده"
+        },
+        "msg_delete_this_image": {
+            "full": "حذف این تصویر؟"
+        },
+        "msg_delete_this_session": {
+            "full": "حذف این جلسه؟"
+        },
+        "msg_delete_this_waveform": {
+            "full": "حذف این شکل موج؟"
+        },
+        "msg_detect_baud_bits_too_short": {
+            "full": "نرخ باودی یافت نشد: بیت‌ها برای نمونه‌برداری کوتاه‌اند\nنرخ نمونه را بالا ببرید، سپس HOLD و MENU"
+        },
+        "msg_detect_baud_cannot_measure": {
+            "full": "تشخیص نرخ باود اندازه‌گیری نکرد\n{reason}"
+        },
+        "msg_detect_baud_check_the_source_and_scale": {
+            "full": "تشخیص نرخ باود: منبع و مقیاس را بررسی کنید"
+        },
+        "msg_detect_baud_decoder_busy": {
+            "full": "تشخیص نرخ باود: دیکودر مشغول است"
+        },
+        "msg_detect_baud_few_edges": {
+            "full": "نرخ باودی یافت نشد: لبه‌های پاک کم است\nنویسه‌های بیشتری بگیرید یا آستانه را بررسی کنید"
+        },
+        "msg_detect_baud_needs_hold_the_record_to": {
+            "full": "تشخیص نرخ باود به HOLD نیاز دارد (برای اندازه‌گیری رکورد)",
+            "short": "تشخیص نرخ باود نیازمند HOLD است"
+        },
+        "msg_detect_baud_no_clean_rate": {
+            "full": "هیچ نرخ باودی پاک رمزگشایی نمی‌شود\nبیت داده، توازن و بیت‌های توقف را بررسی کنید یا نویسه‌های بیشتری بگیرید"
+        },
+        "msg_detect_baud_two_rates": {
+            "full": "دو نرخ باود با این رکورد سازگار است\nنویسه‌های دیگری بگیرید یا نرخ باود را دستی تنظیم کنید"
+        },
+        "msg_development_mode_keeps_power_on": {
+            "full": "در حالت توسعه، دستگاه روشن می‌ماند"
+        },
+        "msg_disable_hardware_software": {
+            "full": "غیرفعال‌سازی سخت‌افزار + نرم‌افزار"
+        },
+        "msg_disable_user_gain": {
+            "full": "غیرفعال‌سازی گین کاربر"
+        },
+        "msg_disconnect_scope_inputs": {
+            "full": "قطع ورودی‌های اسکوپ؟"
+        },
+        "msg_disconnect_swd_debugger_before_enabling": {
+            "full": "پیش از فعال‌سازی، دیباگر SWD را جدا کنید"
+        },
+        "msg_disconnect_the_tip_from_the_signal": {
+            "full": "نوک پروب را از سیگنال جدا کنید"
+        },
+        "msg_dmm_function_selection_failed": {
+            "full": "انتخاب تابع مولتی‌متر ناموفق بود"
+        },
+        "msg_dmm_stopped_responding_restarted": {
+            "full": "مولتی‌متر پاسخ نداد: دوباره راه‌اندازی شد"
+        },
+        "msg_drawing": {
+            "full": "در حال رسم..."
+        },
+        "msg_enable_run_and_finish_other_operations": {
+            "full": "RUN را فعال کنید و کارهای دیگر را تمام کنید"
+        },
+        "msg_enable_run_and_stop_gen_other_operations": {
+            "full": "RUN را فعال کنید و GEN/کارهای دیگر را متوقف کنید"
+        },
+        "msg_enable_usb_controller_first": {
+            "full": "ابتدا کنترلر USB را فعال کنید"
+        },
+        "msg_exit": {
+            "full": "خروج"
+        },
+        "msg_expected_span_must_be_40_110_codes": {
+            "full": "بازه مورد انتظار باید 40 تا 110 کد باشد",
+            "short": "بازه باید 40 تا 110 کد باشد"
+        },
+        "msg_factory_calibration_required": {
+            "full": "کالیبراسیون کارخانه‌ای لازم است"
+        },
+        "msg_factory_calibration_unavailable": {
+            "full": "کالیبراسیون کارخانه‌ای در دسترس نیست"
+        },
+        "msg_factory_calibration_unavailable_defaults": {
+            "full": "کالیبراسیون کارخانه‌ای در دسترس نیست\nقرائت‌های اسکوپ با مقادیر پیش‌فرض تقریبی انجام می‌شود"
+        },
+        "msg_factory_gain_applies_to_new_captures": {
+            "full": "گین کارخانه‌ای به رکوردهای جدید اعمال می‌شود"
+        },
+        "msg_factory_gain_selected_saved_cells_would_return": {
+            "full": "گین کارخانه‌ای انتخاب شد: سلول‌های ذخیره‌شده بازمی‌گردند"
+        },
+        "msg_factory_interleave_offset_saved": {
+            "full": "آفست اینترلیو کارخانه‌ای ذخیره شد"
+        },
+        "msg_factory_zero_applies_to_new_captures": {
+            "full": "صفر کارخانه‌ای به رکوردهای جدید اعمال می‌شود"
+        },
+        "msg_file_larger_than_64_kib": {
+            "compact": "> 64 KiB",
+            "full": "حجم فایل بیش از 64 KiB است",
+            "short": "فایل > 64 KiB"
+        },
+        "msg_file_read_failed": {
+            "full": "خواندن فایل ناموفق بود"
+        },
+        "msg_finish_active_operations_first": {
+            "full": "ابتدا کارهای فعال را تمام کنید"
+        },
+        "msg_finish_data_transfer_first": {
+            "full": "ابتدا انتقال داده را تمام کنید"
+        },
+        "msg_finish_hold_calibration_or_recording_first": {
+            "full": "ابتدا HOLD، کالیبراسیون یا ضبط را تمام کنید"
+        },
+        "msg_finish_running_operation": {
+            "full": "ابتدا عملیات در حال اجرا را تمام کنید"
+        },
+        "msg_finish_screenshot_first": {
+            "full": "ابتدا اسکرین‌شات را تمام کنید"
+        },
+        "msg_finish_the_calibration_first": {
+            "full": "ابتدا کالیبراسیون را تمام کنید"
+        },
+        "msg_finish_waveform_save_first": {
+            "full": "ابتدا ذخیره شکل موج را تمام کنید"
+        },
+        "msg_finishing_files": {
+            "full": "در حال نهایی‌سازی فایل‌ها..."
+        },
+        "msg_fit": {
+            "full": "برازش"
+        },
+        "msg_fit_exceeds_calibration_limits": {
+            "full": "برازش از محدودیت‌های کالیبراسیون خارج است."
+        },
+        "msg_full": {
+            "full": "کامل"
+        },
+        "msg_gain_calibration_unavailable_busy": {
+            "full": "کالیبراسیون گین در دسترس نیست / مشغول است"
+        },
+        "msg_gain_json_not_saved_unchanged": {
+            "full": "JSON گین ذخیره نشد؛ بدون تغییر"
+        },
+        "msg_gain_json_unread_or_disk_unavailable": {
+            "full": "JSON گین خوانده نشد یا دیسک در دسترس نیست"
+        },
+        "msg_gain_json_unread_or_not_saved_unchanged": {
+            "full": "JSON گین خوانده نشد یا ذخیره نشد؛ بدون تغییر"
+        },
+        "msg_gain_match_cancelled": {
+            "full": "تطبیق گین لغو شد"
+        },
+        "msg_gain_saved_applies_to_new_captures": {
+            "full": "گین ذخیره شد؛ به رکوردهای جدید اعمال می‌شود"
+        },
+        "msg_gen_on_dac_scope_max_sample_rate": {
+            "full": "GEN روی DAC: بیشینه نرخ نمونه‌برداری اسکوپ /2 در حین اجرا",
+            "short": "GEN روی DAC: نرخ نمونه‌برداری اسکوپ /2"
+        },
+        "msg_generator_busy_try_again_when_gen_is": {
+            "full": "ژنراتور مشغول است: پس از تنظیم GEN دوباره تلاش کنید"
+        },
+        "msg_generator_clock_unknown_switch_gen_on_and": {
+            "full": "کلاک ژنراتور نامعلوم است: GEN را روشن و خاموش کنید"
+        },
+        "msg_generator_fault_switch_it_off_and_on": {
+            "full": "خطای ژنراتور: آن را خاموش و روشن کنید"
+        },
+        "msg_generator_in_use": {
+            "full": "ژنراتور در حال استفاده است"
+        },
+        "msg_generator_state_unconfirmed_set_output_in_gen": {
+            "full": "وضعیت ژنراتور تأیید نشد: خروجی را در GEN تنظیم کنید"
+        },
+        "msg_ground_both_scope_inputs": {
+            "full": "اتصال هر دو ورودی اسکوپ به زمین؟"
+        },
+        "msg_ground_ch1": {
+            "full": "اتصال CH1 به زمین؟"
+        },
+        "msg_handing_lines_over_to_swd": {
+            "full": "تحویل خطوط به SWD"
+        },
+        "msg_hardware_stop_failed_restart_required": {
+            "full": "توقف سخت‌افزاری ناموفق بود؛ راه‌اندازی دوباره لازم است"
+        },
+        "msg_hardware_zero_in_force_use_factory_zero": {
+            "full": "صفر سخت‌افزاری جاری است: ابتدا از صفر کارخانه‌ای استفاده کنید"
+        },
+        "msg_high_unavailable_normal_active": {
+            "full": "High در دسترس نیست؛ Normal فعال است"
+        },
+        "msg_history_and_reference_cleared": {
+            "full": "تاریخچه و مرجع پاک شد"
+        },
+        "msg_hold_for_auto_setup": {
+            "full": "برای تنظیم خودکار نگه دارید"
+        },
+        "msg_hold_for_zoom_and_pan": {
+            "full": "برای بزرگ‌نمایی و جابه‌جایی نگه دارید"
+        },
+        "msg_hold_needs_a_valid_reading": {
+            "full": "HOLD به یک قرائت معتبر نیاز دارد"
+        },
+        "msg_hold_needs_the_dmm": {
+            "full": "HOLD به مولتی‌متر نیاز دارد"
+        },
+        "msg_hold_only": {
+            "full": "فقط HOLD"
+        },
+        "msg_hold_to_power_off": {
+            "full": "برای خاموش شدن، نگه دارید",
+            "short": "نگه دارید: خاموش"
+        },
+        "msg_idle_power_off_in_20_seconds": {
+            "full": "بی‌کاری؛ خاموش شدن در 20 ثانیه",
+            "short": "بی‌کاری؛ خاموشی 20 ثانیه دیگر"
+        },
+        "msg_image_read_failed": {
+            "full": "خواندن تصویر ناموفق بود"
+        },
+        "msg_image_usb_screen_transfer_in_progress": {
+            "full": "تصویر: انتقال صفحه از طریق USB در جریان است"
+        },
+        "msg_in": {
+            "full": "بزرگ‌نمایی"
+        },
+        "msg_input_overflow_press_again": {
+            "full": "ورودی سرریز شد؛ دوباره فشار دهید"
+        },
+        "msg_interleave_auto": {
+            "full": "اینترلیو خودکار"
+        },
+        "msg_interleave_calibration_cancelled": {
+            "full": "کالیبراسیون اینترلیو لغو شد"
+        },
+        "msg_interleave_json_not_saved_unchanged": {
+            "full": "JSON اینترلیو ذخیره نشد؛ بدون تغییر"
+        },
+        "msg_interleave_off": {
+            "full": "اینترلیو خاموش"
+        },
+        "msg_interleave_offset_saved": {
+            "full": "آفست اینترلیو ذخیره شد"
+        },
+        "msg_interleave_on_ch1_alone": {
+            "full": "اینترلیو روشن: فقط CH1"
+        },
+        "msg_invalid_display_options": {
+            "full": "گزینه‌های نمایش نامعتبر است"
+        },
+        "msg_invalid_or_damaged_png": {
+            "full": "PNG نامعتبر یا آسیب‌دیده است"
+        },
+        "msg_jump": {
+            "full": "پرش"
+        },
+        "msg_language_fonts_missing": {
+            "full": "فونت‌های زبان یافت نشد؛ فایل .OSC فرم‌ور را در Recovery نصب کنید"
+        },
+        "msg_list": {
+            "full": "فهرست"
+        },
+        "msg_load": {
+            "full": "بارگذاری"
+        },
+        "msg_loading_image": {
+            "full": "در حال بارگذاری تصویر..."
+        },
+        "msg_logs_directory_read_failed": {
+            "full": "خواندن پوشه LOGS ناموفق بود"
+        },
+        "msg_low_battery_power_off_in_20_seconds": {
+            "full": "باتری کم است؛ خاموش شدن در 20 ثانیه",
+            "short": "باتری کم؛ خاموشی 20 ثانیه دیگر"
+        },
+        "msg_main": {
+            "full": "اصلی"
+        },
+        "msg_maximum_zoom": {
+            "full": "بیشینه بزرگ‌نمایی"
+        },
+        "msg_measure_interleave_offset": {
+            "full": "اندازه‌گیری آفست اینترلیو"
+        },
+        "msg_measure_tone": {
+            "full": "اندازه‌گیری تُن"
+        },
+        "msg_measurement_command_busy": {
+            "full": "فرمان اندازه‌گیری مشغول است"
+        },
+        "msg_measuring_interleave_offset": {
+            "full": "در حال اندازه‌گیری آفست اینترلیو..."
+        },
+        "msg_meter_did_not_report_a_manual_range": {
+            "full": "مولتی‌متر رنج دستی را گزارش نکرد"
+        },
+        "msg_minimum_zoom": {
+            "full": "کمینه بزرگ‌نمایی"
+        },
+        "msg_need_a_clean_sine_check_signal": {
+            "full": "سینوس تمیز لازم است. سیگنال را بررسی کنید."
+        },
+        "msg_needs_ch1_alone_at_10_25_ns": {
+            "full": "نیازمند CH1 تنها در 10/25 ns، بدون Roll/GEN",
+            "short": "فقط CH1 در 10/25 ns، بدون Roll/GEN"
+        },
+        "msg_needs_interleave_active_and_trigger_auto": {
+            "full": "نیازمند فعال بودن اینترلیو و تریگر Auto",
+            "short": "اینترلیو فعال + تریگر Auto"
+        },
+        "msg_no_awg_on_this_generator": {
+            "full": "این ژنراتور AWG ندارد"
+        },
+        "msg_no_awg_waveform_loaded": {
+            "full": "شکل موج AWG بارگذاری نشده است"
+        },
+        "msg_no_csv_files": {
+            "full": "فایل CSV وجود ندارد"
+        },
+        "msg_no_dmm_sessions": {
+            "full": "جلسه مولتی‌متری وجود ندارد"
+        },
+        "msg_no_file_open": {
+            "full": "فایلی باز نیست"
+        },
+        "msg_no_file_selected": {
+            "full": "فایلی انتخاب نشده است"
+        },
+        "msg_no_fresh_capture_retry": {
+            "full": "کپچر تازه‌ای وجود ندارد. دوباره تلاش کنید."
+        },
+        "msg_no_image_selected": {
+            "full": "تصویری انتخاب نشده است"
+        },
+        "msg_no_interleave_offset_on_this_model": {
+            "full": "در این مدل آفست اینترلیو وجود ندارد"
+        },
+        "msg_no_interleaved_capture_on_this_model": {
+            "full": "در این مدل کپچر اینترلیو وجود ندارد"
+        },
+        "msg_no_markers_in_this_sweep_yet": {
+            "full": "هنوز نشانگری در این جاروب وجود ندارد"
+        },
+        "msg_no_record_to_move": {
+            "full": "رکوردی برای جابه‌جایی وجود ندارد"
+        },
+        "msg_no_record_to_zoom": {
+            "full": "رکوردی برای بزرگ‌نمایی وجود ندارد"
+        },
+        "msg_no_records": {
+            "full": "رکوردی وجود ندارد"
+        },
+        "msg_no_storage_settings_will_not_save": {
+            "full": "حافظه موجود نیست: تنظیمات ذخیره نمی‌شود",
+            "short": "حافظه نیست؛ تنظیمات ذخیره نمی‌شود"
+        },
+        "msg_no_waveform_selected": {
+            "full": "شکل موجی انتخاب نشده است"
+        },
+        "msg_no_waveforms": {
+            "full": "شکل موجی وجود ندارد"
+        },
+        "msg_not_a_session_file": {
+            "full": "فایل جلسه نیست"
+        },
+        "msg_not_applied": {
+            "full": "اعمال نشد"
+        },
+        "msg_not_applied_unsupported_output_frequency": {
+            "full": "اعمال نشد: بسامد خروجی پشتیبانی نمی‌شود"
+        },
+        "msg_not_applied_unsupported_sample_rate": {
+            "full": "اعمال نشد: نرخ نمونه‌برداری پشتیبانی نمی‌شود"
+        },
+        "msg_not_applied_unsupported_waveform_frequency_duty": {
+            "full": "اعمال نشد: شکل موج/بسامد/دوره‌ی کاری پشتیبانی نمی‌شود",
+            "short": "اعمال نشد: شکل موج/بسامد/دوره‌ی کاری"
+        },
+        "msg_not_enough_free_space_for_this_session": {
+            "full": "فضای آزاد کافی برای این جلسه وجود ندارد",
+            "short": "فضای آزاد برای این جلسه کافی نیست"
+        },
+        "msg_not_enough_memory_for_the_file_list": {
+            "full": "حافظه برای فهرست فایل‌ها کافی نیست",
+            "short": "حافظه برای فهرست فایل‌ها کم است"
+        },
+        "msg_not_enough_memory_for_the_session_list": {
+            "full": "حافظه برای فهرست جلسات کافی نیست",
+            "short": "حافظه برای فهرست جلسات کم است"
+        },
+        "msg_not_enough_memory_for_the_waveform_list": {
+            "full": "حافظه برای فهرست شکل‌های موج کافی نیست",
+            "short": "حافظه برای فهرست شکل‌های موج کم است"
+        },
+        "msg_not_loaded_waveform_memory_or_rate_unavailable": {
+            "full": "بارگذاری نشد: حافظه شکل موج یا نرخ در دسترس نیست"
+        },
+        "msg_offset_in_force_for_new_records_not": {
+            "full": "آفست برای رکوردهای جدید جاری است (ذخیره نشده)"
+        },
+        "msg_offset_outside_16_codes": {
+            "full": "آفست خارج از بازه ±16 کد است"
+        },
+        "msg_open": {
+            "full": "باز کردن"
+        },
+        "msg_other_files_in_captures_are_kept": {
+            "full": "سایر فایل‌ها در CAPTURES نگه داشته می‌شوند"
+        },
+        "msg_out": {
+            "full": "کوچک‌نمایی"
+        },
+        "msg_png_encoding_failed": {
+            "full": "کدگذاری PNG ناموفق بود"
+        },
+        "msg_pretrigger_not_in_roll": {
+            "full": "پیش‌تریگر: در Roll پشتیبانی نمی‌شود"
+        },
+        "msg_profile_failed_the_tone_checks": {
+            "full": "پروفایل بررسی‌های تُن را پاس نکرد."
+        },
+        "msg_profile_file_invalid": {
+            "full": "فایل پروفایل نامعتبر است"
+        },
+        "msg_profile_saved_restart_to_apply": {
+            "full": "پروفایل ذخیره شد. برای اعمال، دوباره راه‌اندازی کنید."
+        },
+        "msg_protocol": {
+            "full": "پروتکل"
+        },
+        "msg_range_command_busy": {
+            "full": "فرمان رنج مشغول است"
+        },
+        "msg_raw_unavailable_jump_needs_the_decoded_record": {
+            "full": "RAW در دسترس نیست: پرش نیازمند نگه‌داشته شدن رکورد دیکودشده است",
+            "short": "RAW: پرش نیازمند رکورد دیکودشده است"
+        },
+        "msg_recording_cancelled_opening_recovery": {
+            "full": "ضبط لغو شد؛ ورود به Recovery"
+        },
+        "msg_recording_cancelled_powering_off": {
+            "full": "ضبط لغو شد؛ خاموش کردن دستگاه"
+        },
+        "msg_reduce_sine_level_or_change_ch1_scale": {
+            "full": "سطح سینوس را کم کنید یا مقیاس CH1 را تغییر دهید"
+        },
+        "msg_reference_needs_a_completed_frame": {
+            "full": "مرجع به یک فریم کامل نیاز دارد"
+        },
+        "msg_reference_needs_a_visible_y_t_channel": {
+            "full": "مرجع به یک کانال Y-T قابل مشاهده نیاز دارد"
+        },
+        "msg_rel_needs_a_valid_current_reading": {
+            "full": "REL به یک قرائت جاری معتبر نیاز دارد"
+        },
+        "msg_release_hold_to_change_function": {
+            "full": "برای تغییر تابع، HOLD را رها کنید"
+        },
+        "msg_release_usb_waveform_to_restore": {
+            "full": "شکل موج USB را رها کنید تا بازگردد"
+        },
+        "msg_restart_after_saving_to_apply": {
+            "full": "پس از ذخیره، برای اعمال دوباره راه‌اندازی کنید",
+            "short": "پس از ذخیره، راه‌اندازی دوباره"
+        },
+        "msg_restart_refused_360_mhz_guard_unavailable_200": {
+            "full": "راه‌اندازی دوباره رد شد؛ محافظ 360 MHz در دسترس نیست: 200 MHz فعال است",
+            "short": "راه‌اندازی رد شد؛ محافظ 360 MHz نیست"
+        },
+        "msg_restart_refused_clock_failure_running_on_hsi": {
+            "full": "راه‌اندازی دوباره رد شد؛ خطای کلاک: کار با HSI، راه‌اندازی دوباره"
+        },
+        "msg_restart_refused_settings_not_saved_power_off": {
+            "full": "راه‌اندازی دوباره رد شد: تنظیمات ذخیره نشده؛ خاموش کنید یا به Recovery بروید",
+            "short": "راه‌اندازی رد شد؛ تنظیمات ذخیره نشده"
+        },
+        "msg_restart_refused_storage_not_finished_power_off": {
+            "full": "راه‌اندازی دوباره رد شد: کار حافظه تمام نشده؛ خاموش کنید یا به Recovery بروید",
+            "short": "راه‌اندازی رد شد؛ کار حافظه تمام نشده"
+        },
+        "msg_restore_and_restart": {
+            "full": "بازگردانی و راه‌اندازی دوباره"
+        },
+        "msg_restore_settings": {
+            "full": "بازگردانی تنظیمات؟"
+        },
+        "msg_run": {
+            "full": "اجرا"
+        },
+        "msg_run_mode_already_active": {
+            "full": "حالت اجرا از قبل فعال است"
+        },
+        "msg_run_mode_applied": {
+            "full": "حالت اجرا اعمال شد"
+        },
+        "msg_run_mode_applied_restart_acquisition": {
+            "full": "حالت اجرا اعمال شد؛ نمونه‌برداری را دوباره شروع کنید"
+        },
+        "msg_run_mode_busy_finish_the_current_operation": {
+            "full": "حالت اجرا مشغول است: کار فعلی را تمام کنید"
+        },
+        "msg_run_mode_not_changed_acquisition_stopped": {
+            "full": "حالت اجرا تغییر نکرد؛ نمونه‌برداری متوقف شد"
+        },
+        "msg_save_profile": {
+            "full": "ذخیره پروفایل"
+        },
+        "msg_saved_at_power_off": {
+            "full": "در زمان خاموشی ذخیره شد"
+        },
+        "msg_saved_dmm_range_could_not_be_applied": {
+            "full": "رنج ذخیره‌شده مولتی‌متر اعمال نشد"
+        },
+        "msg_saved_gain_values_are_kept": {
+            "full": "مقادیر گین ذخیره‌شده حفظ می‌شوند"
+        },
+        "msg_saved_interleave_offset_in_force": {
+            "full": "آفست اینترلیو ذخیره‌شده جاری است"
+        },
+        "msg_saved_zero_values_are_kept": {
+            "full": "مقادیر صفر ذخیره‌شده حفظ می‌شوند"
+        },
+        "msg_saving_session": {
+            "full": "در حال ذخیره جلسه..."
+        },
+        "msg_saving_waveform": {
+            "full": "در حال ذخیره شکل موج..."
+        },
+        "msg_scan_again": {
+            "full": "اسکن دوباره"
+        },
+        "msg_scanning": {
+            "full": "در حال اسکن..."
+        },
+        "msg_screenshot_acquisition_busy": {
+            "full": "اسکرین‌شات: نمونه‌برداری مشغول است"
+        },
+        "msg_screenshot_cancelled": {
+            "full": "اسکرین‌شات لغو شد"
+        },
+        "msg_screenshot_finalize_failed": {
+            "full": "نهایی‌سازی اسکرین‌شات ناموفق بود"
+        },
+        "msg_screenshot_name_limit_reached": {
+            "full": "محدودیت نام اسکرین‌شات پر شد"
+        },
+        "msg_screenshot_not_finished_opening_recovery": {
+            "full": "اسکرین‌شات تمام نشد؛ ورود به Recovery"
+        },
+        "msg_screenshot_not_finished_powering_off": {
+            "full": "اسکرین‌شات تمام نشد؛ خاموش کردن دستگاه"
+        },
+        "msg_screenshot_sync_failed": {
+            "full": "همگام‌سازی اسکرین‌شات ناموفق بود"
+        },
+        "msg_screenshot_usb_screen_transfer_in_progress": {
+            "full": "اسکرین‌شات: انتقال صفحه از طریق USB در جریان است"
+        },
+        "msg_screenshot_workspace_busy": {
+            "full": "فضای کاری اسکرین‌شات مشغول است"
+        },
+        "msg_screenshot_workspace_busy_2": {
+            "full": "فضای کاری اسکرین‌شات مشغول است"
+        },
+        "msg_screenshot_write_failed": {
+            "full": "نوشتن اسکرین‌شات ناموفق بود"
+        },
+        "msg_select_a_network": {
+            "full": "یک شبکه انتخاب کنید"
+        },
+        "msg_select_scope_before_calibration": {
+            "full": "پیش از کالیبراسیون، اسکوپ را انتخاب کنید",
+            "short": "ابتدا اسکوپ را انتخاب کنید"
+        },
+        "msg_select_scope_first": {
+            "full": "ابتدا اسکوپ را انتخاب کنید"
+        },
+        "msg_serial_output_busy_turn_gen_off": {
+            "full": "خروجی سریال مشغول است؛ GEN را خاموش کنید"
+        },
+        "msg_serial_output_failed": {
+            "full": "خروجی سریال ناموفق بود"
+        },
+        "msg_session_file_read_failed": {
+            "full": "خواندن فایل جلسه ناموفق بود"
+        },
+        "msg_session_file_seek_failed": {
+            "full": "جابه‌جایی در فایل جلسه ناموفق بود"
+        },
+        "msg_session_needs_a_dmm_reading_first": {
+            "full": "جلسه ابتدا به یک قرائت مولتی‌متر نیاز دارد"
+        },
+        "msg_settings_disk_is_not_available": {
+            "full": "دیسک تنظیمات در دسترس نیست"
+        },
+        "msg_settings_not_saved_opening_recovery": {
+            "full": "تنظیمات ذخیره نشد؛ ورود به Recovery"
+        },
+        "msg_settings_not_saved_powering_off": {
+            "full": "تنظیمات ذخیره نشد؛ در حال خاموش شدن"
+        },
+        "msg_settings_restored_from_a_backup_copy": {
+            "full": "تنظیمات از نسخه پشتیبان بازیابی شد"
+        },
+        "msg_setup": {
+            "full": "تنظیم"
+        },
+        "msg_software_zero_off_hardware_zero_kept": {
+            "full": "صفر نرم‌افزاری خاموش؛ صفر سخت‌افزاری حفظ شد"
+        },
+        "msg_steady_input_this_clock_only": {
+            "full": "ورودی پایدار؛ فقط با این کلاک"
+        },
+        "msg_stop": {
+            "full": "توقف"
+        },
+        "msg_stop_gen_calibrate": {
+            "full": "توقف GEN / کالیبره"
+        },
+        "msg_stop_gen_measure": {
+            "full": "توقف GEN / اندازه‌گیری"
+        },
+        "msg_stop_gen_set_offset_pwm": {
+            "full": "توقف GEN / تنظیم آفست PWM"
+        },
+        "msg_storage_error_settings_may_not_save": {
+            "full": "خطای حافظه: ممکن است تنظیمات ذخیره نشود"
+        },
+        "msg_storage_full_settings_will_not_save": {
+            "full": "حافظه پر است: تنظیمات ذخیره نخواهد شد"
+        },
+        "msg_storage_not_available": {
+            "full": "حافظه در دسترس نیست"
+        },
+        "msg_storage_not_finished_opening_recovery": {
+            "full": "ذخیره‌سازی تمام نشده؛ ورود به Recovery"
+        },
+        "msg_storage_not_finished_powering_off": {
+            "full": "ذخیره‌سازی تمام نشده؛ در حال خاموش شدن"
+        },
+        "msg_swd_active_on_wi_fi_bluetooth": {
+            "full": "SWD فعال روی Wi-Fi / بلوتوث"
+        },
+        "msg_swd_handoff_timed_out": {
+            "full": "مهلت تحویل SWD تمام شد"
+        },
+        "msg_sweep": {
+            "full": "سویپ"
+        },
+        "msg_table": {
+            "full": "جدول"
+        },
+        "msg_the_last_session_is_still_being_saved": {
+            "full": "آخرین جلسه هنوز در حال ذخیره است"
+        },
+        "msg_theme_loaded": {
+            "full": "تم بارگیری شد"
+        },
+        "msg_theme_loaded_plot_changes_discarded": {
+            "full": "تم بارگیری شد؛ تغییرات نمودار لغو شد"
+        },
+        "msg_theme_restored_cannot_write_theme_json": {
+            "full": "تم بازیابی شد؛ نوشتن فایل JSON تم ممکن نیست"
+        },
+        "msg_theme_restored_from_previous_copy": {
+            "full": "تم از نسخه قبلی بازیابی شد"
+        },
+        "msg_thermocouple_set_manual_junction_in_menu": {
+            "full": "ترموکوپل: اتصال دستی را در MENU تنظیم کنید"
+        },
+        "msg_too_many_rows_longer_interval_or_shorter": {
+            "full": "ردیف‌های زیادی: بازه طولانی‌تر یا مدت کوتاه‌تر"
+        },
+        "msg_trend_longest_window": {
+            "full": "طولانی‌ترین پنجره روند"
+        },
+        "msg_trend_shortest_window": {
+            "full": "کوتاه‌ترین پنجره روند"
+        },
+        "msg_trigger_centered": {
+            "full": "تریگر در مرکز"
+        },
+        "msg_turn_interleave_ch1_on_first_performance": {
+            "full": "ابتدا Interleave CH1 را روشن کنید (کارایی)"
+        },
+        "msg_turn_the_output_off_or_select_awg": {
+            "full": "ابتدا خروجی را خاموش کنید یا AWG را انتخاب کنید",
+            "short": "خروجی خاموش یا انتخاب AWG"
+        },
+        "msg_type_junction": {
+            "full": "نوع {type}: اتصال {from}..{to} °C"
+        },
+        "msg_unit": {
+            "full": "واحد"
+        },
+        "msg_unsupported_or_damaged_bmp": {
+            "full": "BMP پشتیبانی‌نشده یا آسیب‌دیده"
+        },
+        "msg_unsupported_or_damaged_png": {
+            "full": "PNG پشتیبانی‌نشده یا آسیب‌دیده"
+        },
+        "msg_unsupported_output_frequency": {
+            "full": "فرکانس خروجی پشتیبانی‌نشده"
+        },
+        "msg_unsupported_output_settings": {
+            "full": "تنظیمات خروجی پشتیبانی‌نشده"
+        },
+        "msg_unsupported_sample_rate": {
+            "full": "نرخ نمونه‌برداری پشتیبانی‌نشده"
+        },
+        "msg_unsupported_waveform_frequency_duty": {
+            "full": "شکل موج/فرکانس/دیوتی‌سایکل پشتیبانی‌نشده"
+        },
+        "msg_usb_auto_no_computer_found": {
+            "full": "USB Auto: کامپیوتری پیدا نشد"
+        },
+        "msg_usb_controller_auto": {
+            "full": "کنترلر USB در حالت Auto"
+        },
+        "msg_usb_controller_enabled": {
+            "full": "کنترلر USB فعال شد"
+        },
+        "msg_usb_controller_off": {
+            "full": "کنترلر USB خاموش"
+        },
+        "msg_usb_remote_hold_menu_to_exit": {
+            "full": "USB Remote: برای خروج، MENU را نگه دارید"
+        },
+        "msg_usb_remote_off": {
+            "full": "USB Remote خاموش"
+        },
+        "msg_use_at_least_8_characters": {
+            "full": "حداقل از 8 نویسه استفاده کنید"
+        },
+        "msg_use_ch1_interleave_auto_and_10_25": {
+            "full": "از Interleave کانال CH1، حالت Auto و 10/25 ns استفاده کنید",
+            "short": "Interleave CH1، Auto و 10/25 ns"
+        },
+        "msg_use_factory_gain": {
+            "full": "گین کارخانه بازیابی شود؟"
+        },
+        "msg_use_factory_zero": {
+            "full": "صفر کارخانه بازیابی شود؟"
+        },
+        "msg_utc_synchronized": {
+            "full": "همگام با UTC"
+        },
+        "msg_view": {
+            "full": "نمایش"
+        },
+        "msg_waiting_for_network_or_browser_time": {
+            "full": "در انتظار زمان شبکه یا مرورگر"
+        },
+        "msg_waking_the_companion": {
+            "full": "بیدار کردن همراه"
+        },
+        "msg_waveform": {
+            "full": "شکل موج"
+        },
+        "msg_waveform_deleted": {
+            "full": "شکل موج حذف شد"
+        },
+        "msg_wi_fi_networks": {
+            "full": "شبکه‌های Wi-Fi"
+        },
+        "msg_wi_fi_password": {
+            "full": "گذرواژه Wi-Fi"
+        },
+        "msg_wireless_module": {
+            "full": "ماژول بی‌سیم"
+        },
+        "msg_xy_needs_ch1_ch2_enabled_and_visible": {
+            "full": "حالت XY به CH1 + CH2 فعال و قابل‌مشاهده نیاز دارد",
+            "short": "XY: CH1 + CH2 فعال و پیداست"
+        },
+        "msg_xy_needs_ch1_ch2_y_t_active": {
+            "full": "حالت XY به CH1 + CH2 نیاز دارد؛ Y-T فعال باشد",
+            "short": "XY: CH1 + CH2؛ Y-T فعال"
+        },
+        "msg_zero_calibration_unavailable_busy": {
+            "full": "کالیبراسیون صفر در دسترس نیست / مشغول"
+        },
+        "msg_zero_json_unread_reload_zero_json_first": {
+            "full": "JSON صفر خوانده نشده: ابتدا JSON صفر را بازخوانی کنید",
+            "short": "ابتدا JSON صفر را بازخوانی کنید"
+        },
+        "msg_zero_selection_unavailable_busy": {
+            "full": "انتخاب صفر در دسترس نیست / مشغول"
+        },
+        "msg_zoom": {
+            "full": "زوم"
+        },
+        "msg_zoom_and_pan_needs_a_y_t": {
+            "full": "زوم و جابه‌جایی به یک رکورد Y-T نیاز دارد",
+            "short": "نیاز به رکورد Y-T"
+        },
+        "msg_zoom_and_pan_not_in_roll": {
+            "full": "زوم و جابه‌جایی: در Roll نیست"
+        },
+        "msg_zoom_and_pan_reset": {
+            "full": "بازنشانی زوم و جابه‌جایی"
+        },
+        "next_scale": {
+            "full": "مرحله بعد: {scale}"
+        },
+        "no_completed_capture": {
+            "full": "کپچر کامل‌شده‌ای وجود ندارد",
+            "short": "کپچر کامل‌شده نیست"
+        },
+        "no_data": {
+            "full": "داده‌ای نیست"
+        },
+        "no_data_value": {
+            "full": "بدون داده"
+        },
+        "no_screenshots": {
+            "full": "اسکرین‌شاتی نیست"
+        },
+        "none_value": {
+            "full": "هیچ"
+        },
+        "not_available": {
+            "full": "در دسترس نیست"
+        },
+        "not_measured": {
+            "full": "اندازه‌گیری نشده"
+        },
+        "off": {
+            "full": "خاموش"
+        },
+        "on": {
+            "full": "روشن"
+        },
+        "outcome_cancelled": {
+            "full": "لغو شد"
+        },
+        "outcome_failed": {
+            "full": "ناموفق"
+        },
+        "outcome_save_failed": {
+            "full": "ذخیره ناموفق؛ قبلی حفظ شد"
+        },
+        "outcome_saved": {
+            "full": "ذخیره شد"
+        },
+        "outcome_timed_out": {
+            "full": "زمان تمام شد"
+        },
+        "output_off": {
+            "full": "خاموش"
+        },
+        "output_on": {
+            "full": "روشن"
+        },
+        "page_about": {
+            "full": "درباره"
+        },
+        "page_appearance": {
+            "full": "ظاهر"
+        },
+        "page_device": {
+            "full": "دستگاه"
+        },
+        "page_display": {
+            "full": "نمایشگر"
+        },
+        "page_files_and_usb": {
+            "full": "فایل‌ها و USB"
+        },
+        "page_gain": {
+            "full": "گین"
+        },
+        "page_interleave_offset": {
+            "full": "آفست Interleave"
+        },
+        "page_memory": {
+            "full": "حافظه"
+        },
+        "page_performance": {
+            "full": "کارایی"
+        },
+        "page_power": {
+            "full": "انرژی"
+        },
+        "page_scope_calibration": {
+            "full": "کالیبراسیون اسکوپ"
+        },
+        "page_scope_shortcuts": {
+            "full": "میان‌برهای اسکوپ"
+        },
+        "page_settings": {
+            "full": "تنظیمات"
+        },
+        "page_storage": {
+            "full": "حافظه"
+        },
+        "page_tooltips": {
+            "full": "راهنمای شناور"
+        },
+        "palette_amber": {
+            "full": "کهربایی"
+        },
+        "palette_dark": {
+            "full": "تیره"
+        },
+        "palette_paper": {
+            "full": "کاغذی"
+        },
+        "pan_move_view": {
+            "full": "جابه‌جایی نما"
+        },
+        "pan_move_waveform": {
+            "full": "جابه‌جایی شکل موج"
+        },
+        "parameters_title": {
+            "full": "پارامترها"
+        },
+        "plot_fft_unavailable": {
+            "full": "منبع FFT در دسترس نیست",
+            "short": "FFT در دسترس نیست"
+        },
+        "plot_math_unavailable": {
+            "full": "MATH در دسترس نیست",
+            "short": "MATH: N/A"
+        },
+        "plot_xy_needs_both": {
+            "full": "حالت XY به CH1 + CH2 نیاز دارد",
+            "short": "XY به CH1 + CH2 نیاز دارد",
+            "compact": "XY: CH1 + CH2"
+        },
+        "preferences_applied": {
+            "full": "حالت {mode}؛ اسکوپ {scope}؛ GEN {generator}؛ DMM {meter}"
+        },
+        "preset": {
+            "full": "پیش‌تنظیم"
+        },
+        "preset_hybrid": {
+            "full": "ترکیبی"
+        },
+        "preset_reference": {
+            "full": "مرجع 1kHz"
+        },
+        "pretrigger_at_maximum": {
+            "full": "پری‌تریگر در 100%"
+        },
+        "pretrigger_at_minimum": {
+            "full": "پری‌تریگر در 0%"
+        },
+        "pretrigger_for_run": {
+            "full": "پری‌تریگر {value} برای RUN"
+        },
+        "pretrigger_value": {
+            "full": "پری‌تریگر {value}"
+        },
+        "probe": {
+            "full": "پروب"
+        },
+        "range_auto": {
+            "full": "AUTO"
+        },
+        "range_manual": {
+            "full": "MANUAL"
+        },
+        "range_unknown": {
+            "full": "UNKNOWN"
+        },
+        "reading_large": {
+            "full": "بزرگ"
+        },
+        "reading_normal": {
+            "full": "معمولی"
+        },
+        "ready": {
+            "full": "آماده"
+        },
+        "record_end": {
+            "full": "انتهای رکورد",
+            "short": "انتها"
+        },
+        "record_outside": {
+            "full": "خارج از رکورد",
+            "short": "خارج"
+        },
+        "record_start": {
+            "full": "ابتدای رکورد",
+            "short": "ابتدا"
+        },
+        "refused": {
+            "full": "رد شد"
+        },
+        "remote": {
+            "full": "ریموت"
+        },
+        "reset_home_view": {
+            "full": "نمای خانه"
+        },
+        "reset_zoom_pan": {
+            "full": "بازنشانی زوم و جابه‌جایی"
+        },
+        "restore_last": {
+            "full": "بازیابی آخرین"
+        },
+        "restore_last_state": {
+            "full": "بازیابی آخرین ({state})"
+        },
+        "result_fail": {
+            "full": "ناموفق"
+        },
+        "result_not_applicable": {
+            "full": "N/A"
+        },
+        "result_ok": {
+            "full": "موفق"
+        },
+        "result_pending": {
+            "full": "در انتظار"
+        },
+        "role_average_value": {
+            "full": "مقدار AVG"
+        },
+        "role_background": {
+            "full": "پس‌زمینه"
+        },
+        "role_bar": {
+            "full": "میله / روند"
+        },
+        "role_card_frame": {
+            "full": "قاب کارت"
+        },
+        "role_card_lit": {
+            "full": "علامت روشن کارت"
+        },
+        "role_card_signs": {
+            "full": "علامت‌های کارت"
+        },
+        "role_card_text": {
+            "full": "متن کارت"
+        },
+        "role_channel1": {
+            "full": "CH1"
+        },
+        "role_channel2": {
+            "full": "CH2"
+        },
+        "role_dial_arc": {
+            "full": "قوس دیال"
+        },
+        "role_dial_ticks": {
+            "full": "تیک‌های دیال"
+        },
+        "role_function_sign": {
+            "full": "نماد کارکرد"
+        },
+        "role_info_line": {
+            "full": "خط اطلاعات"
+        },
+        "role_math": {
+            "full": "MATH"
+        },
+        "role_maximum_value": {
+            "full": "مقدار MAX"
+        },
+        "role_minimum_value": {
+            "full": "مقدار MIN"
+        },
+        "role_needle": {
+            "full": "عقربه"
+        },
+        "role_panels": {
+            "full": "پنل‌ها"
+        },
+        "role_range": {
+            "full": "رنج / REL"
+        },
+        "role_range_mode": {
+            "full": "AUTO / MANUAL"
+        },
+        "role_readouts": {
+            "full": "قرائت‌ها"
+        },
+        "role_scale_numbers": {
+            "full": "اعداد مقیاس"
+        },
+        "role_secondary": {
+            "full": "فرعی"
+        },
+        "role_secondary_text": {
+            "full": "متن فرعی"
+        },
+        "role_selection": {
+            "full": "انتخاب"
+        },
+        "role_stat_names": {
+            "full": "نام‌های آمار"
+        },
+        "role_tag_text": {
+            "full": "متن برچسب"
+        },
+        "role_text": {
+            "full": "متن"
+        },
+        "role_unit": {
+            "full": "واحد"
+        },
+        "rolling": {
+            "full": "غلتشی"
+        },
+        "run_mode_exceeds_spec": {
+            "full": "{mhz} MHz اعمال شد (فراتر از استاندارد)",
+            "short": "{mhz} MHz (فراتر از استاندارد)"
+        },
+        "run_mode_outcome_mhz": {
+            "full": "{outcome}: {mhz} MHz"
+        },
+        "run_profile_hsi_saved": {
+            "full": "HSI (ذخیره‌شده: {saved})"
+        },
+        "run_profile_option": {
+            "full": "CPU {cpu} MHz  ADC {adc}"
+        },
+        "run_profile_saved": {
+            "full": "{mhz} MHz (ذخیره‌شده: {saved})"
+        },
+        "sample_rate_title": {
+            "full": "نرخ نمونه‌برداری"
+        },
+        "scale_of": {
+            "full": "مقیاس {channel}"
+        },
+        "scale_per_division": {
+            "full": "مقیاس بر خانه"
+        },
+        "scheme_current": {
+            "full": "فعلی"
+        },
+        "scheme_daylight": {
+            "full": "روز"
+        },
+        "scope_layout_title": {
+            "full": "چیدمان اسکوپ"
+        },
+        "screenshot_saved": {
+            "full": "تصویر ذخیره شد: {file}"
+        },
+        "screenshot_saving": {
+            "full": "ذخیره اسکرین‌شات: {percent}%"
+        },
+        "screenshots_cleared": {
+            "full": "اسکرین‌شات‌ها پاک شدند: {done}/{total}"
+        },
+        "screenshots_deleting": {
+            "full": "حذف تصاویر: {done}/{total}"
+        },
+        "screenshots_title": {
+            "full": "اسکرین‌شات‌ها"
+        },
+        "session_empty": {
+            "full": "خالی"
+        },
+        "session_failed": {
+            "full": "ثبت جلسه ناموفق بود: {reason}"
+        },
+        "session_full_saved": {
+            "full": "جلسه پر شد؛ ذخیره در {file}"
+        },
+        "session_log_title": {
+            "full": "گزارش جلسه"
+        },
+        "session_mode_span": {
+            "full": "{mode} {span}"
+        },
+        "session_not_a_session": {
+            "full": "جلسه نیست"
+        },
+        "session_reading_percent": {
+            "full": "خواندن {percent}%"
+        },
+        "session_recording": {
+            "full": "در حال ثبت {file}"
+        },
+        "session_saved": {
+            "full": "جلسه ذخیره شد: {file}"
+        },
+        "session_storage_error": {
+            "full": "خطای حافظه"
+        },
+        "session_storage_full": {
+            "full": "حافظه پر"
+        },
+        "session_unfinished": {
+            "full": "{mode} ناتمام"
+        },
+        "sessions_title": {
+            "full": "جلسات مولتی‌متر"
+        },
+        "settings_about": {
+            "full": "درباره"
+        },
+        "settings_action_unavailable": {
+            "full": "عمل در دسترس نیست"
+        },
+        "settings_adjustment_popups": {
+            "full": "پنجره‌های شناور تنظیم"
+        },
+        "settings_advisory_warnings": {
+            "full": "هشدارهای اطلاعی"
+        },
+        "settings_appearance": {
+            "full": "ظاهر"
+        },
+        "settings_auto_key": {
+            "full": "کلید AUTO"
+        },
+        "settings_auto_offset": {
+            "full": "آفست عمودی AUTO"
+        },
+        "settings_auto_power_off": {
+            "full": "خاموشی خودکار"
+        },
+        "settings_backlight_timeout": {
+            "full": "مهلت نور پس‌زمینه"
+        },
+        "settings_battery": {
+            "full": "باتری"
+        },
+        "settings_battery_gain": {
+            "full": "گین باتری"
+        },
+        "settings_battery_offset": {
+            "full": "آفست باتری"
+        },
+        "settings_brightness": {
+            "full": "روشنایی"
+        },
+        "settings_channel": {
+            "full": "کانال"
+        },
+        "settings_clear_screenshots": {
+            "full": "پاک کردن اسکرین‌شات‌ها"
+        },
+        "settings_clear_waveforms": {
+            "full": "پاک کردن شکل موج‌ها"
+        },
+        "settings_clock_indicator": {
+            "full": "نشانگر ساعت"
+        },
+        "settings_completions": {
+            "full": "تکمیل خودکار"
+        },
+        "settings_critical_alerts": {
+            "full": "هشدارهای بحرانی"
+        },
+        "settings_device": {
+            "full": "دستگاه"
+        },
+        "settings_display": {
+            "full": "نمایشگر"
+        },
+        "settings_dmm_remember_function": {
+            "full": "مولتی‌متر: یادآوری تابع"
+        },
+        "settings_expected_span": {
+            "full": "بازه‌ی مورد انتظار"
+        },
+        "settings_f2_hold": {
+            "full": "نگه‌داشتن F2"
+        },
+        "settings_f4_hold": {
+            "full": "نگه‌داشتن F4"
+        },
+        "settings_factory_gain": {
+            "full": "گین کارخانه"
+        },
+        "settings_files_and_usb": {
+            "full": "فایل‌ها و USB"
+        },
+        "settings_gain": {
+            "full": "گین"
+        },
+        "settings_gain_in_force": {
+            "full": "گین جاری"
+        },
+        "settings_generator_at_startup": {
+            "full": "ژنراتور سیگنال در شروع کار"
+        },
+        "settings_generator_layout": {
+            "full": "چیدمان ژنراتور سیگنال"
+        },
+        "settings_generator_reference": {
+            "full": "مرجع 1 kHz"
+        },
+        "settings_hardware_zero_pwm": {
+            "full": "صفر سخت‌افزاری (PWM)"
+        },
+        "settings_idle_backlight": {
+            "full": "نور پس‌زمینه در بیکاری"
+        },
+        "settings_in_force": {
+            "full": "جاری"
+        },
+        "settings_interleave_ch1": {
+            "full": "اینترلیو CH1"
+        },
+        "settings_interleave_gain_and_timing": {
+            "full": "گین و زمان‌بندی اینترلیو"
+        },
+        "settings_interleave_offset": {
+            "full": "آفست اینترلیو"
+        },
+        "settings_invert_scale_keys": {
+            "full": "معکوس کردن کلیدهای مقیاس"
+        },
+        "settings_keep_scope_zoom": {
+            "full": "حفظ بزرگ‌نمایی"
+        },
+        "settings_language": {
+            "full": "زبان"
+        },
+        "settings_left_key_in_menus": {
+            "full": "کلید چپ در منوها"
+        },
+        "settings_match_to_other_channel": {
+            "full": "تطبیق با کانال دیگر"
+        },
+        "settings_memory": {
+            "full": "حافظه"
+        },
+        "settings_menu_contrast": {
+            "full": "کنتراست منو"
+        },
+        "settings_offset": {
+            "full": "آفست"
+        },
+        "settings_pan_direction": {
+            "full": "جهت جابه‌جایی"
+        },
+        "settings_path": {
+            "full": "تنظیمات"
+        },
+        "settings_performance": {
+            "full": "کارایی"
+        },
+        "settings_power": {
+            "full": "انرژی"
+        },
+        "settings_power_off_hold": {
+            "full": "نگه‌داشتن برای خاموشی"
+        },
+        "settings_probe": {
+            "full": "پروب"
+        },
+        "settings_progress": {
+            "full": "پیشرفت"
+        },
+        "settings_reading_digits_size": {
+            "full": "اندازه‌ی ارقام نمایش"
+        },
+        "settings_record_memory": {
+            "full": "حافظه‌ی رکورد"
+        },
+        "settings_recovery_usb_files": {
+            "full": "بازیابی / فایل‌های USB"
+        },
+        "settings_reference_at_tip": {
+            "full": "مرجع در نوک"
+        },
+        "settings_reference_step": {
+            "full": "گام مرجع"
+        },
+        "settings_reload_calibration_json": {
+            "full": "بازخوانی JSON کالیبراسیون"
+        },
+        "settings_reload_settings_json": {
+            "full": "بازخوانی JSON تنظیمات"
+        },
+        "settings_reload_theme_json": {
+            "full": "بازخوانی JSON پوسته"
+        },
+        "settings_reset_to_factory": {
+            "full": "بازگردانی به تنظیمات کارخانه"
+        },
+        "settings_restart_device": {
+            "full": "راه‌اندازی دوباره دستگاه"
+        },
+        "settings_restore_settings": {
+            "full": "بازگردانی تنظیمات"
+        },
+        "settings_run_mode": {
+            "full": "حالت اجرا"
+        },
+        "settings_save": {
+            "full": "ذخیره"
+        },
+        "settings_saved": {
+            "full": "ذخیره شد"
+        },
+        "settings_saved_to": {
+            "full": "ذخیره شد: {file}"
+        },
+        "settings_scope_calibration": {
+            "full": "کالیبراسیون اسکوپ"
+        },
+        "settings_scope_shortcuts": {
+            "full": "میان‌برهای اسکوپ"
+        },
+        "settings_screenshots": {
+            "full": "عکس‌های صفحه"
+        },
+        "settings_software_zero": {
+            "full": "صفر نرم‌افزاری"
+        },
+        "settings_start_measurement": {
+            "full": "شروع اندازه‌گیری"
+        },
+        "settings_storage": {
+            "full": "حافظه"
+        },
+        "settings_swap_ch1_ch2": {
+            "full": "جابه‌جایی CH1/CH2"
+        },
+        "settings_tooltips": {
+            "full": "راهنمای شناور"
+        },
+        "settings_top_bar_counter": {
+            "full": "شمارنده‌ی نوار بالا"
+        },
+        "settings_usage_tips": {
+            "full": "نکات کاربرد"
+        },
+        "settings_usb_controller": {
+            "full": "کنترلر USB"
+        },
+        "settings_usb_remote": {
+            "full": "کنترل از راه دور USB"
+        },
+        "settings_use_built_in_theme": {
+            "full": "استفاده از پوسته‌ی داخلی"
+        },
+        "settings_use_factory_gain": {
+            "full": "استفاده از گین کارخانه"
+        },
+        "settings_use_factory_zero": {
+            "full": "استفاده از صفر کارخانه"
+        },
+        "settings_v_div": {
+            "full": "V/div"
+        },
+        "settings_wake_on_measurement": {
+            "full": "روشن شدن هنگام اندازه‌گیری"
+        },
+        "settings_waveforms": {
+            "full": "شکل موج‌ها"
+        },
+        "settings_wireless_module": {
+            "full": "ماژول بی‌سیم"
+        },
+        "shape_arbitrary": {
+            "full": "دلخواه"
+        },
+        "shape_half_sine": {
+            "full": "نیم‌سینوسی"
+        },
+        "shape_positive_sine": {
+            "full": "سینوسی مثبت"
+        },
+        "shape_sawtooth": {
+            "full": "اره‌ای"
+        },
+        "shape_sine": {
+            "full": "سینوسی"
+        },
+        "shape_square": {
+            "full": "مربعی"
+        },
+        "shape_triangle": {
+            "full": "مثلثی"
+        },
+        "short_window": {
+            "full": "پنجره‌ی کوتاه f/T"
+        },
+        "shortcut_acquisition": {
+            "full": "نمونه‌برداری"
+        },
+        "shortcut_cursor_settings": {
+            "full": "تنظیمات نشانگر"
+        },
+        "shortcut_measurements": {
+            "full": "اندازه‌گیری‌ها"
+        },
+        "software_zero_requirement": {
+            "full": "هر دو ورودی اسکوپ جدا بمانند"
+        },
+        "software_zero_title": {
+            "full": "صفر نرم‌افزاری"
+        },
+        "square_out": {
+            "full": "خروجی مربعی"
+        },
+        "statistic_average": {
+            "full": "AVG"
+        },
+        "statistic_maximum": {
+            "full": "MAX"
+        },
+        "statistic_minimum": {
+            "full": "MIN"
+        },
+        "status_auto_setup": {
+            "full": "تنظیم خودکار"
+        },
+        "status_calibrating": {
+            "full": "در حال کالیبراسیون"
+        },
+        "status_calibration_error": {
+            "full": "خطای کالیبراسیون"
+        },
+        "status_capture_error": {
+            "full": "خطای ضبط"
+        },
+        "status_capture_overflow": {
+            "full": "سرریز ضبط"
+        },
+        "status_capture_timeout": {
+            "full": "اتمام زمان ضبط"
+        },
+        "status_config_error": {
+            "full": "خطای پیکربندی ضبط"
+        },
+        "status_roll_gap": {
+            "full": "ROLL / شکاف"
+        },
+        "status_waiting_for_data": {
+            "full": "در انتظار داده"
+        },
+        "storage_fat_mounted": {
+            "full": "FAT: متصل"
+        },
+        "storage_free": {
+            "full": "آزاد: {size} KiB"
+        },
+        "storage_free_failed": {
+            "full": "خواندن فضای آزاد ممکن نشد ({code})"
+        },
+        "storage_full": {
+            "full": "حافظه پر است"
+        },
+        "storage_layout_failed": {
+            "full": "آماده‌سازی پوشه‌ها ممکن نشد ({code})"
+        },
+        "storage_mount_failed": {
+            "full": "اتصال FAT ناموفق بود ({code})"
+        },
+        "storage_nor": {
+            "full": "NOR خارجی: {size} MiB"
+        },
+        "storage_nor_unavailable": {
+            "full": "NOR خارجی در دسترس نیست"
+        },
+        "style_bold": {
+            "full": "ضخیم"
+        },
+        "style_thin": {
+            "full": "نازک"
+        },
+        "temperature": {
+            "full": "دما"
+        },
+        "theme_built_in": {
+            "full": "پوسته: داخلی"
+        },
+        "theme_custom": {
+            "full": "پوسته: JSON سفارشی"
+        },
+        "time_per_division": {
+            "full": "زمان / خانه"
+        },
+        "total_points": {
+            "full": "{points} نقطه در مجموع"
+        },
+        "trace_brightness": {
+            "full": "روشنایی منحنی"
+        },
+        "trend_auto_scale": {
+            "full": "{low} .. {high} / مقیاس خودکار"
+        },
+        "trend_average_at": {
+            "full": "{time}  میانگین {value}"
+        },
+        "trend_average_at_overload": {
+            "full": "{time}  میانگین {value}  OL"
+        },
+        "trend_minimum_maximum": {
+            "full": "کمینه {low}  بیشینه {high}"
+        },
+        "trend_no_data": {
+            "full": "بدون داده"
+        },
+        "trend_no_samples": {
+            "full": "هنوز نمونه‌ی معتبری نیست"
+        },
+        "trend_no_value": {
+            "full": "بدون مقدار"
+        },
+        "trend_now": {
+            "full": "اکنون"
+        },
+        "trend_one_sample": {
+            "full": "1 نمونه / تاریخچه‌ی جلسه"
+        },
+        "trend_relative_controller": {
+            "full": "مرجع REL: کنترل‌کننده"
+        },
+        "trend_relative_reference": {
+            "full": "مرجع REL {value}"
+        },
+        "trend_samples": {
+            "full": "{count} نمونه / تاریخچه‌ی جلسه"
+        },
+        "trigger_any": {
+            "full": "هر"
+        },
+        "trigger_at_maximum": {
+            "full": "{value} (بیشینه)"
+        },
+        "trigger_at_minimum": {
+            "full": "{value} (کمینه)"
+        },
+        "trigger_between": {
+            "full": "بین"
+        },
+        "trigger_center": {
+            "full": "تریگر مرکزی"
+        },
+        "trigger_counts": {
+            "full": "{value} cnt"
+        },
+        "trigger_edge": {
+            "full": "لبه"
+        },
+        "trigger_fall": {
+            "full": "نزولی"
+        },
+        "trigger_falling": {
+            "full": "نزولی"
+        },
+        "trigger_high_level": {
+            "full": "سطح بالا"
+        },
+        "trigger_less_than": {
+            "full": "کمتر از"
+        },
+        "trigger_low_level": {
+            "full": "سطح پایین"
+        },
+        "trigger_lower_limit": {
+            "full": "حد پایین"
+        },
+        "trigger_more_than": {
+            "full": "بیشتر از"
+        },
+        "trigger_negative": {
+            "full": "منفی"
+        },
+        "trigger_noise_reject": {
+            "full": "حذف نویز"
+        },
+        "trigger_normal": {
+            "full": "معمولی"
+        },
+        "trigger_outside": {
+            "full": "خارج"
+        },
+        "trigger_polarity": {
+            "full": "قطبیت"
+        },
+        "trigger_positive": {
+            "full": "مثبت"
+        },
+        "trigger_pretrigger": {
+            "full": "پیش‌تریگر"
+        },
+        "trigger_pulse_width": {
+            "full": "عرض پالس"
+        },
+        "trigger_raw_level": {
+            "full": "{name} (خام)"
+        },
+        "trigger_rise": {
+            "full": "صعودی"
+        },
+        "trigger_rising": {
+            "full": "صعودی"
+        },
+        "trigger_runt": {
+            "full": "رانت"
+        },
+        "trigger_single": {
+            "full": "تکی"
+        },
+        "trigger_slope": {
+            "full": "شیب"
+        },
+        "trigger_source": {
+            "full": "منبع"
+        },
+        "trigger_time": {
+            "full": "زمان"
+        },
+        "trigger_title": {
+            "full": "تریگر"
+        },
+        "trigger_transition": {
+            "full": "زمان خیز/افت"
+        },
+        "trigger_type": {
+            "full": "نوع"
+        },
+        "trigger_upper_limit": {
+            "full": "حد بالا"
+        },
+        "trigger_video": {
+            "full": "ویدیو"
+        },
+        "trigger_video_any_field": {
+            "full": "هر فیلد"
+        },
+        "trigger_video_any_line": {
+            "full": "هر خط"
+        },
+        "trigger_video_event": {
+            "full": "همگام‌سازی روی"
+        },
+        "trigger_video_field_1": {
+            "full": "فیلد 1"
+        },
+        "trigger_video_field_2": {
+            "full": "فیلد 2"
+        },
+        "trigger_video_line": {
+            "full": "خط"
+        },
+        "trigger_video_ntsc": {
+            "full": "NTSC"
+        },
+        "trigger_video_pal": {
+            "full": "PAL/SECAM"
+        },
+        "trigger_video_standard": {
+            "full": "استاندارد"
+        },
+        "unknown": {
+            "full": "نامشخص"
+        },
+        "unsaved_discarded": {
+            "full": "تغییرات ذخیره‌نشده لغو شد. {result}"
+        },
+        "uptime": {
+            "full": "روشن {time}",
+            "compact": "{time}"
+        },
+        "usb_auto_only": {
+            "full": "خودکار (فقط {mhz} MHz)"
+        },
+        "usb_enabled_only": {
+            "full": "فعال (فقط {mhz} MHz)"
+        },
+        "usb_off_at": {
+            "full": "{mode}، خاموش در {mhz}"
+        },
+        "usb_off_on_hsi": {
+            "full": "{mode}، خاموش با HSI"
+        },
+        "voltage_warning_ac": {
+            "full": "آستانه‌ی AC"
+        },
+        "voltage_warning_color": {
+            "full": "رنگ قرائت"
+        },
+        "voltage_warning_dc": {
+            "full": "آستانه‌ی DC"
+        },
+        "voltage_warning_notice": {
+            "full": "علامت خطر در آستانه یا بالاتر از آن"
+        },
+        "voltage_warning_row": {
+            "full": "هشدار ولتاژ"
+        },
+        "voltage_warning_title": {
+            "full": "هشدار ولتاژ"
+        },
+        "wake_both": {
+            "full": "هر دو"
+        },
+        "wake_meter": {
+            "full": "DMM"
+        },
+        "wake_scope": {
+            "full": "اسکوپ"
+        },
+        "wave": {
+            "full": "موج"
+        },
+        "waveform_needs_csv": {
+            "full": "شکل موج {format} به {needed} KiB نیاز دارد، {free} KiB آزاد\nCSV.gz یا RAW.gz را امتحان کنید."
+        },
+        "waveform_needs_raw": {
+            "full": "شکل موج {format} به {needed} KiB نیاز دارد، {free} KiB آزاد\nرکورد کوتاه‌تری امتحان کنید."
+        },
+        "waveform_no_space": {
+            "full": "فضای آزاد کافی برای این شکل موج نیست"
+        },
+        "waveform_no_space_csv": {
+            "full": "فضای آزاد کافی برای {format} نیست\nRAW.gz یا رکورد کوتاه‌تری امتحان کنید."
+        },
+        "waveform_no_space_raw": {
+            "full": "فضای آزاد کافی برای {format} نیست\nرکورد کوتاه‌تری امتحان کنید."
+        },
+        "waveform_save_failed": {
+            "full": "ذخیره‌ی شکل موج ناموفق بود / ضبطی کامل نشده"
+        },
+        "waveform_storage_error": {
+            "full": "ذخیره‌ی شکل موج ناموفق بود: خطای حافظه"
+        },
+        "waveform_title": {
+            "full": "شکل موج"
+        },
+        "waveform_workspace_busy": {
+            "full": "فضای کاری شکل موج {format} اشغال است"
+        },
+        "waveforms_cleanup_stopped": {
+            "full": "پاک‌سازی شکل موج‌ها متوقف شد: {done}/{total} حذف شد"
+        },
+        "waveforms_cleared": {
+            "full": "شکل موج‌ها پاک شدند: {done}/{total}"
+        },
+        "waveforms_deleting": {
+            "full": "حذف شکل موج‌ها: {done}/{total}"
+        },
+        "waveforms_title": {
+            "full": "شکل موج‌ها"
+        },
+        "xy_needs_both": {
+            "full": "X-Y به روشن بودن CH1 و CH2 نیاز دارد"
+        },
+        "zero_applying": {
+            "full": "در حال اعمال"
+        },
+        "zero_failed_factory": {
+            "full": "ناموفق: کالیبراسیون کارخانه در دسترس نیست"
+        },
+        "zero_failed_input": {
+            "full": "ناموفق: ورودی ناپایدار / آفست بیش از حد بزرگ"
+        },
+        "zero_new_capture": {
+            "full": "ضبط جدید"
+        },
+        "zero_restore_failed": {
+            "full": "انجام شد؛ بازیابی ضبط ناموفق بود: RUN یا راه‌اندازی دوباره"
+        },
+        "zero_restoring": {
+            "full": "در حال بازیابی"
+        },
+        "zero_resume_run": {
+            "full": "بازگشت به RUN"
+        },
+        "zero_sampling": {
+            "full": "در حال نمونه‌برداری"
+        },
+        "zero_settling": {
+            "full": "در حال پایدار شدن"
+        },
+        "zero_state": {
+            "full": "وضعیت"
+        },
+        "zoom_all": {
+            "full": "همه"
+        },
+        "zoom_earlier_later": {
+            "full": "زودتر/دیرتر"
+        },
+        "zoom_later_earlier": {
+            "full": "دیرتر/زودتر"
+        },
+        "zoom_note": {
+            "full": "بزرگ‌نمایی {factor}  Up/Dn بزرگ‌نمایی  L/R {direction}"
+        }
+    }
+}
