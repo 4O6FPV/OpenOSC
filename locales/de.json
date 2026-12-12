@@ -641,7 +641,7 @@
     "bode_no_run": "Noch kein Durchlauf: F1 Start",
     "decoder_title": "DECODER",
     "decode_view_wave": "Kurve + Mark.",
-    "decode_view_split": "Geteilte Ansicht",
+    "decode_view_split": {"full": "Geteilte Ansicht", "short": "Geteilt"},
     "decode_baud_applied": "{protocol} {baud} Baud übernommen ({valid} OK, {invalid} fehlerhaft)",
     "decode_measuring_percent": "Messung {percent} %",
     "decode_cancelled": "Abgebrochen",
