@@ -66,7 +66,7 @@ public:
     // there (the plan's 5 rows in the same 78 px; the status bar keeps RUN/HOLD). Wave + annotations
     // keeps the user's order: its strip covers the plot's bottom rows.
     static constexpr int DecoderRow = DecoderTableRows::Row, DecoderRows = 12, SplitRows = 5;
-    static constexpr int SplitWaveform = plot::PlotFrame::Top + 92, AnnotationStrip = 12;
+    static constexpr int SplitWaveform = plot::PlotFrame::Top + 92, AnnotationStrip = 14;
     static constexpr DecoderTableRows DecoderOnlyTable{true, DecoderRows}, SplitTable{false, SplitRows};
     // Decoder only's height for `rows` event rows (its info row and header included).
     static constexpr int decoderTable(int rows) { return DecoderTableRows{true, unsigned(rows)}.height(); }

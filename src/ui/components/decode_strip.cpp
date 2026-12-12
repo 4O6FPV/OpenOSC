@@ -136,7 +136,7 @@ void DecodeStrip::draw(lv_event_t *event) {
         text.text_local = 1;
         text.flag = LV_TEXT_FLAG_EXPAND;
         text.align = LV_TEXT_ALIGN_CENTER;
-        const lv_area_t place = {x1, lv_coord_t(area.y1 - 1), x2, area.y2};
+        const lv_area_t place = {x1, lv_coord_t(area.y1 + 1), x2, area.y2};
         lv_draw_label(layer, &text, &place);
     }
 }
