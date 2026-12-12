@@ -1,5 +1,6 @@
 #include "openosc/measurement/dmm/uart_dma.hpp"
 #include "openosc/platform/board.hpp"
+#include "openosc/platform/critical_section.hpp"
 #include "openosc/platform/dma_stream.hpp"
 #include "openosc/platform/interrupts.hpp"
 #include <cstdint>
@@ -143,8 +144,11 @@ bool UartDma::send(CommandGroup group, uint32_t now) {
 }
 void UartDma::service(uint32_t now) {
     if (txStatus_ == DataStatus::Busy && int32_t(now - txDeadline_) >= 0) {
-        UART5->CR1 &= ~(USART_CR1_TXEIE_TXFNFIE | USART_CR1_TCIE);
-        txStatus_ = DataStatus::Timeout;
+        CriticalSection lock;
+        if (txStatus_ == DataStatus::Busy) {
+            UART5->CR1 &= ~(USART_CR1_TXEIE_TXFNFIE | USART_CR1_TCIE);
+            txStatus_ = DataStatus::Timeout;
+        }
     }
 }
 void UartDma::interrupt() {
