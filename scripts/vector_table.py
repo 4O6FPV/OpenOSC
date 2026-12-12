@@ -20,16 +20,23 @@ RESERVED = (7, 8, 9, 10, 13)
 
 def section_address(elf: bytes, name: str) -> int:
     """The address of an ELF32 little-endian section (the image's origin: .isr_vector)."""
-    if elf[:4] != b"\x7fELF" or elf[4] != 1 or elf[5] != 1:
+    if len(elf) < 52 or elf[:4] != b"\x7fELF" or elf[4] != 1 or elf[5] != 1:
         raise ValueError("Not an ELF32 little-endian file")
     shoff, = struct.unpack_from("<I", elf, 0x20)
     shentsize, shnum, shstrndx = struct.unpack_from("<HHH", elf, 0x2E)
+    if shentsize < 40 or shstrndx >= shnum or shoff + shnum * shentsize > len(elf):
+        raise ValueError("Truncated ELF section table")
     def header(index):
         return struct.unpack_from("<IIIIIIIIII", elf, shoff + index * shentsize)
-    strings = header(shstrndx)[4]
+    strings, size = header(shstrndx)[4:6]
+    if strings + size > len(elf):
+        raise ValueError("Truncated ELF section name table")
     for index in range(shnum):
         entry = header(index)
-        end = elf.index(b"\0", strings + entry[0])
+        # Each name starts and ends (NUL) inside the section name table.
+        end = elf.find(b"\0", strings + entry[0], strings + size)
+        if end < 0:
+            raise ValueError("ELF section name outside its table")
         if elf[strings + entry[0]:end].decode() == name:
             return entry[3]
     raise ValueError(f"No {name} section")
