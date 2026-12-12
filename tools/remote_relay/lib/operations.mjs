@@ -62,7 +62,7 @@ export function parseWaveBlock(data) {
   }
   for (const c of channels) {
     const bytes = c.points * (c.peak ? 2 : 1);
-    if (!Number.isInteger(bytes) || at + bytes > data.length) throw badReply('Truncated waveform data');
+    if (!Number.isInteger(c.points) || c.points < 0 || at + bytes > data.length) throw badReply('Truncated waveform data');
     const volts = (b) => Number(((b - c.yReference - c.yOrigin) * c.yIncrement).toPrecision(5));
     if (c.peak) {
       c.min = []; c.max = [];

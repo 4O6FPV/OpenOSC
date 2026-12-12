@@ -142,8 +142,11 @@ export function createRelay(config, { log = defaultLog } = {}) {
     if (req.method === 'GET' && path === '/api/devices') return send(res, 200, { user: user.id, devices: devicesFor(user) });
     const match = /^\/api\/devices\/([^/]+)\/operations\/([a-z_]+)$/.exec(path);
     if (match && req.method === 'POST') {
+      let deviceId;
+      try { deviceId = decodeURIComponent(match[1]); }
+      catch { throw new RelayError(400, 'invalid_parameter', 'Malformed device ID encoding.'); }
       const params = await readJson(req);
-      const result = await runFor(user, decodeURIComponent(match[1]), match[2], params);
+      const result = await runFor(user, deviceId, match[2], params);
       if (result.image) return send(res, 200, result.image, result.mime);
       return send(res, 200, { result: result.json });
     }
@@ -179,7 +182,7 @@ export function createRelay(config, { log = defaultLog } = {}) {
     ? https.createServer({ cert: readFileSync(config.tls.cert), key: readFileSync(config.tls.key) }, listener)
     : http.createServer(listener);
   server.headersTimeout = 15000;
-  server.requestTimeout = 180000;
+  server.requestTimeout = 180000; // Receipt of the request; the handler's wait for the device is not bounded by it.
   server.on('upgrade', upgrade);
   return {
     server, hub,

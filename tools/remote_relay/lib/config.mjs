@@ -70,6 +70,7 @@ export function buildConfig(raw, env = process.env) {
   config.users = new Map();
   for (const [i, u] of (raw.users || []).entries()) {
     if (!IdPattern.test(u.id || '')) throw new Error(`users[${i}]: invalid id`);
+    if (config.users.has(u.id)) throw new Error(`users[${i}]: duplicate id ${u.id}`);
     const grants = new Map();
     for (const [device, permissions] of Object.entries(u.devices || {})) {
       if (!config.devices.has(device)) throw new Error(`users[${i}]: unknown device ${device}`);
