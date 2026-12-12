@@ -424,6 +424,159 @@ bool generatorStates(ApplicationView &view, const Theme &theme) {
     if (ok) std::puts("Generator state: localized badge and Output card, including communication and hardware status");
     return ok;
 }
+// Decoder annotation strip insets: all bottom-aligned plot overlays and Y-T+FFT stay above
+// DecodeStrip in Time and SpectrumOverlay modes, while Spectrum and XY hide the strip.
+bool decodeAnnotationInsets(ApplicationView &view, lv_display_t *display, const Theme &theme,
+                            const scope::FrameView &sineFrame, const scope::FrameMetadata &sineMetadata) {
+    const auto render = [&] {
+        lv_obj_invalidate(lv_screen_active());
+        lv_refr_now(display);
+    };
+    const auto drawn = [](uint32_t color) { return lv_color_to_u16(lv_color_hex(color)); };
+    const auto hasColor = [&](int x1, int y1, int x2, int y2, uint32_t color) {
+        const uint16_t want = drawn(color);
+        for (int y = y1; y <= y2; ++y)
+            for (int x = x1; x <= x2; ++x)
+                if (front[y * 320 + x] == want) return true;
+        return false;
+    };
+
+    static uint16_t zeros[4096]{};
+    const uint16_t *zeroBanks[] = {zeros, nullptr, nullptr, nullptr};
+    auto zeroMeta = sineMetadata;
+    zeroMeta.channels[1].enabled = false;
+    zeroMeta.sequence = 10;
+    const scope::FrameView zeroFrame(zeroMeta, zeroBanks, 4096);
+
+    view.build(theme);
+    view.measurement(ApplicationState{});
+    auto options = view.waveform().options();
+    options.mode = plot::Mode::Time;
+    options.squareGrid = false;
+    options.averaging = 1;
+    options.cursors = {};
+    view.waveform().inlineScales(false);
+    view.waveform().configure(options);
+    view.decoder(true, decoding::View::Annotations);
+    view.capture(zeroFrame, false, 0, DataStatus::Ok);
+    render();
+
+    const auto area = view.waveform().plotArea();
+    lv_area_t strip;
+    lv_obj_get_coords(view.decodeStrip().object(), &strip);
+    const int stripTop = area.y2 - ui::ScreenLayout::AnnotationStrip + 1;
+
+    bool ok = true;
+    const auto report = [&](const char *name, bool passed) {
+        std::printf("  decodeAnnotationInsets[%s]: %s\n", name, passed ? "PASS" : "FAIL");
+        ok &= passed;
+    };
+    const auto snap = [&](const char *name) {
+        if (screenshots) bmp(directory + "/decode-inset-" + std::string(name) + ".bmp");
+    };
+
+    // 1. Strip visibility by plot mode.
+    const bool timeShown = view.decodeStrip().visible() && strip.y2 == area.y2 &&
+                           lv_area_get_height(&strip) == ui::ScreenLayout::AnnotationStrip;
+    options.mode = plot::Mode::Spectrum;
+    view.waveform().configure(options);
+    view.decoder(true, decoding::View::Annotations);
+    const bool fftHidden = !view.decodeStrip().visible();
+    options.mode = plot::Mode::XY;
+    view.waveform().configure(options);
+    view.decoder(true, decoding::View::Annotations);
+    const bool xyHidden = !view.decodeStrip().visible();
+    options.mode = plot::Mode::SpectrumOverlay;
+    view.waveform().configure(options);
+    view.decoder(true, decoding::View::Annotations);
+    const bool overlayShown = view.decodeStrip().visible();
+    report("mode_visibility", timeShown && fftHidden && xyHidden && overlayShown);
+
+    // 2. Cursor readouts above strip.
+    options.mode = plot::Mode::Time;
+    options.averaging = 1;
+    options.cursors.time = true;
+    options.cursors.voltage = true;
+    options.cursors.xA = 350;
+    options.cursors.xB = 650;
+    options.cursors.yA = 250;
+    options.cursors.yB = 450;
+    view.waveform().configure(options);
+    view.decoder(true, decoding::View::Annotations);
+    view.capture(zeroFrame, false, 0, DataStatus::Ok);
+    render();
+    snap("cursor_readouts");
+    const bool dtAbove = hasColor(area.x1 + 4, stripTop - 15, area.x1 + 60, stripTop - 1, theme.cursor);
+    const bool dvAbove = hasColor(area.x1 + 4, stripTop - 29, area.x1 + 60, stripTop - 16, theme.cursor);
+    report("cursor_readouts", dtAbove && dvAbove);
+
+    // 3. Bottom-edge level cursor 'a' tag flipped above strip.
+    options.cursors.time = false;
+    options.cursors.voltage = true;
+    options.cursors.yA = 960;
+    options.cursors.yB = 200;
+    view.waveform().configure(options);
+    view.capture(zeroFrame, false, 0, DataStatus::Ok);
+    render();
+    snap("level_cursor_tag");
+    report("level_cursor_tag", hasColor(area.x2 - 14, stripTop - 15, area.x2, stripTop - 1, theme.cursor));
+
+    // 4. AVG indicator + cursor readout stacking.
+    options.averaging = 4;
+    options.cursors.time = true;
+    options.cursors.voltage = false;
+    options.cursors.xA = 350;
+    options.cursors.xB = 650;
+    view.waveform().configure(options);
+    view.capture(zeroFrame, false, 0, DataStatus::Ok);
+    render();
+    snap("avg_and_cursors");
+    const bool avgShown = hasColor(area.x1 + 8, stripTop - 14, area.x1 + 38, stripTop - 1, theme.foreground);
+    const bool dtStacked = hasColor(area.x1 + 4, stripTop - 29, area.x1 + 60, stripTop - 15, theme.cursor);
+    report("avg_and_cursors", avgShown && dtStacked);
+
+    // 5. Bottom clip arrow 'v' above strip.
+    options.averaging = 1;
+    options.cursors.time = false;
+    options.cursors.voltage = false;
+    options.channels[0].positionPermille = 1200;
+    view.waveform().configure(options);
+    view.capture(zeroFrame, false, 0, DataStatus::Ok);
+    render();
+    snap("clip_arrow");
+    report("clip_arrow", hasColor(area.x2 - 14, stripTop - 14, area.x2, stripTop - 1, theme.channel1));
+
+    // 6. Y-T+FFT scaled spectrum baseline & -80 label above strip.
+    options.channels[0].positionPermille = 500;
+    options.mode = plot::Mode::SpectrumOverlay;
+    options.spectrum.window = scope::SpectrumWindow::Blackman;
+    view.waveform().configure(options);
+    view.decoder(true, decoding::View::Annotations);
+    view.capture(sineFrame, true, 0, DataStatus::Ok);
+    render();
+    snap("ytfft_overlay");
+    const int width = lv_area_get_width(&area);
+    const bool baselineAbove = hasColor(area.x1 + width / 2, stripTop - 3, area.x2 - 40, stripTop - 1, theme.math);
+    const bool dbLabelAbove = hasColor(area.x2 - 36, stripTop - 28, area.x2 - 2, stripTop - 15, theme.foreground);
+    report("ytfft_overlay", baselineAbove && dbLabelAbove);
+
+    // 7. Legacy inline scales above strip.
+    options.mode = plot::Mode::Time;
+    view.waveform().inlineScales(true);
+    view.waveform().configure(options);
+    view.decoder(true, decoding::View::Annotations);
+    view.capture(zeroFrame, false, 0, DataStatus::Ok);
+    render();
+    snap("legacy_scales");
+    const bool chScaleAbove = hasColor(area.x1 + 4, stripTop - 14, area.x1 + 60, stripTop - 1, theme.channel1);
+    const bool tbScaleAbove = hasColor(area.x2 - 98, stripTop - 14, area.x2 - 4, stripTop - 1, theme.foreground);
+    report("legacy_scales", chScaleAbove && tbScaleAbove);
+
+    view.decoder(false, decoding::View::Annotations);
+    view.waveform().inlineScales(false);
+    std::printf("Decoder annotation strip insets: %s\n", ok ? "passed" : "FAILED");
+    return ok;
+}
 } // namespace
 
 int main(int argc, char **argv) {
@@ -530,6 +683,7 @@ int main(int argc, char **argv) {
     }
     if (!meterPalettes(view, display, theme)) return 1;
     if (!generatorStates(view, theme)) return 1;
+    if (!decodeAnnotationInsets(view, display, theme, frame, metadata)) return 1;
     auto *report = std::fopen((directory + "/report.tsv").c_str(), "w");
     if (!report) return 2;
     std::fprintf(report, "language\tscreen\tcomponent\toutcome\tcritical\tbox_w\ttext_w\ttext\n");
