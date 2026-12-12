@@ -74,6 +74,7 @@ const char *lineRole(Protocol p, bool first, const decoding::Settings &s) { // T
     case Protocol::Ir: return "IR";
     case Protocol::Dshot: return "SIG";
     case Protocol::Dcf77: return "DCF";
+    case Protocol::Sdi12: return "DATA";
     case Protocol::Mdio: return (s.channel == 0) == first ? "MDC" : "MDIO";
     case Protocol::I2c: return (s.i2c.sdaChannel == 0) == first ? "SDA" : "SCL";
     case Protocol::Spi: return (s.spi.clockChannel == 0) == first ? "SCLK" : tr(TextId::DecoderDataLine);
@@ -112,6 +113,7 @@ void DecoderProperties::layout() {
     case Protocol::Dcf77:
         for (R r : {R::Line, R::Dcf77Mode, R::IdleLevel}) add(r);
         break; // Baseband or 77.5 kHz AM envelope; idle high (active-low) or idle low (active-high).
+    case Protocol::Sdi12: for (R r : {R::Line, R::IdleLevel}) add(r); break; // 1200 Bd 7E1; idle low by default.
     case Protocol::Can: for (R r : {R::CanSource, R::CanBitrate, R::SamplePoint, R::DataBitrate, R::DataSamplePoint}) add(r); break;
     case Protocol::Rs485: case Protocol::Dmx512: case Protocol::Modbus:
         add(R::Rs485Source);
@@ -281,6 +283,7 @@ unsigned DecoderProperties::option(unsigned i) const {
         if (s.protocol == Protocol::Sbus) return s.sbusNormal;
         if (s.protocol == Protocol::Dshot) return s.dshotBidirectional;
         if (s.protocol == Protocol::Dcf77) return s.dcf77Inverted;
+        if (s.protocol == Protocol::Sdi12) return s.sdi12Normal;
         return s.uart.inverted;
     case R::UartFormat: return s.uart.ascii;
     case R::Sda: return s.i2c.sdaChannel;
@@ -317,8 +320,8 @@ void DecoderProperties::optionName(unsigned i, unsigned index, char *output, siz
     case R::Parity: text(index < 5 ? parities[index] : T::Count); break;
     case R::StopBits: std::snprintf(output, capacity, "%s", index < 3 ? stops[index] : ""); break;
     case R::BitOrder: case R::SpiOrder: text(index ? T::DecoderMsbFirst : T::DecoderLsbFirst); break;
-    case R::IdleLevel: // SBUS defaults to inverted (idle low, standard) at index 0; index 1 is a non-inverted tap.
-        if (settings_.protocol == Protocol::Sbus) text(index ? T::DecoderNormalIdleHigh : T::DecoderInvertedIdleLow);
+    case R::IdleLevel: // SBUS and SDI-12 default to inverted (idle low, standard) at index 0; index 1 is a non-inverted tap.
+        if (settings_.protocol == Protocol::Sbus || settings_.protocol == Protocol::Sdi12) text(index ? T::DecoderNormalIdleHigh : T::DecoderInvertedIdleLow);
         else if (settings_.protocol == Protocol::Dshot) text(index ? T::DecoderDshotBidirectional : T::DecoderDshotNormal);
         else text(index ? T::DecoderIdleInverted : T::LevelHigh);
         break;
@@ -375,6 +378,7 @@ bool DecoderProperties::choose(unsigned i, unsigned index) {
         if (s.protocol == Protocol::Sbus) s.sbusNormal = uint8_t(index);
         else if (s.protocol == Protocol::Dshot) s.dshotBidirectional = uint8_t(index);
         else if (s.protocol == Protocol::Dcf77) s.dcf77Inverted = uint8_t(index);
+        else if (s.protocol == Protocol::Sdi12) s.sdi12Normal = uint8_t(index);
         else s.uart.inverted = uint8_t(index);
         break;
     case R::UartFormat: s.uart.ascii = uint8_t(index); break;

@@ -23,7 +23,7 @@ bool Settings::valid() const {
            hysteresisMv <= Protocols::HysteresisLimitMv && minPulseNs <= Protocols::MinPulseLimitNs &&
            rate(uart.baud) && uart.dataBits >= 5 && uart.dataBits <= 9 && uart.parity <= 4 && uart.stopHalfBits >= 2 &&
            uart.stopHalfBits <= 4 && uart.msbFirst <= 1 && uart.inverted <= 1 && uart.ascii <= 1 &&
-           sbusNormal <= 1 && dshotBidirectional <= 1 && dcf77Inverted <= 1 && dcf77Carrier <= 1 &&
+           sbusNormal <= 1 && dshotBidirectional <= 1 && dcf77Inverted <= 1 && dcf77Carrier <= 1 && sdi12Normal <= 1 &&
            within(uart.rs232ThresholdMv, Protocols::Rs232ThresholdLimitMv) && i2c.sdaChannel <= 1 &&
            spi.clockChannel <= 1 && spi.mode <= 3 && spi.bits >= 4 && spi.bits <= 16 && spi.msbFirst <= 1 && spi.manual <= 1 &&
            (spi.manual || spi.gapNs) && spi.gapNs <= Protocols::GapLimitNs && rate(lin.baud) && lin.enhanced <= 1 && lengths &&
@@ -48,12 +48,13 @@ uint32_t Settings::hash() const {
     if (protocol == Protocol::Sbus) h = mix(h, sbusNormal);
     if (protocol == Protocol::Dshot) h = mix(h, dshotBidirectional);
     if (protocol == Protocol::Dcf77) h = mix(mix(h, dcf77Inverted), dcf77Carrier);
+    if (protocol == Protocol::Sdi12) h = mix(h, sdi12Normal);
     if (rs485Line()) h = mix(mix(mix(h, uint32_t(rs485.thresholdMv)), uint32_t(rs485.source)), rs485.inverted);
     return h;
 }
 unsigned Settings::sources() const {
     switch (protocol) {
-    case Protocol::Uart: case Protocol::Rs232: case Protocol::Lin: case Protocol::OneWire: case Protocol::Ws2812: case Protocol::Ir: case Protocol::Mavlink: case Protocol::Sbus: case Protocol::Crsf: case Protocol::Dshot: case Protocol::Dcf77: return 1u << channel;
+    case Protocol::Uart: case Protocol::Rs232: case Protocol::Lin: case Protocol::OneWire: case Protocol::Ws2812: case Protocol::Ir: case Protocol::Mavlink: case Protocol::Sbus: case Protocol::Crsf: case Protocol::Dshot: case Protocol::Dcf77: case Protocol::Sdi12: return 1u << channel;
     case Protocol::Rs485: case Protocol::Dmx512: case Protocol::Modbus: return rs485.source == Rs485Source::Difference ? 3u : 1u << channel;
     case Protocol::I2c: case Protocol::Spi: case Protocol::Mdio: return 3;
     case Protocol::Can: return can.source == CanSource::Difference ? 3u : can.source == CanSource::RxdCh2 ? 2u : 1u;
@@ -65,20 +66,21 @@ bool Settings::operator==(const Settings &o) const {
            thresholdMv[0] == o.thresholdMv[0] && thresholdMv[1] == o.thresholdMv[1] && hysteresis == o.hysteresis && hysteresisMv == o.hysteresisMv &&
            minPulseNs == o.minPulseNs && uart == o.uart && i2c == o.i2c && spi == o.spi && lin == o.lin && can == o.can &&
            rs485 == o.rs485 && sbusNormal == o.sbusNormal && dshotBidirectional == o.dshotBidirectional &&
-           dcf77Inverted == o.dcf77Inverted && dcf77Carrier == o.dcf77Carrier;
+           dcf77Inverted == o.dcf77Inverted && dcf77Carrier == o.dcf77Carrier &&
+           sdi12Normal == o.sdi12Normal;
 }
 const char *Protocols::name(Protocol p) {
-    static constexpr const char *names[] = {"Off", "UART (TTL)", "I2C", "SPI", "LIN", "CAN", "RS-232", "RS-485", "DMX512", "1-Wire", "Modbus RTU", "WS2812", "IR remote", "MDIO", "MAVLink", "SBUS", "CRSF", "DShot", "DCF77"};
+    static constexpr const char *names[] = {"Off", "UART (TTL)", "I2C", "SPI", "LIN", "CAN", "RS-232", "RS-485", "DMX512", "1-Wire", "Modbus RTU", "WS2812", "IR remote", "MDIO", "MAVLink", "SBUS", "CRSF", "DShot", "DCF77", "SDI-12"};
     static_assert(sizeof names / sizeof *names == unsigned(Protocol::Count), "a name per protocol");
     return unsigned(p) < unsigned(Protocol::Count) ? names[unsigned(p)] : "?";
 }
 const char *Protocols::key(Protocol p) {
-    static constexpr const char *keys[] = {"off", "uart", "i2c", "spi", "lin", "can", "rs232", "rs485", "dmx512", "onewire", "modbus", "ws2812", "ir", "mdio", "mavlink", "sbus", "crsf", "dshot", "dcf77"};
+    static constexpr const char *keys[] = {"off", "uart", "i2c", "spi", "lin", "can", "rs232", "rs485", "dmx512", "onewire", "modbus", "ws2812", "ir", "mdio", "mavlink", "sbus", "crsf", "dshot", "dcf77", "sdi12"};
     static_assert(sizeof keys / sizeof *keys == unsigned(Protocol::Count), "a key per protocol");
     return unsigned(p) < unsigned(Protocol::Count) ? keys[unsigned(p)] : "";
 }
 unsigned Protocols::family(Protocol p) {
-    static constexpr uint8_t families[] = {0, 1, 2, 3, 4, 5, 1, 1, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+    static constexpr uint8_t families[] = {0, 1, 2, 3, 4, 5, 1, 1, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 1};
     static_assert(sizeof families == unsigned(Protocol::Count), "a family per protocol");
     return unsigned(p) < unsigned(Protocol::Count) ? families[unsigned(p)] : 0;
 }

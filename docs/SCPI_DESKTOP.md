@@ -455,6 +455,7 @@ The single-ended serial and motor-signal decoders report these CSV events.
 | CRSF | `crsf_frame`, `crsf_fragment` | Frame type in `id_hex`, payload bytes in `data_hex`, CRC-8 result in `crc_state`. |
 | DShot | `dshot_frame`, `dshot_fragment`, `dshot_telemetry` | The 11-bit command value or 12-bit telemetry value in `id_hex`. |
 | DCF77 | `dcf77_frame`, `dcf77_fragment` | Decoded `HHMM` in BCD in `id_hex` (e.g. `1447`), raw bits 0..58 packed LSB-first in `data_hex` (8 bytes for a complete minute). |
+| SDI-12 | `sdi12_command`, `sdi12_response`, `sdi12_break`, `sdi12_fragment` | The address character in `id_hex`, the message's characters in `data_hex` (a response without its CR LF). A response that ends in a CRC has `crc16_sdi12` in `crc_model` and the result in `crc_state`. |
 
 MAVLink uses the shared UART baud rate and polarity with fixed 8N1 framing.
 CRSF uses 420 kbaud, fixed 8N1 framing and the shared UART polarity.
@@ -472,6 +473,12 @@ return `RATE OUT`). In live Roll mode, DCF77 streams
 incrementally across windows and retains up to 64 completed minutes in history;
 retained rows that have scrolled past the current Roll window are marked with
 the `NOTE` flag (`start_sample=0, end_sample=0`, shown as `hist` in the table).
+SDI-12 uses 1200 baud and 7E1. The data line idles low, so `DEC:SDI12:POL`
+defaults to `INV`. A command ends at `!` and a response at CR LF. The CRC is
+checked on the replies to `aRC` and `aIMC` and on the `aD` replies after `aMC`,
+`aCC` or `aHA`. When that command is not in the record, a reply that ends in a
+matching CRC shows `ok`, and one that ends in three CRC characters that do not
+match shows `N/C`.
 
 A `DEC:RES?` status of `ac_coupled` means a required DC-coupled input for RS-485,
 DMX512 or Modbus RTU is AC coupled.
@@ -487,7 +494,7 @@ was being edited on the instrument at that moment, the edit is discarded.
 
 | Command | Result |
 | --- | --- |
-| `DEC:PROT <name>` | Select a protocol and switch the decoder on. The names are `UART`, `I2C`, `SPI`, `LIN`, `CAN`, `CANFD`, `RS232`, `RS485`, `DMX512`, `ONEWIRE`, `MODBUS`, `WS2812`, `IR`, `MDIO`, `MAVLINK`, `SBUS`, `CRSF`, `DSHOT`, `DCF77`. |
+| `DEC:PROT <name>` | Select a protocol and switch the decoder on. The names are `UART`, `I2C`, `SPI`, `LIN`, `CAN`, `CANFD`, `RS232`, `RS485`, `DMX512`, `ONEWIRE`, `MODBUS`, `WS2812`, `IR`, `MDIO`, `MAVLINK`, `SBUS`, `CRSF`, `DSHOT`, `DCF77`, `SDI12`. |
 | `DEC:PROT OFF` | Switch the decoder off. The protocol and all of its settings are kept. |
 | `DEC:STAT ON\|OFF` | Switch the decoder on with the protocol it last used, or off. `1` and `0` also work. |
 | `DEC:STAT?` | `1` while the decoder is on, `0` while it is off. |
@@ -515,11 +522,12 @@ and keywords are case-insensitive, in their short or long form.
 | `DEC:UART:BITO LSBF\|MSBF` | bit order | `LSBF` | UART, RS-232, RS-485 |
 | `DEC:UART:POL NORM\|INV` | idle high, idle low | `NORM` | UART, MAVLink, CRSF |
 | `DEC:UART:FORM HEX\|ASC` | on-screen byte display format | `HEX` | UART, RS-232, RS-485 |
-| `DEC:UART:SOUR CHAN1\|CHAN2` | shared single-ended input channel | `CHAN1` | UART, RS-232, LIN, 1-Wire, WS2812, IR remote (NEC, RC-5, RC-6), RS-485, DMX512 and Modbus RTU receiver mode; MDIO (MDC channel); MAVLink, SBUS, CRSF, DShot, DCF77 |
+| `DEC:UART:SOUR CHAN1\|CHAN2` | shared single-ended input channel | `CHAN1` | UART, RS-232, LIN, 1-Wire, WS2812, IR remote (NEC, RC-5, RC-6), RS-485, DMX512 and Modbus RTU receiver mode; MDIO (MDC channel); MAVLink, SBUS, CRSF, DShot, DCF77, SDI-12 |
 | `DEC:SBUS:POL NORM\|INV` | idle high, idle low | `INV` | SBUS |
 | `DEC:DSHOT:MODE NORM\|BID` | unidirectional, bidirectional | `NORM` | DShot |
 | `DEC:DCF77:POL NORM\|INV` | idle high (active-low), idle low (active-high) | `NORM` | DCF77 |
 | `DEC:DCF77:MODE BASE\|AM` | baseband pulses, or 77.5 kHz AM/OOK carrier envelope | `BASE` | DCF77 |
+| `DEC:SDI12:POL NORM\|INV` | idle high, idle low | `INV` | SDI-12 |
 | `DEC:RS232:THR <V>` | −25 to 25 V | 0 V | RS-232 |
 | `DEC:RS485:SOUR DIFF\|CHAN1\|CHAN2` | CH1 − CH2, or a receiver's RO output on one channel | `DIFF` | RS-485, DMX512, Modbus RTU |
 | `DEC:RS485:POL NORM\|INV` | idle high, idle low | `NORM` | RS-485, DMX512, Modbus RTU |

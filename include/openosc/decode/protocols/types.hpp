@@ -11,6 +11,11 @@ enum Kind : uint8_t {
     UartData = 0x10,     // Characters (a group of them, see UartOptions::groupIdleBits).
     UartBreak = 0x11,    // The line held at space for at least one whole character.
     UartFragment = 0x12, // Activity whose character start is not in the record (Cut).
+    // SDI-12 (Sdi12Decoder) shares family 1 with UART: the 16 families are all taken. Its own kinds:
+    Sdi12Command = 0x13,  // a<command>! from the address to the '!': address and command letters (field).
+    Sdi12Response = 0x14, // a<values> to CR LF: address, the command it answers, the CRC verdict (field).
+    Sdi12Break = 0x15,    // The line held at spacing for at least a whole character (the recorder's wake-up).
+    Sdi12Fragment = 0x16, // Characters before the line was idle a whole character (Cut).
     I2cTransaction = 0x20, // START/Sr .. Sr/STOP: address (field), data bytes, ACK summary (aux).
     I2cFragment = 0x21,  // Clocked bits before the record's first START (Cut).
     SpiFrame = 0x30,     // Words between two SCLK pauses (or from the manual start).

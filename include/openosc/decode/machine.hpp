@@ -9,6 +9,7 @@
 #include "openosc/decode/protocols/modbus.hpp"
 #include "openosc/decode/protocols/mdio.hpp"
 #include "openosc/decode/protocols/sbus.hpp"
+#include "openosc/decode/protocols/sdi12.hpp"
 #include "openosc/decode/protocols/crsf.hpp"
 #include "openosc/decode/protocols/dcf77.hpp"
 #include "openosc/decode/protocols/dshot.hpp"
@@ -69,6 +70,7 @@ private:
         protocols::CrsfDecoder crsf;
         protocols::DshotDecoder dshot;
         protocols::Dcf77Decoder dcf77;
+        protocols::Sdi12Decoder sdi12;
         Storage() {}
     };
     alignas(Storage) unsigned char storage_[sizeof(Storage)];

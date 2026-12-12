@@ -5,6 +5,7 @@
 #include "openosc/decode/protocols/onewire.hpp"
 #include "openosc/decode/protocols/modbus.hpp"
 #include "openosc/decode/protocols/sbus.hpp"
+#include "openosc/decode/protocols/sdi12.hpp"
 #include "openosc/decode/protocols/crsf.hpp"
 #include "openosc/decode/protocols/dcf77.hpp"
 #include "openosc/decode/protocols/dshot.hpp"
@@ -138,6 +139,18 @@ void elements(const ResultSet &set, const DecodeEvent &e, Writer &w) {
         w.add("%0*X%s", int(d), element(set, e, i), more ? " " : "");
     }
 }
+bool sdi12(uint8_t kind) { return kind >= Sdi12Command && kind <= Sdi12Fragment; }
+// An SDI-12 message's characters after its address, as text (a CRC left out, '.' for a control
+// character, '~' when cut).
+void sdi12Text(const ResultSet &set, const DecodeEvent &e, Writer &w) {
+    if (!payload(e)) return;
+    const unsigned end = e.count - (Sdi12Decoder::hasCrc(e) && e.count >= 4 ? 3u : 0u);
+    for (unsigned i = 1; i < end; ++i) {
+        const unsigned c = element(set, e, i);
+        if (w.used + 1 + (i + 1 < end ? 1 : 0) > w.width) { w.add("~"); return; }
+        w.add("%c", c >= 32 && c < 127 ? char(c) : '.');
+    }
+}
 // An ISO CAN FD frame's mark before its data: FD (no BRS) / FB (BRS), 'e' when ESI is recessive.
 const char *fdMark(const CanFdView &v) { return v.brs ? (v.esi ? "FBe" : "FB") : (v.esi ? "FDe" : "FD"); }
 void canId(const CanFdView &v, char *id, unsigned idSize) { std::snprintf(id, idSize, v.extended ? "%08X" : "%03X", unsigned(v.id)); }
@@ -163,8 +176,8 @@ void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, c
     Writer w(data, dataWidth);
     if (e.flags & DecodeEvent::Continued) w.add("+");
     switch (e.kind) {
-    case UartBreak: case DmxBreak: w.add("BREAK"); return;
-    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: case OneWireFragment: case ModbusFragment: case Ws2812Fragment: case IrFragment: case MdioFragment: case MavlinkFragment: case SbusFragment: case CrsfFragment: case DshotFragment:
+    case UartBreak: case DmxBreak: case Sdi12Break: w.add("BREAK"); return;
+    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: case OneWireFragment: case ModbusFragment: case Ws2812Fragment: case IrFragment: case MdioFragment: case MavlinkFragment: case SbusFragment: case CrsfFragment: case DshotFragment: case Sdi12Fragment:
         w.add("fragment");
         return;
     case Dcf77Fragment:
@@ -248,6 +261,10 @@ void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, c
         w.add("%lu eRPM  %lu us", erpm, static_cast<unsigned long>(p));
         return;
     }
+    case Sdi12Command: case Sdi12Response: // The address, then the characters after it as text.
+        std::snprintf(id, idSize, "%c", payload(e) ? char(element(set, e, 0)) : '?');
+        sdi12Text(set, e, w);
+        return;
     case Ws2812Pixel: std::snprintf(id, idSize, "%u", Ws2812Decoder::led(e)); break; // The LED number, then green, red, blue.
     case IrNecRepeat: w.add("repeat"); return;
     case IrRc5Frame: std::snprintf(id, idSize, "%02X", IrDecoder::address(e)); break; // Address, command.
@@ -315,6 +332,10 @@ const char *kindName(uint8_t kind) {
     case DshotTelemetry: return "DShot telemetry";
     case Dcf77Frame: return "DCF77 minute";
     case Dcf77Fragment: return "DCF77 fragment";
+    case Sdi12Command: return "SDI-12 command";
+    case Sdi12Response: return "SDI-12 response";
+    case Sdi12Break: return "SDI-12 break";
+    case Sdi12Fragment: return "SDI-12 fragment";
     default: return "event";
     }
 }
@@ -428,9 +449,52 @@ void qualityLine(const ResultSet &set, Writer &w) {
     if (set.glitches) w.add(" glitch%lu", static_cast<unsigned long>(set.glitches));
     if (w.used == before) w.add(" quality ok");
 }
+// SDI-12: what the message is (the command, what a reply answers), then the CRC and the line.
+void sdi12Line(const ResultSet &set, unsigned index, const Settings &s, unsigned n, Writer &w) {
+    const auto &e = set.event(index);
+    if (n == 0) {
+        if (e.kind == Sdi12Fragment) { w.add("before the line was idle a whole character"); return; }
+        if (e.kind == Sdi12Break) {
+            char a[24] = "?";
+            if (set.samplesPerSecond.valid()) TableText::quantity(seconds(set, int64_t(e.last) - int64_t(e.first)), "s", a, sizeof a);
+            w.add("break %s%s%s", (e.flags & DecodeEvent::Open) ? ">=" : "", a, (e.flags & SyncError) ? " (< 12 ms)" : "");
+            return;
+        }
+        const char a = Sdi12Decoder::address(e), c = Sdi12Decoder::command(e), m = Sdi12Decoder::modifier(e);
+        const char *name = a == '?' && !c ? "address query" : Sdi12Decoder::commandName(c, m);
+        if (e.kind == Sdi12Command) {
+            w.add("addr %c  %s", a ? a : '?', name ? name : "command");
+            if (m) w.add(" (%c%c)", c, m); else if (c) w.add(" (%c)", c);
+            return;
+        }
+        w.add("addr %c ", a ? a : '?');
+        if (!Sdi12Decoder::commandKnown(e) && e.count == 1) { w.add("service request"); return; } // a<CR><LF>.
+        if (!Sdi12Decoder::commandKnown(e)) { w.add("reply (command not in record)"); return; }
+        // aM!, aC!, aV!, aH: atttn (M, V), atttnn (C), atttnnn (H, v1.4 M with more values): seconds, count.
+        bool digits = (c == 'M' || c == 'C' || c == 'V' || c == 'H') && e.count >= 5 && e.count <= 7;
+        for (unsigned i = 1; digits && i < e.count; ++i) digits = element(set, e, i) >= '0' && element(set, e, i) <= '9';
+        if (digits) {
+            unsigned t = 0, v = 0;
+            for (unsigned i = 1; i < 4; ++i) t = t * 10 + (element(set, e, i) - '0');
+            for (unsigned i = 4; i < e.count; ++i) v = v * 10 + (element(set, e, i) - '0');
+            w.add("ready in %u s, %u values", t, v);
+            return;
+        }
+        if (m) w.add("reply to %c%c", c, m); else if (c) w.add("reply to %c", c); else w.add("reply");
+        return;
+    }
+    uint16_t rx = 0, calc = 0;
+    char r[4] = {}, k[4] = {};
+    if (e.kind == Sdi12Response && Sdi12Decoder::crcValues(set, e, rx, calc) && Sdi12Decoder::hasCrc(e)) {
+        Sdi12Decoder::encodeCrc(rx, r); Sdi12Decoder::encodeCrc(calc, k);
+        if (rx == calc) w.add("CRC %s ok  ", r); else w.add("CRC rx %s calc %s  ", r, k);
+    } else if (e.flags & NotChecked) w.add("CRC n/c  ");
+    w.add("1200 7E1%s DATA CH%u", s.sdi12Normal ? "" : " inv", set.channel + 1u);
+}
 void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsigned n, Writer &w) {
     const auto &e = set.event(index);
     if (e.kind == CanFrame) { canLine(set, index, s, n, w); return; }
+    if (sdi12(e.kind)) { sdi12Line(set, index, s, n, w); return; }
     if (n == 0) {
         switch (protocolOf(e.kind)) {
         case 1: {
@@ -742,12 +806,12 @@ void TableText::header(const ResultSet *set, const Unit &unit, Line &out) {
 const char *TableText::code(const DecodeEvent &e) {
     const unsigned protocol = protocolOf(e.kind);
     if (e.flags & StuffError) return "STF";
-    if (e.flags & CheckFailed) return protocol == 5 || e.kind == OneWireTransaction || e.kind == ModbusFrame || e.kind == MavlinkFrame || e.kind == CrsfFrame || e.kind == DshotFrame || e.kind == DshotTelemetry ? "CRC" : protocol == 6 ? "LEN" : "CHK";
+    if (e.flags & CheckFailed) return protocol == 5 || e.kind == OneWireTransaction || e.kind == ModbusFrame || e.kind == MavlinkFrame || e.kind == CrsfFrame || e.kind == DshotFrame || e.kind == DshotTelemetry || e.kind == Sdi12Response ? "CRC" : protocol == 6 ? "LEN" : "CHK";
     if (e.flags & ParityError) return "PE";
     if (e.flags & Framing) return protocol == 1 || protocol == 4 || protocol == 6 || protocol == 12 || protocol == 13 || protocol == 14 || e.kind == ModbusFrame ? "FE" : "FRM";
-    if (e.flags & SyncError) return protocol == 6 || protocol == 7 || protocol == 8 || protocol == 9 || protocol == 10 ? "TIM" : "SYN";
+    if (e.flags & SyncError) return protocol == 6 || protocol == 7 || protocol == 8 || protocol == 9 || protocol == 10 || e.kind == Sdi12Break ? "TIM" : "SYN";
     if (e.flags & NoAck) return protocol == 5 ? "ACK" : "NAK";
-    if (e.kind == UartBreak || e.kind == DmxBreak) return "BRK";
+    if (e.kind == UartBreak || e.kind == DmxBreak || e.kind == Sdi12Break) return "BRK";
     if (e.flags & Truncated) return "EVT>";
     if (e.flags & DecodeEvent::Cut) return "CUT";
     if (e.flags & LengthUnknown) return "LEN?";
@@ -823,6 +887,7 @@ void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned 
         if (const char *name = CrsfDecoder::typeName(t)) std::snprintf(out, capacity, "%s", name);
         else std::snprintf(out, capacity, "t%02X", t);
     }
+    else if (e.kind == Sdi12Command || e.kind == Sdi12Response) std::snprintf(out, capacity, "%s%s", id, data); // "0M!", "0+3.14".
     else if (e.kind == IrNecFrame && e.count >= 3) std::snprintf(out, capacity, "%s:%02X", id, element(set, e, 2)); // Address:command.
     else if (e.kind == IrRc5Frame) std::snprintf(out, capacity, "%s:%02X", id, IrDecoder::command(e));
     else if (e.kind == IrRc6Frame && !IrDecoder::rc6Mode(e)) std::snprintf(out, capacity, "%s:%02X", id, IrDecoder::command(e));
@@ -835,7 +900,7 @@ void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned 
     else { // The first element, or the whole data word ("fragment" fits as "fragme~": shown as "..").
         if (char *space = std::strchr(data, ' ')) *space = 0;
         std::snprintf(out, capacity, "%s", e.kind == UartFragment || e.kind == I2cFragment || e.kind == LinFragment ||
-                                               e.kind == CanFragment || e.kind == DmxFragment || e.kind == OneWireFragment || e.kind == ModbusFragment || e.kind == Ws2812Fragment || e.kind == IrFragment || e.kind == MdioFragment || e.kind == MavlinkFragment || e.kind == SbusFragment || e.kind == CrsfFragment || e.kind == DshotFragment || e.kind == Dcf77Fragment ? ".." : data);
+                                               e.kind == CanFragment || e.kind == DmxFragment || e.kind == OneWireFragment || e.kind == ModbusFragment || e.kind == Ws2812Fragment || e.kind == IrFragment || e.kind == MdioFragment || e.kind == MavlinkFragment || e.kind == SbusFragment || e.kind == CrsfFragment || e.kind == DshotFragment || e.kind == Dcf77Fragment || e.kind == Sdi12Fragment ? ".." : data);
     }
 }
 void TableText::row(const ResultSet &set, unsigned index, const Unit &unit, bool selected, Line &out, bool ascii) {
