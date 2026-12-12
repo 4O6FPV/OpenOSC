@@ -214,7 +214,7 @@ void ApplicationController::displayData(uint32_t now) {
         // refresh can miss every record (GitHub #549). An idle decoder takes each accepted record at once;
         // the table keeps the refresh interval.
         if (state_.mode == MeasurementMode::Oscilloscope && !scopeDataPaused() && !view_.traceDrawn() &&
-            prefs_.scope.decoder.enabled && data_.scopeRequest().rolling() && !decoder_.running() &&
+            prefs_.scope.decoder.enabled && data_.scopeRequest().rolling() && !data_.scopeHeld() && !decoder_.running() &&
             data_.scopeFrameSequence() != decoderOffered_)
             feedDecoder();
         return;
