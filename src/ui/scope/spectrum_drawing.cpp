@@ -9,10 +9,24 @@
 #include <cstdio>
 
 namespace openosc::plot {
+namespace {
+__attribute__((noinline)) void drawScaledSpectrum(lv_layer_t *layer, const lv_area_t &area, const Trace &fft,
+                                                  unsigned width, int fromHeight, int toHeight, uint32_t color,
+                                                  Statistics &statistics) {
+    const int fromSpan = fromHeight - 1, toSpan = toHeight - 1;
+    Path path(layer, area, color, LV_OPA_COVER, 1, statistics);
+    for (unsigned x = 0; x < width; ++x) {
+        const int y = fft.columns[x].last;
+        if (y == Missing) path.gap();
+        else path.vertex(x, (y * toSpan + fromSpan / 2) / fromSpan);
+    }
+}
+} // namespace
+
 void Painter::spectrum() {
     const auto &result=model_.spectrum();
     const auto &options=model_.options().spectrum;
-    const int width=model_.viewport().width,height=model_.viewport().height;
+    const int width=model_.viewport().width,fullHeight=model_.viewport().height,height=fullHeight-bottomInset_;
     if (!result.valid) {
         const auto policy=ui::TextPolicy::faces(ui::Elements::font(12),ui::Elements::font(11));
         const auto message=ui::TextFit::choose(ui::TextCandidates::of(TextId::PlotFftUnavailable),policy,width-8,LabelBox::Height);
@@ -22,7 +36,13 @@ void Painter::spectrum() {
         return;
     }
     const auto color=palette_.channel(options.channel);
-    trace(model_.storage().fft,model_.options().mode==Mode::SpectrumOverlay ? palette_.math : color,255,1,Style::Vectors);
+    const uint32_t traceClr = model_.options().mode == Mode::SpectrumOverlay ? palette_.math : color;
+    if (bottomInset_ && fullHeight > 1 && height > 1) {
+        if (model_.storage().fft.enabled)
+            drawScaledSpectrum(layer_, area_, model_.storage().fft, width, fullHeight, height, traceClr, model_.statistics());
+    } else {
+        trace(model_.storage().fft, traceClr, 255, 1, Style::Vectors);
+    }
     if (width<140 || height-noteHeight_<60) return;
     constexpr const char *windows[]={"Rect","Hann","Hamming","Blackman"};
     char label[64],value[32];
