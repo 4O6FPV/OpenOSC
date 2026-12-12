@@ -29,6 +29,7 @@ struct Node {
 constexpr const char *Channels[] = {"CHANnel1", "CHANnel2", nullptr};
 constexpr const char *Parities[] = {"NONE", "EVEN", "ODD", "MARK", "SPACe", nullptr};
 constexpr const char *Orders[] = {"LSBFirst", "MSBFirst", nullptr};
+constexpr const char *UartFormats[] = {"HEX", "ASCii", nullptr};
 constexpr const char *Polarities[] = {"NORMal", "INVerted", nullptr};
 constexpr const char *DshotModes[] = {"NORMal", "BIDirectional", nullptr};
 constexpr const char *Rs485Sources[] = {"DIFFerential", "CHANnel1", "CHANnel2", nullptr};
@@ -59,6 +60,8 @@ constexpr Node Nodes[] = {
      [](const Settings &s) -> int64_t { return s.uart.msbFirst; }, [](Settings &s, int64_t v) { s.uart.msbFirst = uint8_t(v); }},
     {"DECode:UART:POLarity", Kind::Choice, Polarities, 0, 1,
      [](const Settings &s) -> int64_t { return s.uart.inverted; }, [](Settings &s, int64_t v) { s.uart.inverted = uint8_t(v); }},
+    {"DECode:UART:FORMat", Kind::Choice, UartFormats, 0, 1,
+     [](const Settings &s) -> int64_t { return s.uart.ascii; }, [](Settings &s, int64_t v) { s.uart.ascii = uint8_t(v); }},
     {"DECode:SBUS:POLarity", Kind::Choice, Polarities, 0, 1,
      [](const Settings &s) -> int64_t { return !s.sbusNormal; }, [](Settings &s, int64_t v) { s.sbusNormal = !v; }},
     {"DECode:DSHOT:MODE", Kind::Choice, DshotModes, 0, 1,

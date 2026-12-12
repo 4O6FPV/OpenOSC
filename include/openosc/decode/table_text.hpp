@@ -32,7 +32,7 @@ public:
     // its time origin, fit Time characters with two decimals.
     static Unit unit(const ResultSet &set);
     static void header(const ResultSet *set, const Unit &unit, Line &out);
-    static void row(const ResultSet &set, unsigned index, const Unit &unit, bool selected, Line &out);
+    static void row(const ResultSet &set, unsigned index, const Unit &unit, bool selected, Line &out, bool ascii = false);
     // Detail of event `index`, line `line` (false past its last line).
     static bool detail(const ResultSet &set, unsigned index, const Settings &settings, unsigned line, Line &out);
     // The status code of an event (plan §4.3), at most Status characters: from its descriptor alone.
@@ -46,9 +46,12 @@ public:
     // frame its ID, mark and data length ("123 FB 64B"). A UART group lists its whole values within
     // `columns` characters, '~' right after the last one shown when some are left out ("48 65~"; "~"
     // when not even one fits with it): never a value cut short.
-    static void label(const ResultSet &set, unsigned index, char *out, unsigned capacity, unsigned columns = Capacity - 1);
-    // Element `k` of event `index` in HEX, in its event's own digits ("48", "1FF" for 9 bits); "" without one.
-    static void value(const ResultSet &set, unsigned index, unsigned k, char *out, unsigned capacity);
+    static void label(const ResultSet &set, unsigned index, char *out, unsigned capacity, unsigned columns = Capacity - 1,
+                      bool ascii = false);
+    // Element `k` of event `index` in HEX ("48", "1FF" for 9 bits) or ASCII (for UART when `ascii` is true); "" without one.
+    static void value(const ResultSet &set, unsigned index, unsigned k, char *out, unsigned capacity, bool ascii = false);
+    // The characters value() writes for the same element (its event's HEX digits without one).
+    static unsigned valueWidth(const ResultSet &set, unsigned index, unsigned k, bool ascii = false);
     // The counters a result line shows, besides the result itself.
     struct Counters {
         uint32_t recordsPerSecondX10 = 0, ageMs = 0, skipped = 0;

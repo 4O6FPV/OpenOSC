@@ -27,7 +27,8 @@ public:
     // The marks of a result in the viewport, left to right as the events are stored.
     class Marks {
     public:
-        Marks(const decoding::ResultSet &set, const plot::Viewport &viewport) : set_(set), viewport_(viewport) {}
+        Marks(const decoding::ResultSet &set, const plot::Viewport &viewport, bool ascii = false)
+            : set_(set), viewport_(viewport), ascii_(ascii) {}
         bool next(Mark &out);
     private:
         bool event(unsigned index, Mark &out);                  // A whole event.
@@ -38,6 +39,7 @@ public:
         const plot::Viewport viewport_;
         unsigned event_ = 0, element_ = 0;
         bool split_ = false; // event_ is drawn a character at a time.
+        bool ascii_ = false;
         int textEnd_ = -1;   // Texts never overlap: each starts where the one before ends, or past it.
         int uartTick_ = -1;
     };
@@ -46,7 +48,8 @@ public:
     void place(int x, int y, int width, int height);
     void hide();
     // `sets`: the result's owner; LVGL's later draw checks the set is still its published one at this revision.
-    void show(const decoding::ResultSet *set, const decoding::ResultSets *sets, uint32_t revision, const plot::Viewport &viewport);
+    void show(const decoding::ResultSet *set, const decoding::ResultSets *sets, uint32_t revision, const plot::Viewport &viewport,
+              bool ascii = false);
     bool visible() const { return object_ && !lv_obj_is_hidden(object_); }
     lv_obj_t *object() const { return object_; }
     // The columns [x1, x2] an event [first, last) covers in the plot (`width` columns); false when
@@ -62,6 +65,9 @@ private:
     const decoding::ResultSets *sets_ = nullptr;
     uint32_t revision_ = 0xFFFFFFFFu;
     plot::Viewport viewport_;
-    uint32_t foreground_ = 0xFFFFFF, background_ = 0, accent_ = 0x808080, warning_ = 0xfbbf24;
+    bool ascii_ = false;
+    // LVGL's own three-byte colours: with ascii_ the strip keeps its size (the stack budget).
+    lv_color_t foreground_ = lv_color_hex(0xFFFFFF), background_ = lv_color_hex(0), accent_ = lv_color_hex(0x808080),
+               warning_ = lv_color_hex(0xfbbf24);
 };
 } // namespace openosc::ui

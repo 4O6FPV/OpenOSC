@@ -31,7 +31,7 @@ reference with the intended USB connection in place before attaching the probes.
 | --- | --- | --- |
 | Source | `Data+ CH1 - Data- CH2` (default), `Receiver RO on CH1/CH2` | The differential pair, or the logic output of an external receiver |
 | RO line | CH1, CH2 | Receiver source only |
-| Baud, Data bits, Parity, Stop bits, Bit order | as UART | RS-485 only; DMX512 is fixed at 250 kbaud 8N2, LSB first |
+| Baud, Data bits, Parity, Stop bits, Bit order, Data format | as UART | RS-485 only; DMX512 is fixed at 250 kbaud 8N2, LSB first |
 | Detect baud | in HOLD | RS-485 only; works on CH1 − CH2 too |
 | Polarity | `Normal (idle high)`, `Inverted (idle low)` | Normal: the line idles (MARK) where CH1 − CH2, or RO, is high |
 | CH1-CH2 thr | default 0 V | The centre of the decision band for CH1 − CH2 |

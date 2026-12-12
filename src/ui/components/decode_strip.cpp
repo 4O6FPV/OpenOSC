@@ -6,11 +6,11 @@
 
 namespace openosc::ui {
 namespace {
-void box(lv_layer_t *layer, const lv_area_t &area, uint32_t fill, uint32_t border, int width) {
+void box(lv_layer_t *layer, const lv_area_t &area, lv_color_t fill, lv_color_t border, int width) {
     lv_draw_rect_dsc_t d;
     lv_draw_rect_dsc_init(&d);
-    d.bg_color = lv_color_hex(fill); d.bg_opa = LV_OPA_COVER;
-    d.border_color = lv_color_hex(border); d.border_width = width; d.border_opa = LV_OPA_COVER;
+    d.bg_color = fill; d.bg_opa = LV_OPA_COVER;
+    d.border_color = border; d.border_width = width; d.border_opa = LV_OPA_COVER;
     lv_draw_rect(layer, &d, &area);
 }
 } // namespace
@@ -66,7 +66,7 @@ bool DecodeStrip::Marks::event(unsigned index, Mark &out) {
     if (!out.text) return true; // A tick.
     const unsigned room = fits(out.x1, out.x2); // Inside its own frame only.
     const unsigned capacity = e.kind == decoding::protocols::UartData ? sizeof out.label : 12;
-    decoding::TableText::label(set_, index, out.label, capacity, room);
+    decoding::TableText::label(set_, index, out.label, capacity, room, ascii_);
     if (std::strlen(out.label) > room) out.label[room] = 0;
     return true;
 }
@@ -75,9 +75,9 @@ bool DecodeStrip::Marks::character(unsigned index, unsigned k, Mark &out) {
     uint32_t first, last;
     if (!set_.uartCharacter(e, k, first, last)) return false;
     out.error = false;
-    const unsigned digits = decoding::protocols::formatMeta(e.format) == 9 ? 3 : 2;
-    if (!place(first, last, digits, out)) return false;
-    if (out.text) decoding::TableText::value(set_, index, k, out.label, sizeof out.label);
+    // Its width without formatting it: only a word drawn as text is formatted, once.
+    if (!place(first, last, decoding::TableText::valueWidth(set_, index, k, ascii_), out)) return false;
+    if (out.text) decoding::TableText::value(set_, index, k, out.label, sizeof out.label, ascii_);
     else {
         if (out.x1 == uartTick_) return false; // A dense burst can put several STARTs in the same column.
         uartTick_ = out.x1;
@@ -93,7 +93,8 @@ void DecodeStrip::create(lv_obj_t *parent) {
     lv_obj_set_hidden(object_, true);
 }
 void DecodeStrip::colors(const Theme &theme) {
-    foreground_ = theme.foreground; background_ = theme.background; accent_ = theme.accent; warning_ = theme.generator;
+    foreground_ = lv_color_hex(theme.foreground); background_ = lv_color_hex(theme.background);
+    accent_ = lv_color_hex(theme.accent); warning_ = lv_color_hex(theme.generator);
     if (object_) lv_obj_invalidate(object_);
 }
 void DecodeStrip::place(int x, int y, int width, int height) {
@@ -103,10 +104,11 @@ void DecodeStrip::place(int x, int y, int width, int height) {
     lv_obj_move_foreground(object_); // Over the elements (Elements::apply raises them on each activation).
 }
 void DecodeStrip::hide() { if (object_ && !lv_obj_is_hidden(object_)) lv_obj_set_hidden(object_, true); }
-void DecodeStrip::show(const decoding::ResultSet *set, const decoding::ResultSets *sets, uint32_t revision, const plot::Viewport &viewport) {
+void DecodeStrip::show(const decoding::ResultSet *set, const decoding::ResultSets *sets, uint32_t revision, const plot::Viewport &viewport,
+                       bool ascii) {
     if (!object_) return;
-    if (set == set_ && sets == sets_ && revision == revision_ && viewport == viewport_) return;
-    set_ = set; sets_ = sets; revision_ = revision; viewport_ = viewport;
+    if (set == set_ && sets == sets_ && revision == revision_ && viewport == viewport_ && ascii == ascii_) return;
+    set_ = set; sets_ = sets; revision_ = revision; viewport_ = viewport; ascii_ = ascii;
     lv_obj_invalidate(object_);
 }
 void DecodeStrip::draw(lv_event_t *event) {
@@ -117,22 +119,22 @@ void DecodeStrip::draw(lv_event_t *event) {
     box(layer, area, strip.background_, strip.background_, 0);
     if (!strip.set_ || !strip.sets_ || strip.sets_->published() != strip.set_ || strip.sets_->revision() != strip.revision_)
         return; // Published again or cleared since show(): never another record's events.
-    Marks marks(*strip.set_, strip.viewport_);
+    Marks marks(*strip.set_, strip.viewport_, strip.ascii_);
     Mark mark;
     while (marks.next(mark)) {
         const lv_coord_t x1 = lv_coord_t(area.x1 + mark.x1), x2 = lv_coord_t(area.x1 + mark.x2);
-        const uint32_t frame = mark.error ? strip.warning_ : strip.accent_;
+        const lv_color_t frame = mark.error ? strip.warning_ : strip.accent_;
         if (!mark.text) { box(layer, {x1, area.y1, x1, area.y2}, frame, frame, 0); continue; }
         box(layer, {x1, area.y1, x2, area.y2}, strip.background_, frame, 1);
         lv_draw_label_dsc_t text;
         lv_draw_label_dsc_init(&text);
         text.font = &openosc_mono_12;
-        text.color = lv_color_hex(mark.error ? strip.warning_ : strip.foreground_);
+        text.color = mark.error ? strip.warning_ : strip.foreground_;
         text.text = mark.label;
         text.text_local = 1;
         text.flag = LV_TEXT_FLAG_EXPAND;
         text.align = LV_TEXT_ALIGN_CENTER;
-        const lv_area_t place = {x1, lv_coord_t(area.y1 - 1), x2, area.y2};
+        const lv_area_t place = {x1, lv_coord_t(area.y1 + 1), x2, area.y2};
         lv_draw_label(layer, &text, &place);
     }
 }

@@ -1,5 +1,8 @@
 // UART decoder (src/decode/protocols/uart.cpp) on synthetic lines: 1 MS/s, 100 kBd, 10 points a bit.
 #include "openosc/decode/protocols/uart.hpp"
+#include "openosc/decode/settings.hpp"
+#include "openosc/decode/table_text.hpp"
+#include <cstring>
 #include <unity.h>
 #include <vector>
 
@@ -305,6 +308,70 @@ void test_invalid_configuration_is_refused() {
     o.baud = 1000000; // One point a bit: below the two points a bit the clock needs.
     TEST_ASSERT_FALSE(decoder.configure(o, Fs));
 }
+void test_uart_ascii_formatting_and_settings() {
+    // Printable ASCII, common control escapes, and non-ASCII fallback (\xHH).
+    const auto line = characters({'H', 'i', 0x00, '\t', '\n', '\r', 0x7F, 0xFF});
+    decode(line, options8N1());
+    TEST_ASSERT_EQUAL_UINT32(1, result.count());
+
+    char val[16];
+    TableText::value(result, 0, 0, val, sizeof val, false);
+    TEST_ASSERT_EQUAL_STRING("48", val);
+    TableText::value(result, 0, 0, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("H", val);
+    TableText::value(result, 0, 2, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("\\0", val);
+    TableText::value(result, 0, 3, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("\\t", val);
+    TableText::value(result, 0, 4, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("\\n", val);
+    TableText::value(result, 0, 5, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("\\r", val);
+    TableText::value(result, 0, 6, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("\\x7F", val);
+    TableText::value(result, 0, 7, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("\\xFF", val);
+    for (const bool ascii : {false, true}) // The strip places a word by its width before formatting it.
+        for (unsigned k = 0; k < 8; ++k) {
+            TableText::value(result, 0, k, val, sizeof val, ascii);
+            TEST_ASSERT_EQUAL_UINT(std::strlen(val), TableText::valueWidth(result, 0, k, ascii));
+        }
+
+    char lbl[32];
+    TableText::label(result, 0, lbl, sizeof lbl, 18, true);
+    TEST_ASSERT_EQUAL_STRING("Hi\\0\\t\\n\\r\\x7F\\xFF", lbl);
+    TableText::label(result, 0, lbl, sizeof lbl, 7, true);
+    TEST_ASSERT_EQUAL_STRING("Hi\\0\\t~", lbl);
+
+    TableText::Line rowHex, rowAscii;
+    TableText::row(result, 0, TableText::unit(result), false, rowHex, false);
+    TableText::row(result, 0, TableText::unit(result), false, rowAscii, true);
+    TEST_ASSERT_NOT_NULL(std::strstr(rowHex, "48 69 00"));
+    TEST_ASSERT_NOT_NULL(std::strstr(rowAscii, "Hi\\0\\t\\n\\r\\x7F\\xFF"));
+
+    // 9-bit non-ASCII value uses 3 hex digits (\x141).
+    Line line9;
+    line9.hold(1, 20);
+    line9.character(0x141, 9, -1, 1);
+    line9.hold(1, 20);
+    auto opts9 = options8N1();
+    opts9.format.dataBits = 9;
+    decode(line9, opts9);
+    TableText::value(result, 0, 0, val, sizeof val, true);
+    TEST_ASSERT_EQUAL_STRING("\\x141", val);
+    TEST_ASSERT_EQUAL_UINT(5, TableText::valueWidth(result, 0, 0, true));
+    TEST_ASSERT_EQUAL_UINT(3, TableText::valueWidth(result, 0, 0, false));
+
+    // Settings: toggling uart.ascii is valid and preserves Settings::hash().
+    Settings s;
+    TEST_ASSERT_TRUE(s.valid());
+    const uint32_t h0 = s.hash();
+    s.uart.ascii = 1;
+    TEST_ASSERT_TRUE(s.valid());
+    TEST_ASSERT_EQUAL_UINT32(h0, s.hash());
+    s.uart.ascii = 2;
+    TEST_ASSERT_FALSE(s.valid());
+}
 
 int main() {
     UNITY_BEGIN();
@@ -324,5 +391,6 @@ int main() {
     RUN_TEST(test_autobaud_glitch_is_not_undersampled);
     RUN_TEST(test_autobaud_well_sampled_is_not_undersampled);
     RUN_TEST(test_autobaud_two_characters_pass_no_rate);
+    RUN_TEST(test_uart_ascii_formatting_and_settings);
     return UNITY_END();
 }
