@@ -16,6 +16,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -32,6 +33,15 @@ CC = ["gcc", "-std=c99", *FLAGS]
 CXX = ["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", *FLAGS]
 
 
+def prerequisites(text):
+    """The prerequisites of a -MMD rule with GCC's escapes (\\ , \\#, $$) undone; [] when it has no rule
+    separator (the first colon before whitespace: a drive letter's is not)."""
+    rule = re.split(r":(?:\s|$)", text.replace("\\\n", " "), maxsplit=1)
+    if len(rule) != 2:
+        return []
+    return [re.sub(r"\\([ \t#])", r"\1", name).replace("$$", "$") for name in re.findall(r"(?:\\.|[^\s\\])+", rule[1])]
+
+
 def compile_one(command, source):
     """One object, rebuilt when the source, a header it includes (its -MMD file) or the command changed."""
     source = Path(source) if Path(source).is_absolute() else ROOT / source
@@ -39,11 +49,13 @@ def compile_one(command, source):
     depends, stamp = output.with_suffix(".d"), output.with_suffix(".cmd")
     digest = hashlib.sha256("\0".join(command).encode()).hexdigest()
     if output.exists() and depends.exists() and stamp.exists() and stamp.read_text() == digest:
-        built = output.stat().st_mtime
-        inputs = depends.read_text().replace("\\\n", " ").split(":", 1)[1].split()
-        if all((ROOT / i).exists() and (ROOT / i).stat().st_mtime <= built for i in inputs):
+        built = output.stat().st_mtime_ns
+        inputs = [ROOT / name for name in prerequisites(depends.read_text())]
+        # A complete rule always lists the source; an empty or truncated one rebuilds.
+        if source in inputs and all(i.exists() and i.stat().st_mtime_ns <= built for i in inputs):
             return output
     output.parent.mkdir(parents=True, exist_ok=True)
+    stamp.unlink(missing_ok=True)
     subprocess.run([*command, "-MMD", "-MF", str(depends), "-c", str(source), "-o", str(output)], cwd=ROOT, check=True)
     stamp.write_text(digest)
     return output
