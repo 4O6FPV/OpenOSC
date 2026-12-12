@@ -152,7 +152,6 @@ private:
     Statistics statistics_;
     unsigned xyCount_ = 0;
     uint16_t readoutWidth_ = 0;
-    int16_t triggerX_ = 0;
     int16_t positionOffsets_[2]{};
     int16_t referenceOffset_ = 0;
     uint8_t mathScaleStep_ = 0;
@@ -165,6 +164,7 @@ private:
     double firstBin_=0,binSpan_=0;
     double mathPerDivision_ = 0;
     scope::Channel triggerChannel_ = scope::Channel::Ch1;
+    int16_t triggerX_ = 0; // In the padding before triggerLevel_: Model keeps its size (the stack budget).
     double triggerLevel_ = 0;
     CursorLine cursorFocus_ = CursorLine::None;
     unsigned frontChannel_ = 0; // As the controller's first selection.
