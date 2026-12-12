@@ -21,9 +21,11 @@ void Painter::cursors() {
         return;
     char values[2][40], textBuffer[112];
     const bool spectrum = model_.options().mode == Mode::Spectrum;
-    // Leave the bottom row for FFT labels, the THD readout in the overlay, or the AVG mark.
+    // Leave the bottom row for FFT labels, the THD readout in the overlay, the AVG mark, or the decoder strip.
     const bool thdOverlay = model_.options().mode == Mode::SpectrumOverlay && model_.options().spectrum.thd;
-    int row = h - (spectrum || thdOverlay || model_.options().averaging > 1 ? 28 : 14);
+    const int bottomReserve = std::max(spectrum || thdOverlay || model_.options().averaging > 1 ? 28 : 14,
+                                       bottomInset_ + 14);
+    int row = h - bottomReserve;
     const auto readoutText = [&](const char *value, uint32_t color) {
         text(value, 4, row, color, ui::Elements::textWidth(value) + 2, true);
         row -= 14;

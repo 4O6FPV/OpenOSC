@@ -12,6 +12,7 @@ lv_obj_t *WaveformWidget::create(lv_obj_t *parent) {
     held_ = false;
     fadeAt_ = frozenAt_ = 0;
     pulsing_ = false; triggerMark_ = {};
+    bottomInset_ = 0;
     model_.reset();
     object_ = lv_obj_create(parent);
     lv_obj_remove_style_all(object_);
@@ -201,6 +202,11 @@ void WaveformWidget::clearHistory() {
     if (object_)
         lv_obj_invalidate(object_);
 }
+void WaveformWidget::bottomInset(uint8_t height) {
+    if (bottomInset_ == height) return;
+    bottomInset_ = height;
+    if (object_) lv_obj_invalidate(object_);
+}
 lv_area_t WaveformWidget::plotArea() const {
     lv_area_t area{};
     if (object_) lv_obj_get_coords(object_, &area);
@@ -226,7 +232,7 @@ void WaveformWidget::draw(lv_event_t *event) {
         counterHeight = lv_obj_get_height(self.counter_);
     const int noteHeight = self.note_ && !lv_obj_is_hidden(self.note_) ? lv_obj_get_height(self.note_) : 0;
     plot::Painter(lv_event_get_layer(event), area, self.model_, self.palette_, self.inlineScales_, self.triggerMark_,
-                  counterHeight, noteHeight).draw();
+                  counterHeight, noteHeight, self.bottomInset_).draw();
 }
 void WaveformWidget::cover(lv_event_t *event) {
     auto *info = static_cast<lv_cover_check_info_t *>(lv_event_get_param(event));

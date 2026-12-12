@@ -221,6 +221,7 @@ void ScreenHost::placeScope() {
         decodeTable_.place(split ? ScreenLayout::Top + ScreenLayout::SplitWaveform : ScreenLayout::Top,
                            split ? ScreenLayout::SplitTable : ScreenLayout::DecoderOnlyTable);
         decodeStrip_.hide();
+        waveform_.bottomInset(0);
         buttons(ScreenLayout::MenuKeysY);
         return;
     }
@@ -237,10 +238,14 @@ void ScreenHost::placeScope() {
     // Wave + annotations: the strip over the plot's bottom rows, in the plot's columns.
     const lv_area_t frame{w.x, plot.y, w.x + w.width - 1, plot.y + plot.height - 1};
     const auto area = plot::Painter::plotArea(frame, waveform_.options());
-    if (decoderShown_ && lv_area_get_height(&area) >= ScreenLayout::AnnotationStrip && lv_area_get_width(&area) > 0)
+    if (decoderShown_ && lv_area_get_height(&area) >= ScreenLayout::AnnotationStrip && lv_area_get_width(&area) > 0) {
         decodeStrip_.place(area.x1, area.y2 + 1 - ScreenLayout::AnnotationStrip,
                            lv_area_get_width(&area), ScreenLayout::AnnotationStrip);
-    else decodeStrip_.hide();
+        waveform_.bottomInset(ScreenLayout::AnnotationStrip);
+    } else {
+        decodeStrip_.hide();
+        waveform_.bottomInset(0);
+    }
 }
 void ScreenHost::decoder(bool shown, decoding::View view) {
     if (shown == decoderShown_ && view == decoderView_ &&
