@@ -417,7 +417,7 @@ void test_envelope_77k5_ook_am_alias_guard_and_squelch() {
     TEST_ASSERT_FALSE(EnvelopeStream::supportedRate(Rational{155100, 1}));       // 50 Hz from Nyquist
     TEST_ASSERT_FALSE(EnvelopeStream::supportedRate(Rational{155159, 1}));       // 79.5 Hz from Nyquist
     TEST_ASSERT_TRUE(EnvelopeStream::supportedRate(Rational{155160, 1}));        // 80 Hz: the first supported rate
-    TEST_ASSERT_TRUE(EnvelopeStream::supportedRate(Rational{156250, 1}));        // 156.25 kS/s, 375 Hz from Nyquist
+    TEST_ASSERT_TRUE(EnvelopeStream::supportedRate(Rational{156250, 1}));        // 156.25 kS/s, 625 Hz from Nyquist
 
     const auto bits = makeFrameBits(2026, 12, 12, 6, 14, 15, false);
     const auto runCase = [&](Rational fs, double modDepth, bool squareWave, int ampCodes) {
