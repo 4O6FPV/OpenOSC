@@ -6,6 +6,7 @@
 #include "openosc/decode/protocols/modbus.hpp"
 #include "openosc/decode/protocols/sbus.hpp"
 #include "openosc/decode/protocols/crsf.hpp"
+#include "openosc/decode/protocols/dcf77.hpp"
 #include "openosc/decode/protocols/dshot.hpp"
 #include "openosc/decode/protocols/ws2812.hpp"
 #include "openosc/decode/protocols/ir.hpp"
@@ -166,6 +167,24 @@ void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, c
     case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: case OneWireFragment: case ModbusFragment: case Ws2812Fragment: case IrFragment: case MdioFragment: case MavlinkFragment: case SbusFragment: case CrsfFragment: case DshotFragment:
         w.add("fragment");
         return;
+    case Dcf77Fragment:
+        w.add("fragment (%ub)", Dcf77Decoder::bits(e));
+        return;
+    case Dcf77Frame: {
+        const bool hm = Dcf77Decoder::hasHour(e) && Dcf77Decoder::hasMinute(e);
+        if (hm) std::snprintf(id, idSize, "%02u%02u", Dcf77Decoder::hour(e), Dcf77Decoder::minute(e));
+        else std::snprintf(id, idSize, "DCF");
+        if (Dcf77Decoder::hasDate(e) && hm) {
+            w.add("20%02u-%02u-%02u %02u:%02u %s", Dcf77Decoder::year(e), Dcf77Decoder::month(e),
+                  Dcf77Decoder::day(e), Dcf77Decoder::hour(e), Dcf77Decoder::minute(e),
+                  Dcf77Decoder::dowName(Dcf77Decoder::dow(e)));
+        } else if (hm) {
+            w.add("%02u:%02u (%u/59b)", Dcf77Decoder::hour(e), Dcf77Decoder::minute(e), Dcf77Decoder::bits(e));
+        } else {
+            w.add("%u/59 bits", Dcf77Decoder::bits(e));
+        }
+        return;
+    }
     case OneWireTransaction: // The ROM command, then the bytes after it.
         if (OneWireDecoder::hasCommand(e)) std::snprintf(id, idSize, "%02X", OneWireDecoder::command(e));
         break;
@@ -294,6 +313,8 @@ const char *kindName(uint8_t kind) {
     case DshotFrame: return "DShot frame";
     case DshotFragment: return "DShot fragment";
     case DshotTelemetry: return "DShot telemetry";
+    case Dcf77Frame: return "DCF77 minute";
+    case Dcf77Fragment: return "DCF77 fragment";
     default: return "event";
     }
 }
@@ -543,6 +564,26 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
             w.add("  SIG CH%u", set.channel + 1u);
             return;
         }
+        case 16: {
+            if (e.kind == Dcf77Fragment) {
+                w.add("before minute sync (%u bits)  DCF CH%u", Dcf77Decoder::bits(e), set.channel + 1u);
+                return;
+            }
+            const bool hm = Dcf77Decoder::hasHour(e) && Dcf77Decoder::hasMinute(e);
+            if (Dcf77Decoder::hasDate(e) && hm) {
+                const char *tz = (Dcf77Decoder::cest(e) && !Dcf77Decoder::cet(e)) ? "CEST"
+                               : (Dcf77Decoder::cet(e) && !Dcf77Decoder::cest(e)) ? "CET" : "TZ?";
+                w.add("20%02u-%02u-%02u %02u:%02u %s %s  DCF CH%u", Dcf77Decoder::year(e), Dcf77Decoder::month(e),
+                      Dcf77Decoder::day(e), Dcf77Decoder::hour(e), Dcf77Decoder::minute(e),
+                      Dcf77Decoder::dowName(Dcf77Decoder::dow(e)), tz, set.channel + 1u);
+            } else if (hm) {
+                w.add("%02u:%02u (%u of 59 bits)  DCF CH%u", Dcf77Decoder::hour(e), Dcf77Decoder::minute(e),
+                      Dcf77Decoder::bits(e), set.channel + 1u);
+            } else {
+                w.add("%u of 59 bits  DCF CH%u", Dcf77Decoder::bits(e), set.channel + 1u);
+            }
+            return;
+        }
         default: return;
         }
     }
@@ -630,6 +671,21 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
         if (set.samplesPerSecond.valid() && DshotDecoder::period(e))
             TableText::quantity(set.samplesPerSecond.value() / double(DshotDecoder::period(e)), "bit/s", r, sizeof r);
         w.add("CRC %s  %s%s", (e.flags & CheckFailed) ? "bad" : "ok", r, s.uart.inverted ? "  bidir" : "");
+        return;
+    }
+    case 16: {
+        const char *mode = s.dcf77Carrier ? (s.dcf77Inverted ? "77.5kHz AM inv" : "77.5kHz AM")
+                                          : (s.dcf77Inverted ? "idle low" : "idle high");
+        if (e.kind != Dcf77Frame) { w.add("%s", mode); return; }
+        const unsigned n = Dcf77Decoder::bits(e);
+        const char *p1 = n < 29u ? "-" : Dcf77Decoder::p1Ok(e) ? "ok" : "bad";
+        const char *p2 = n < 36u ? "-" : Dcf77Decoder::p2Ok(e) ? "ok" : "bad";
+        const char *p3 = n < 59u ? "-" : Dcf77Decoder::p3Ok(e) ? "ok" : "bad";
+        w.add("P1:%s P2:%s P3:%s", p1, p2, p3);
+        if (Dcf77Decoder::callBit(e)) w.add(" R");
+        if (Dcf77Decoder::dstAnnounce(e)) w.add(" A1");
+        if (Dcf77Decoder::leapAnnounce(e)) w.add(" A2");
+        w.add("  %s", mode);
         return;
     }
     default: return;
@@ -773,11 +829,13 @@ void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned 
     else if (e.kind == IrNecRepeat) std::snprintf(out, capacity, "RPT");
     else if (e.kind == MdioFrame && MdioDecoder::bits(e) == MdioDecoder::FrameBits)
         std::snprintf(out, capacity, "%s:%c%02X", id, MdioDecoder::direction(e) ? MdioDecoder::direction(e) : '?', MdioDecoder::reg(e));
+    else if (e.kind == Dcf77Frame && Dcf77Decoder::hasHour(e) && Dcf77Decoder::hasMinute(e))
+        std::snprintf(out, capacity, "%02u:%02u", Dcf77Decoder::hour(e), Dcf77Decoder::minute(e));
     else if (hasId) std::snprintf(out, capacity, "%s", id);
     else { // The first element, or the whole data word ("fragment" fits as "fragme~": shown as "..").
         if (char *space = std::strchr(data, ' ')) *space = 0;
         std::snprintf(out, capacity, "%s", e.kind == UartFragment || e.kind == I2cFragment || e.kind == LinFragment ||
-                                               e.kind == CanFragment || e.kind == DmxFragment || e.kind == OneWireFragment || e.kind == ModbusFragment || e.kind == Ws2812Fragment || e.kind == IrFragment || e.kind == MdioFragment || e.kind == MavlinkFragment || e.kind == SbusFragment || e.kind == CrsfFragment || e.kind == DshotFragment ? ".." : data);
+                                               e.kind == CanFragment || e.kind == DmxFragment || e.kind == OneWireFragment || e.kind == ModbusFragment || e.kind == Ws2812Fragment || e.kind == IrFragment || e.kind == MdioFragment || e.kind == MavlinkFragment || e.kind == SbusFragment || e.kind == CrsfFragment || e.kind == DshotFragment || e.kind == Dcf77Fragment ? ".." : data);
     }
 }
 void TableText::row(const ResultSet &set, unsigned index, const Unit &unit, bool selected, Line &out, bool ascii) {
@@ -788,7 +846,9 @@ void TableText::row(const ResultSet &set, unsigned index, const Unit &unit, bool
     out[0] = selected ? '>' : ' ';
     const unsigned idW = idWidth(&set), dataW = Columns - 1 - Time - 1 - idW - 1 - 1 - Status;
     char time[32] = "?", id[16], data[48];
-    if (set.samplesPerSecond.valid()) {
+    if (e.kind == Dcf77Frame && (e.flags & Note) && e.first == 0 && e.last == 0) {
+        std::snprintf(time, sizeof time, "hist");
+    } else if (set.samplesPerSecond.valid()) {
         const double value = seconds(set, int64_t(e.first) - int64_t(set.timeOrigin())) * scale(unit.exponent) * 100;
         if (std::fabs(value) <= TimeLimit) hundredths(long(std::lround(value)), time, sizeof time);
     }
@@ -810,6 +870,10 @@ bool TableText::detail(const ResultSet &set, unsigned index, const Settings &s, 
     switch (line) {
     case 0: w.add("#%u of %u  %s", index + 1, set.count(), kindName(e.kind)); return true;
     case 1:
+        if (e.kind == Dcf77Frame && (e.flags & Note) && e.first == 0 && e.last == 0) {
+            w.add("history (scrolled off Roll window)");
+            return true;
+        }
         if (rate) {
             quantity(seconds(set, int64_t(e.first) - int64_t(set.timeOrigin())), "s", a, sizeof a);
             quantity(seconds(set, int64_t(detailExtent(set, index).last) - int64_t(e.first)), "s", b, sizeof b);
@@ -842,7 +906,13 @@ bool TableText::detail(const ResultSet &set, unsigned index, const Settings &s, 
     }
     const unsigned own = protocolLines(set, index), levels = levelLines(set);
     if (line < 5 + own) { protocolLine(set, index, s, line - 5, w); return true; }
-    if (line < 5 + own + levels) { levelLine(set, line - 5 - own, w); return true; }
+    if (line < 5 + own + levels) {
+        if (s.protocol == Protocol::Dcf77 && s.dcf77Carrier)
+            w.add("CH%u AM envelope (auto 45/65%%)", set.channel + 1u);
+        else
+            levelLine(set, line - 5 - own, w);
+        return true;
+    }
     if (line == 5 + own + levels) { qualityLine(set, w); return true; }
     const unsigned first = 6 + own + levels; // The first data line.
     // Then every element: HEX, eight a line with their ASCII (bytes), six a line (16-bit words).

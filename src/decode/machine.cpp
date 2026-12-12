@@ -84,6 +84,11 @@ bool ProtocolMachine::configure(const Settings &s, const scope::FrameMetadata &m
         o.bidirectional = s.dshotBidirectional;
         return emplace<DshotDecoder>().configure(o, fs);
     }
+    case Protocol::Dcf77: { // 77.5 kHz German time signal (100 ms / 200 ms pulses, 1 pulse/s).
+        Dcf77Options o;
+        o.inverted = s.dcf77Inverted;
+        return emplace<Dcf77Decoder>().configure(o, fs);
+    }
     default: decoder_ = nullptr; return false;
     }
 }
@@ -105,6 +110,7 @@ uint32_t ProtocolMachine::dropped() const {
     case Protocol::Sbus: return as<SbusDecoder>().dropped();
     case Protocol::Crsf: return as<CrsfDecoder>().dropped();
     case Protocol::Dshot: return as<DshotDecoder>().dropped();
+    case Protocol::Dcf77: return as<Dcf77Decoder>().dropped();
     case Protocol::I2c: return as<I2cDecoder>().dropped();
     case Protocol::Spi: return as<SpiDecoder>().dropped();
     case Protocol::Lin: return as<LinDecoder>().dropped();

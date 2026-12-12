@@ -253,7 +253,8 @@ bool protocolsOf(JsonObjectConst object, decoding::Settings &d) {
            small(can, "sample_point", d.can.samplePointPermille) && named(can, "source", d.can.source, canSources) &&
            number(can, "difference_mv", d.can.differenceMv) && number(can, "data_bitrate", d.can.dataBitrate) &&
            small(can, "data_sample_point", d.can.dataSamplePointPermille) && rs485Of(object, d.rs485) &&
-           flag(object, "sbus_normal", d.sbusNormal) && flag(object, "dshot_bidirectional", d.dshotBidirectional);
+           flag(object, "sbus_normal", d.sbusNormal) && flag(object, "dshot_bidirectional", d.dshotBidirectional) &&
+           flag(object, "dcf77_inverted", d.dcf77Inverted) && flag(object, "dcf77_carrier", d.dcf77Carrier);
 }
 void decoder(JsonObjectConst object, decoding::Settings &output) {
     using decoding::Protocols;
@@ -261,7 +262,7 @@ void decoder(JsonObjectConst object, decoding::Settings &output) {
     uint32_t protocol = uint32_t(d.protocol), view = uint32_t(d.view), update = uint32_t(d.update);
     // A file from before the Auto hysteresis with its hysteresis_mv: that value stays in force (Manual).
     uint32_t hysteresis = uint32_t(object.containsKey("hysteresis_mv") ? decoding::Hysteresis::Manual : d.hysteresis);
-    static constexpr const char *protocols[] = {"off", "uart", "i2c", "spi", "lin", "can", "rs232", "rs485", "dmx512", "onewire", "modbus", "ws2812", "ir", "mdio", "mavlink", "sbus", "crsf", "dshot"};
+    static constexpr const char *protocols[] = {"off", "uart", "i2c", "spi", "lin", "can", "rs232", "rs485", "dmx512", "onewire", "modbus", "ws2812", "ir", "mdio", "mavlink", "sbus", "crsf", "dshot", "dcf77"};
     static constexpr const char *views[] = {"annotations", "split", "table"}, *updates[] = {"complete", "live"};
     static constexpr const char *hysteresisModes[] = {"auto", "manual"};
     static_assert(sizeof hysteresisModes / sizeof *hysteresisModes == unsigned(decoding::Hysteresis::Count));
@@ -312,6 +313,8 @@ void encodeDecoder(JsonObject scope, const decoding::Settings &d) {
     can["data_bitrate"] = d.can.dataBitrate; can["data_sample_point"] = d.can.dataSamplePointPermille;
     if (d.sbusNormal) object["sbus_normal"] = true;
     if (d.dshotBidirectional) object["dshot_bidirectional"] = true;
+    if (d.dcf77Inverted) object["dcf77_inverted"] = true;
+    if (d.dcf77Carrier) object["dcf77_carrier"] = true;
     if (d.rs485 == decoding::Rs485Settings()) return; // Written only once changed: the file's budget.
     auto rs485 = object.createNestedArray("rs485");
     rs485.add(d.rs485.thresholdMv); rs485.add(rs485Sources[unsigned(d.rs485.source)]); rs485.add(bool(d.rs485.inverted));

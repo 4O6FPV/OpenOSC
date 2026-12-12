@@ -45,8 +45,14 @@ enum Kind : uint8_t {
     DshotFrame = 0xF0,   // 16 bits: throttle, telemetry request and 4-bit CRC (field); the bit period (aux).
     DshotFragment = 0xF1, // An incomplete run of fewer than 16 bits before an idle gap (Cut).
     DshotTelemetry = 0xF2, // Bidirectional DShot eRPM reply: the 12-bit value (field), the period in us (aux).
+    // Families 1..15 occupy high nibbles 0x10..0xF7; 0xF8..0xFF extends past the 4-bit nibble limit.
+    Dcf77Frame = 0xF8,   // Synchronized DCF77 minute (bits 0..58): decoded time/date (field), status/count (aux), raw bits payload.
+    Dcf77Fragment = 0xF9, // Pulses before the first 2 s minute-sync gap (Cut) or invalid runs.
 };
-constexpr unsigned protocolOf(uint8_t kind) { return kind >> 4; }
+constexpr unsigned protocolOf(uint8_t kind) {
+    if (kind == Dcf77Frame || kind == Dcf77Fragment) return 16u;
+    return unsigned(kind >> 4);
+}
 // DecodeEvent::flags above the base ones (Open 0, Cut 1, Continued 2, Glitch 3). One bit may name a
 // protocol's own case of a common meaning; the status code a table shows is in the comment.
 enum Flag : uint16_t {

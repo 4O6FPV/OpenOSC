@@ -32,6 +32,7 @@ constexpr const char *Orders[] = {"LSBFirst", "MSBFirst", nullptr};
 constexpr const char *UartFormats[] = {"HEX", "ASCii", nullptr};
 constexpr const char *Polarities[] = {"NORMal", "INVerted", nullptr};
 constexpr const char *DshotModes[] = {"NORMal", "BIDirectional", nullptr};
+constexpr const char *Dcf77Modes[] = {"BASEband", "AM", nullptr};
 constexpr const char *Rs485Sources[] = {"DIFFerential", "CHANnel1", "CHANnel2", nullptr};
 constexpr const char *CanSources[] = {"CHANnel1", "CHANnel2", "DIFFerential", nullptr}; // CanSource's order.
 constexpr const char *Checksums[] = {"CLASsic", "ENHanced", nullptr};
@@ -66,6 +67,10 @@ constexpr Node Nodes[] = {
      [](const Settings &s) -> int64_t { return !s.sbusNormal; }, [](Settings &s, int64_t v) { s.sbusNormal = !v; }},
     {"DECode:DSHOT:MODE", Kind::Choice, DshotModes, 0, 1,
      [](const Settings &s) -> int64_t { return s.dshotBidirectional; }, [](Settings &s, int64_t v) { s.dshotBidirectional = uint8_t(v); }},
+    {"DECode:DCF77:POLarity", Kind::Choice, Polarities, 0, 1,
+     [](const Settings &s) -> int64_t { return s.dcf77Inverted; }, [](Settings &s, int64_t v) { s.dcf77Inverted = uint8_t(v); }},
+    {"DECode:DCF77:MODE", Kind::Choice, Dcf77Modes, 0, 1,
+     [](const Settings &s) -> int64_t { return s.dcf77Carrier; }, [](Settings &s, int64_t v) { s.dcf77Carrier = uint8_t(v); }},
     // The shared single-ended input channel (Settings::channel).
     {"DECode:UART:SOURce", Kind::Choice, Channels, 0, 1,
      [](const Settings &s) -> int64_t { return s.channel; }, [](Settings &s, int64_t v) { s.channel = uint8_t(v); }},
@@ -169,7 +174,7 @@ Header::Unit unitOf(Kind kind) {
 }
 } // namespace
 const char *decodeProtocolName(Protocol p) {
-    static constexpr const char *names[] = {"OFF", "UART", "I2C", "SPI", "LIN", "CAN", "RS232", "RS485", "DMX512", "ONEWIRE", "MODBUS", "WS2812", "IR", "MDIO", "MAVLINK", "SBUS", "CRSF", "DSHOT"};
+    static constexpr const char *names[] = {"OFF", "UART", "I2C", "SPI", "LIN", "CAN", "RS232", "RS485", "DMX512", "ONEWIRE", "MODBUS", "WS2812", "IR", "MDIO", "MAVLINK", "SBUS", "CRSF", "DSHOT", "DCF77"};
     static_assert(sizeof names / sizeof *names == unsigned(Protocol::Count), "a SCPI name per protocol");
     return unsigned(p) < unsigned(Protocol::Count) ? names[unsigned(p)] : "OFF";
 }

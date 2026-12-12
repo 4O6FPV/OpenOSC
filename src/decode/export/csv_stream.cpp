@@ -6,6 +6,7 @@
 #include "openosc/decode/protocols/onewire.hpp"
 #include "openosc/decode/protocols/modbus.hpp"
 #include "openosc/decode/protocols/crsf.hpp"
+#include "openosc/decode/protocols/dcf77.hpp"
 #include "openosc/decode/protocols/dshot.hpp"
 #include "openosc/decode/protocols/ws2812.hpp"
 #include "openosc/decode/protocols/ir.hpp"
@@ -89,6 +90,8 @@ const char *kindName(uint8_t kind) {
     case DshotFrame: return "dshot_frame";
     case DshotFragment: return "dshot_fragment";
     case DshotTelemetry: return "dshot_telemetry";
+    case Dcf77Frame: return "dcf77_frame";
+    case Dcf77Fragment: return "dcf77_fragment";
     default: return nullptr;
     }
 }
@@ -438,6 +441,10 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
         else if (e.kind == IrNecFrame && IrDecoder::bits(e) >= 8) hex(IrDecoder::address(e), IrDecoder::addressBits(e) / 4);
         else if (e.kind == IrRc5Frame || (e.kind == IrRc6Frame && !IrDecoder::rc6Mode(e))) hex(IrDecoder::address(e), 2);
         else if (mdioWhole(e)) hex(MdioDecoder::phy(e), 2); // The PHY address.
+        else if (e.kind == Dcf77Frame && Dcf77Decoder::hasHour(e) && Dcf77Decoder::hasMinute(e)) {
+            const unsigned h = Dcf77Decoder::hour(e), m = Dcf77Decoder::minute(e);
+            hex(((h / 10u) << 12) | ((h % 10u) << 8) | ((m / 10u) << 4) | (m % 10u), 4); // BCD HHMM.
+        }
         break;
     case IdBits:
         if (i2c) integer(e.aux & I2cTenBit ? 10 : 7);
@@ -453,6 +460,7 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
         else if (e.kind == IrRc5Frame) integer(5);
         else if (e.kind == IrRc6Frame && !IrDecoder::rc6Mode(e)) integer(8);
         else if (mdioWhole(e)) integer(5);
+        else if (e.kind == Dcf77Frame && Dcf77Decoder::hasHour(e) && Dcf77Decoder::hasMinute(e)) integer(16);
         break;
     case LinPid: if (linPid(e)) hex(e.field & 0xFFu, 2); break;
     case ReadWrite:

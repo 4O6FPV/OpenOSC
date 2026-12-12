@@ -82,6 +82,10 @@ public:
     // The points [first, first + n) of the record, n <= Block, following the points fed before;
     // transitions to `out` (room for n + 1), returns how many. `scalarOnly`: the reference path.
     unsigned scan(const scope::FrameView &frame, uint32_t first, uint32_t n, Transition *out, bool scalarOnly = false);
+    // Same as scan(), stamping emitted transitions and internal glitch timestamps starting at `baseIndex`
+    // (used for continuous monotonic indexing across rolling snapshots).
+    unsigned scanAt(const scope::FrameView &frame, uint32_t first, uint32_t n, Transition *out, uint32_t baseIndex,
+                    bool scalarOnly = false);
     int level() const { return level_; }           // -1 until the first clear level.
     int initialLevel() const { return initial_; }  // The record's first clear level, -1 if none.
     uint32_t initialIndex() const { return initialAt_; }
@@ -92,7 +96,7 @@ public:
     uint32_t clipped() const { return clipped_; } // Difference: points with a channel at an ADC rail.
 private:
     __attribute__((always_inline)) void feed(int32_t value, uint32_t index, Transition *out, unsigned &count);
-    unsigned scanDifference(const scope::FrameView &frame, uint32_t first, uint32_t n, Transition *out);
+    unsigned scanDifference(const scope::FrameView &frame, uint32_t first, uint32_t n, Transition *out, uint32_t baseIndex);
     void reset(uint32_t minPulsePoints, uint8_t channel);
     int32_t high_ = 1, low_ = 0; // Codes, or microvolts of the difference.
     const DifferenceScale *difference_ = nullptr;
@@ -100,5 +104,37 @@ private:
     uint32_t minPulse_ = 0, pendingAt_ = 0, initialAt_ = 0, glitches_ = 0, skipped_ = 0, clipped_ = 0;
     int level_ = -1, initial_ = -1;
     bool pending_ = false;
+};
+
+// Sliding peak-to-peak AM carrier envelope detector for direct 77.5 kHz DCF77 RF/OOK/AM
+// decoding without an external diode detector. Splits the stream into ~6 ms sub-buckets, takes
+// the median of the last 3 sub-bucket spreads (symmetric edge delay, zero pulse-width bias,
+// single-bucket glitch immunity), and tracks carrier amplitude adaptively with noise squelch
+// (45%/65% hysteresis -> idle high when carrier present, active-low on 100/200 ms drops).
+class EnvelopeStream {
+public:
+    static constexpr double CarrierHz = 77500.0;
+    static constexpr unsigned MinPeakCodes = 16; // Squelch floor above ADC noise (~6% of full scale).
+    // False when Fs is too slow (< 250 S/s), too fast (> 5 MS/s), or puts 77.5 kHz (aliased when
+    // undersampled) within 80 Hz of DC or Nyquist, where the envelope would beat/fade across
+    // sub-buckets. Oversampled rates start at 155.16 kS/s.
+    static bool supportedRate(const Rational &samplesPerSecond);
+    void begin(const Rational &samplesPerSecond, scope::Channel channel);
+    unsigned scan(const scope::FrameView &frame, uint32_t first, uint32_t n, Transition *out);
+    unsigned scanAt(const scope::FrameView &frame, uint32_t first, uint32_t n, Transition *out, uint32_t baseIndex);
+    int level() const { return level_; }
+    int initialLevel() const { return initial_; }
+    uint32_t clipped() const { return clipped_; }
+    void clearClipped() { clipped_ = 0; }
+    uint8_t peakCodes() const { return uint8_t(envMaxQ8_ >> 8); }
+private:
+    uint32_t subLen_ = 6;
+    uint32_t curCount_ = 0;
+    uint32_t clipped_ = 0;
+    uint16_t envMaxQ8_ = 0;
+    int16_t curLo_ = 127, curHi_ = -128;
+    uint8_t pp_[3] = {};
+    uint8_t ppIdx_ = 0, buckets_ = 0, channel_ = 0;
+    int8_t level_ = -1, initial_ = -1;
 };
 } // namespace openosc::decoding

@@ -2,6 +2,8 @@
 #include "openosc/acquisition/background_reader.hpp"
 #include "openosc/acquisition/mailbox.hpp"
 #include "openosc/decode/machine.hpp"
+#include <new>
+#include <type_traits>
 
 namespace openosc::decoding {
 // The decoding of one record at a time (plan §5.2, §5.3), in slices of the main loop.
@@ -104,6 +106,73 @@ private:
     void giveLevels(); // Two-line protocols: each line's first clear level, once known, before its transitions.
     void beginLine(ResultSet &set);                   // One line: started at its first known level.
     void finishLine(ResultSet &set, uint32_t samples); // One line: finished, its events back to record indices.
+    void publishRollDcf77(const scope::FrameMetadata &metadata, ResultSet &set, uint32_t nowMs);
+
+    // Persistent Roll streaming state for DCF77: shares storage with DifferenceScale (never active
+    // simultaneously), adding zero bytes to DecodeJob on both ZT703S and ZT706S. Reuses machine_
+    // and streams_[0] for baseband, and keeps its own EnvelopeStream for Roll AM carrier mode.
+    struct Dcf77Roll {
+        static constexpr unsigned History = 64; // 64 completed minutes (1,536 B inside Scratch).
+        struct Entry {
+            uint64_t absFirst = 0; // 0 with span == 0: detached history from an earlier Roll session.
+            uint32_t span = 0;
+            uint16_t flags = 0;
+            uint8_t bits = 0;
+            uint8_t raw[8] = {};
+        };
+        void restartStream() {
+            streamActive = started = false;
+            originSample = nextSample = 0;
+            prevGlitches = prevSkipped = prevClipped = prevDropped = 0;
+        }
+        void detachHistory() {
+            for (unsigned i = 0; i < histCount; ++i) {
+                auto &e = history[(histHead + i) % History];
+                e.absFirst = 0;
+                e.span = 0;
+            }
+            hasTimeline = false;
+            hasHarvested = false;
+            lastHarvestedEnd = 0;
+        }
+        void clearAll() {
+            restartStream();
+            histHead = histCount = 0;
+            hasTimeline = false;
+            hasHarvested = false;
+            lastWinStart = lastWinTimestampUs = lastHarvestedEnd = 0;
+        }
+        void push(const Entry &e) {
+            if (histCount < History) history[(histHead + histCount++) % History] = e;
+            else { history[histHead] = e; histHead = (histHead + 1u) % History; }
+        }
+        Entry history[History];
+        EnvelopeStream envelope;
+        ThresholdCodes codes;
+        Rational fs;
+        uint64_t originSample = 0, nextSample = 0;
+        uint64_t lastWinStart = 0, lastWinTimestampUs = 0, lastHarvestedEnd = 0;
+        uint32_t settingsHash = 0, generation = 0, hysteresisMv = 0;
+        uint32_t prevGlitches = 0, prevSkipped = 0, prevClipped = 0, prevDropped = 0;
+        uint8_t channel = 0, histHead = 0, histCount = 0;
+        bool streamActive = false, started = false, carrier = false;
+        bool hasTimeline = false, hasHarvested = false;
+    };
+    static_assert(sizeof(Dcf77Roll) <= sizeof(DifferenceScale), "Dcf77Roll fits inside DifferenceScale storage");
+    static_assert(std::is_trivially_destructible<Dcf77Roll>::value, "replaced in place, never destroyed");
+    union Scratch {
+        DifferenceScale difference;
+        Dcf77Roll dcf77;
+        Scratch() {}
+    };
+    Dcf77Roll &dcf77Roll() {
+        if (!dcf77ScratchInit_) { new (&scratch_.dcf77) Dcf77Roll; dcf77ScratchInit_ = true; }
+        return scratch_.dcf77;
+    }
+    void clearDcf77Roll() {
+        if (dcf77ScratchInit_) scratch_.dcf77.clearAll();
+        dcf77ScratchInit_ = false;
+    }
     Settings settings_;
     scope::FrameLease lease_, decoded_; // The record being read; the one read through, for the display.
     scope::FrameLease hostShare_;       // The record read through, for the hosts (hostDemand).
@@ -120,11 +189,14 @@ private:
     static constexpr uint32_t PairBlock = ThresholdStream::Block / 2;
     ProtocolMachine machine_;
     ThresholdStream streams_[2];
+    EnvelopeStream envelope_;
     LevelRange ranges_[2];      // Auto hysteresis: each line's swing in the record (measuring_).
     uint8_t lineChannel_[2] = {0, 1};
     uint32_t minPulse_ = 0;     // In points of the running record.
     bool measuring_ = false;
-    DifferenceScale difference_;
+    Scratch scratch_;
+    bool dcf77ScratchInit_ = false;
+    bool rollIncremental_ = false; // Current record feeds DCF77 Roll stream incrementally.
     Transition transitions_[2 * PairBlock + 2], second_[PairBlock + 1];
     uint32_t position_ = 0, generation_ = 1, lastSequence_ = 0, skipped_ = 0, block_ = ThresholdStream::Block;
     uint8_t lines_ = 1;                 // Streams of the protocol: 1, or 2 (I2C, SPI).

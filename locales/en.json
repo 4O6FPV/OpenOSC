@@ -1837,6 +1837,8 @@
         "decoder_format_ascii": "ASCII",
         "decoder_dshot_bidirectional": "Bidirectional",
         "decoder_dshot_normal": "Unidirectional",
+        "decoder_dcf77_baseband": "Baseband",
+        "decoder_dcf77_am": "77.5kHz AM",
         "decoder_idle_level": "Idle level",
         "decoder_sda_scl": "SDA / SCL",
         "decoder_sclk_data": "SCLK / data",
