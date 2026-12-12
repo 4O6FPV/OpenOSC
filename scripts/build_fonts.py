@@ -73,7 +73,11 @@ def prepare(m):
         variable = CACHE / "sources" / f"{source['family']}-Variable.ttf"
         download(source["source_url"], variable, source["sha256"])
         licence = OUTPUT / source["license_file"]
-        if hashlib.sha256(licence.read_bytes()).hexdigest() != source["license_sha256"]:
+        # Git may check these text files out with CRLF on Windows. Accept either line-ending form.
+        license_bytes = licence.read_bytes()
+        license_hashes = (hashlib.sha256(license_bytes).hexdigest(),
+                          hashlib.sha256(license_bytes.replace(b"\r\n", b"\n")).hexdigest())
+        if source["license_sha256"] not in license_hashes:
             raise SystemExit(f"Licence hash mismatch: {licence}")
         for instance in source["instances"]:
             path = instance_path(source, instance)
@@ -106,7 +110,9 @@ def prepare(m):
 def converter(m):
     if os.environ.get("LV_FONT_CONV"):
         return [os.environ["LV_FONT_CONV"]]
-    return ["npx", "--yes", f"{m['converter']['package']}@{m['converter']['version']}"]
+    # Windows exposes npm executables as .cmd files, which subprocess cannot find as bare `npx`.
+    return ["npx.cmd" if os.name == "nt" else "npx", "--yes",
+            f"{m['converter']['package']}@{m['converter']['version']}"]
 
 
 def find(m, name):

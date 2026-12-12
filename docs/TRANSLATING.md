@@ -1,7 +1,7 @@
 # Translating OpenOSC
 
 The instrument's interface is available in English (the default and the fallback), German, Simplified Chinese,
-Russian, Spanish, Ukrainian and French. Choose the language in **Settings → Language**. The list shows each
+Russian, Spanish, Ukrainian, French and Slovak. Choose the language in **Settings → Language**. The list shows each
 language in its own name, the change applies at once without a restart, and the choice is saved with
 the other settings.
 
@@ -14,7 +14,7 @@ before a build.
 | --- | --- |
 | `locales/languages.json` | The languages in menu order. English is first. `complete: true` makes a missing text an error. |
 | `locales/en.json` | Every text identifier and its English text: the reference for placeholders. |
-| `locales/<code>.json` | One language (`de`, `zh-CN`, `ru`, `es`, `uk`, `fr`). The file name is the language code. |
+| `locales/<code>.json` | One language (`de`, `zh-CN`, `ru`, `es`, `uk`, `fr`, `sk`). The file name is the language code. |
 | `scripts/i18n.py` | Validates the locales and generates the firmware tables. |
 | `include/openosc/i18n/text_id.hpp`, `src/i18n/catalog.cpp` | Generated tables (checked in, never edited by hand). |
 | `config/fonts.json`, `scripts/build_fonts.py` | Font sources, the characters each font carries, and the coverage check. |
@@ -84,6 +84,7 @@ interfaces or fixed-width listings:
 ## Adding a language
 
 1. Copy `locales/en.json` to `locales/<code>.json`, set `language`, and translate the strings.
+   Remove all `args` fields from the copy: placeholder argument order belongs only to `en.json`.
 2. Add `{"code": "<code>", "complete": false}` to `locales/languages.json`. Untranslated texts show
    in English. Set `complete` to `true` once every text is translated.
 3. Run `python3 scripts/i18n.py generate`. `python3 scripts/i18n.py report` lists missing texts and
