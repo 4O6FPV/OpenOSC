@@ -25,7 +25,11 @@ namespace openosc::dmm {
 // The Ohm key group (GitHub #460: resistance, continuity, the diode, capacitance): resistance,
 // continuity and the diode read OL with open probes, and AUTO lands a part in another range. There:
 // - OL is a state: a value after it (a probe short, a part) or OL after a value is activity; OL
-//   after OL, in any range, is not.
+//   after OL, in any range, is not. Where the OL packet and the value name the same range
+//   (resistance, capacitance), OL stands for that range's full scale (with its sign), compared in SI
+//   as across ranges: a reading that flickers to OL at the top of its range is no activity (GitHub
+//   #522). OL and a value in different or unknown ranges stay activity (a probe hunting on OL meets
+//   a part in the next range).
 // - Another range or quantum is compared in SI against the larger of the two thresholds; a smaller
 //   move (a reading at a range boundary, the same reading in other decimals) takes the new scale's
 //   reading as the reference without activity.
@@ -75,7 +79,8 @@ private:
     struct State {
         Signature signature;
         uint8_t range = 0;      // The Ranges index; 0 for continuity and the diode, which have none.
-        bool overload = false;  // OL in the Ohm group; no value below.
+        bool overload = false;  // OL in the Ohm group: no counts; si = the signed full scale when ranged.
+        bool ranged = false;    // A value, or an OL whose range is known (Ranges::current).
         int32_t counts = 0, threshold = 0; // In `quantum`.
         double si = 0, quantum = 0, thresholdSi = 0;
     };
@@ -84,8 +89,11 @@ private:
         return a.overload == b.overload && a.range == b.range && a.quantum == b.quantum;
     }
     static bool activity(const State &from, const State &to) {
-        if (from.overload || to.overload) return from.overload != to.overload;
-        if (sameScale(from, to)) {
+        if (from.overload && to.overload) return false;
+        // OL against a value compares as the range's full scale only within that one known range: an
+        // open probe reports OL while it hunts, and the next range's real reading is contact.
+        if ((from.overload || to.overload) && !(from.ranged && to.ranged && from.range == to.range)) return true;
+        if (!from.overload && !to.overload && sameScale(from, to)) {
             const int32_t moved = to.counts > from.counts ? to.counts - from.counts : from.counts - to.counts;
             return moved >= to.threshold;
         }
@@ -103,6 +111,15 @@ private:
         if (reading.primary.status == DataStatus::Overload) {
             if (!group) return false;
             state.overload = true;
+            unsigned index = 0;
+            const bool rangeless = function == Function::Continuity || function == Function::Diode;
+            const RangeInfo *range = rangeless ? nullptr : Ranges::current(reading, &index);
+            if (range && std::isfinite(range->maximumSi) && range->maximumSi > 0) {
+                state.ranged = true;
+                state.range = uint8_t(index);
+                state.si = reading.mainText[0] == '-' ? -range->maximumSi : range->maximumSi;
+                state.thresholdSi = range->maximumSi * Percent / 100;
+            }
             return true;
         }
         if (!reading.primary.valid() || !std::isfinite(reading.primary.si)) return false;
@@ -120,6 +137,7 @@ private:
         const double scaled = std::round(reading.primary.si / quantum);
         if (!(full >= Percent && full < 1e9) || !std::isfinite(scaled) || !(std::fabs(scaled) <= full)) return false;
         state.range = uint8_t(index);
+        state.ranged = function != Function::Continuity && function != Function::Diode;
         state.signature.range = group ? 0 : uint8_t(index);
         state.counts = int32_t(scaled); // |scaled| <= full < 1e9.
         state.threshold = (int32_t(full) + int32_t(Percent) - 1) / int32_t(Percent);
