@@ -105,11 +105,8 @@ public:
     // points, an edge Noise reject refused, a forced record) its configured pretrigger point (#65).
     bool triggerPlaced() const { return metadata_.triggered || metadata_.pretriggerKnown; }
     // The trigger's place: the crossing the window is placed by (Viewport::phaseQ16), else its index;
-    // untriggered, the record's pretrigger point.
-    int triggerX() const {
-        if (!metadata_.triggered && metadata_.pretriggerKnown) return viewport_.sampleX(metadata_.pretrigger);
-        return viewport_.positionX(int64_t(metadata_.triggerIndex) * 65536 - viewport_.phaseQ16);
-    }
+    // untriggered, the record's pretrigger point. Its column as of the last projection (issue #526).
+    int triggerX() const { return triggerX_; }
     int triggerY() const {
         return axes_[unsigned(triggerChannel_)].pixel(int32_t(triggerLevel_ * 256)) + positionOffset(unsigned(triggerChannel_));
     }
@@ -131,6 +128,10 @@ public:
     double spectrumFrequency(unsigned permille) const;
 
 private:
+    int64_t triggerPosition() const { // The Q16 record position triggerX marks.
+        if (!metadata_.triggered && metadata_.pretriggerKnown) return int64_t(metadata_.pretrigger) * 65536;
+        return int64_t(metadata_.triggerIndex) * 65536 - viewport_.phaseQ16;
+    }
     bool projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache);
     // Reduction::Adaptive: each trace's columns become their averages unless they hold a whole
     // swing or a narrow excursion (excursion: the largest high - low - |last - first| of a column).
@@ -151,6 +152,7 @@ private:
     Statistics statistics_;
     unsigned xyCount_ = 0;
     uint16_t readoutWidth_ = 0;
+    int16_t triggerX_ = 0;
     int16_t positionOffsets_[2]{};
     int16_t referenceOffset_ = 0;
     uint8_t mathScaleStep_ = 0;

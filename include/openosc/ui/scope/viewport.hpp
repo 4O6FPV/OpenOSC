@@ -33,6 +33,8 @@ struct Viewport {
     int64_t position(unsigned x) const;
     int sampleX(uint32_t index) const { return positionX(int64_t(index) * 65536); }
     int positionX(int64_t positionQ16) const; // The x of a record position, clamped to +-4096.
+    // positionX, or `previous` while the position lies within a quarter column of it (a marker's hysteresis).
+    int keptX(int64_t positionQ16, int previous) const;
     // The crossing's distance before triggerIndex this window is placed by (0: by the index). The
     // marker subtracts it too where the zoom-out clamp then moved the window: the crossing stays there.
     uint16_t phaseQ16 = 0; // Below one point.

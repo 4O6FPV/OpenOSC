@@ -133,9 +133,15 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     // another trigger tag was reset above as any re-annotated frame.
     if (next.phased(m, options_))
         if (const uint32_t phase = TriggerPhase::before(frame, options_)) next.calculate(m, options_, width, height, phase);
+    // Records a few points apart move a panned window by a fraction of a pixel: the same view keeps
+    // the trigger marker's column through that (issue #526). Only the record's length may differ.
+    const bool keepMarker = valid_ && !dirty_ && next.width == viewport_.width && next.spanQ16 == viewport_.spanQ16 &&
+                            m.timebaseNs == metadata_.timebaseNs && m.samplesPerSecond.numerator == metadata_.samplesPerSecond.numerator &&
+                            m.samplesPerSecond.denominator == metadata_.samplesPerSecond.denominator;
     viewport_ = next;
     readoutWidth_ = uint16_t(readoutWidth);
     metadata_ = m;
+    triggerX_ = int16_t(keepMarker ? viewport_.keptX(triggerPosition(), triggerX_) : viewport_.positionX(triggerPosition()));
     statistics_.sourceReads = statistics_.columns = 0;
     projectedDivisions_ = PlotFrame::verticalDivisions(square);
     for (unsigned c = 0; c < 2; ++c)
