@@ -97,6 +97,11 @@ Extent detailExtent(const ResultSet &set, unsigned index) {
     for (unsigned i = index; i <= last; ++i) flags |= set.event(i).flags;
     return {set.event(last).last, uint16_t(flags & ~DecodeEvent::Continued)};
 }
+// The characters formatUartAscii writes for `value`.
+unsigned uartAsciiWidth(unsigned value, unsigned hexDigits) {
+    if (value >= 0x20 && value <= 0x7E) return 1;
+    return value == 0x00 || value == 0x09 || value == 0x0A || value == 0x0D ? 2 : 2 + hexDigits;
+}
 // Formats a single UART data word as printable ASCII, a C escape (\0, \t, \n, \r), or \xHH.
 void formatUartAscii(unsigned value, unsigned hexDigits, char *out, unsigned capacity) {
     if (!capacity) return;
@@ -714,6 +719,11 @@ void TableText::value(const ResultSet &set, unsigned index, unsigned k, char *ou
     if (!payload(e) || k >= e.count) { if (capacity) out[0] = 0; return; }
     if (e.kind == UartData && ascii) formatUartAscii(element(set, e, k), digits(e), out, capacity);
     else std::snprintf(out, capacity, "%0*X", int(digits(e)), element(set, e, k));
+}
+unsigned TableText::valueWidth(const ResultSet &set, unsigned index, unsigned k, bool ascii) {
+    const auto &e = set.event(index);
+    if (!payload(e) || k >= e.count) return digits(e);
+    return e.kind == UartData && ascii ? uartAsciiWidth(element(set, e, k), digits(e)) : digits(e);
 }
 void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned capacity, unsigned columns, bool ascii) {
     if (!capacity) return;

@@ -50,6 +50,8 @@ public:
                       bool ascii = false);
     // Element `k` of event `index` in HEX ("48", "1FF" for 9 bits) or ASCII (for UART when `ascii` is true); "" without one.
     static void value(const ResultSet &set, unsigned index, unsigned k, char *out, unsigned capacity, bool ascii = false);
+    // The characters value() writes for the same element (its event's HEX digits without one).
+    static unsigned valueWidth(const ResultSet &set, unsigned index, unsigned k, bool ascii = false);
     // The counters a result line shows, besides the result itself.
     struct Counters {
         uint32_t recordsPerSecondX10 = 0, ageMs = 0, skipped = 0;

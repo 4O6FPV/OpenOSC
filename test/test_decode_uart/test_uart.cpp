@@ -331,6 +331,11 @@ void test_uart_ascii_formatting_and_settings() {
     TEST_ASSERT_EQUAL_STRING("\\x7F", val);
     TableText::value(result, 0, 7, val, sizeof val, true);
     TEST_ASSERT_EQUAL_STRING("\\xFF", val);
+    for (const bool ascii : {false, true}) // The strip places a word by its width before formatting it.
+        for (unsigned k = 0; k < 8; ++k) {
+            TableText::value(result, 0, k, val, sizeof val, ascii);
+            TEST_ASSERT_EQUAL_UINT(std::strlen(val), TableText::valueWidth(result, 0, k, ascii));
+        }
 
     char lbl[32];
     TableText::label(result, 0, lbl, sizeof lbl, 18, true);
@@ -354,6 +359,8 @@ void test_uart_ascii_formatting_and_settings() {
     decode(line9, opts9);
     TableText::value(result, 0, 0, val, sizeof val, true);
     TEST_ASSERT_EQUAL_STRING("\\x141", val);
+    TEST_ASSERT_EQUAL_UINT(5, TableText::valueWidth(result, 0, 0, true));
+    TEST_ASSERT_EQUAL_UINT(3, TableText::valueWidth(result, 0, 0, false));
 
     // Settings: toggling uart.ascii is valid and preserves Settings::hash().
     Settings s;

@@ -66,6 +66,8 @@ private:
     uint32_t revision_ = 0xFFFFFFFFu;
     plot::Viewport viewport_;
     bool ascii_ = false;
-    uint32_t foreground_ = 0xFFFFFF, background_ = 0, accent_ = 0x808080, warning_ = 0xfbbf24;
+    // LVGL's own three-byte colours: with ascii_ the strip keeps its size (the stack budget).
+    lv_color_t foreground_ = lv_color_hex(0xFFFFFF), background_ = lv_color_hex(0), accent_ = lv_color_hex(0x808080),
+               warning_ = lv_color_hex(0xfbbf24);
 };
 } // namespace openosc::ui
