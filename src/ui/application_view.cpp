@@ -216,7 +216,8 @@ void ApplicationView::decoderResults(const ui::DecodeTable::Content &table, cons
     auto &t = host_.decodeTable();
     if (t.visible()) t.show(table, info);
     auto &strip = host_.decodeStrip();
-    if (strip.visible()) strip.show(traced, table.sets, table.revision, host_.waveform().model().viewport());
+    if (strip.visible()) strip.show(traced, table.sets, table.revision, host_.waveform().model().viewport(),
+                                    table.settings && table.settings->uart.ascii);
 }
 void ApplicationView::batteryDisplay(uint32_t mode) {
     battery_.display(mode);

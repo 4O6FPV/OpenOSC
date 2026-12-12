@@ -2,6 +2,7 @@
 #include "openosc/ui/fonts.hpp"
 #include "openosc/decode/protocols/types.hpp"
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 
 namespace openosc::ui {
@@ -66,7 +67,7 @@ bool DecodeStrip::Marks::event(unsigned index, Mark &out) {
     if (!out.text) return true; // A tick.
     const unsigned room = fits(out.x1, out.x2); // Inside its own frame only.
     const unsigned capacity = e.kind == decoding::protocols::UartData ? sizeof out.label : 12;
-    decoding::TableText::label(set_, index, out.label, capacity, room);
+    decoding::TableText::label(set_, index, out.label, capacity, room, ascii_);
     if (std::strlen(out.label) > room) out.label[room] = 0;
     return true;
 }
@@ -75,9 +76,11 @@ bool DecodeStrip::Marks::character(unsigned index, unsigned k, Mark &out) {
     uint32_t first, last;
     if (!set_.uartCharacter(e, k, first, last)) return false;
     out.error = false;
-    const unsigned digits = decoding::protocols::formatMeta(e.format) == 9 ? 3 : 2;
-    if (!place(first, last, digits, out)) return false;
-    if (out.text) decoding::TableText::value(set_, index, k, out.label, sizeof out.label);
+    char value[16];
+    decoding::TableText::value(set_, index, k, value, sizeof value, ascii_);
+    const unsigned chars = unsigned(std::strlen(value));
+    if (!place(first, last, chars ? chars : 2u, out)) return false;
+    if (out.text) std::snprintf(out.label, sizeof out.label, "%s", value);
     else {
         if (out.x1 == uartTick_) return false; // A dense burst can put several STARTs in the same column.
         uartTick_ = out.x1;
@@ -103,10 +106,11 @@ void DecodeStrip::place(int x, int y, int width, int height) {
     lv_obj_move_foreground(object_); // Over the elements (Elements::apply raises them on each activation).
 }
 void DecodeStrip::hide() { if (object_ && !lv_obj_is_hidden(object_)) lv_obj_set_hidden(object_, true); }
-void DecodeStrip::show(const decoding::ResultSet *set, const decoding::ResultSets *sets, uint32_t revision, const plot::Viewport &viewport) {
+void DecodeStrip::show(const decoding::ResultSet *set, const decoding::ResultSets *sets, uint32_t revision, const plot::Viewport &viewport,
+                       bool ascii) {
     if (!object_) return;
-    if (set == set_ && sets == sets_ && revision == revision_ && viewport == viewport_) return;
-    set_ = set; sets_ = sets; revision_ = revision; viewport_ = viewport;
+    if (set == set_ && sets == sets_ && revision == revision_ && viewport == viewport_ && ascii == ascii_) return;
+    set_ = set; sets_ = sets; revision_ = revision; viewport_ = viewport; ascii_ = ascii;
     lv_obj_invalidate(object_);
 }
 void DecodeStrip::draw(lv_event_t *event) {
@@ -117,7 +121,7 @@ void DecodeStrip::draw(lv_event_t *event) {
     box(layer, area, strip.background_, strip.background_, 0);
     if (!strip.set_ || !strip.sets_ || strip.sets_->published() != strip.set_ || strip.sets_->revision() != strip.revision_)
         return; // Published again or cleared since show(): never another record's events.
-    Marks marks(*strip.set_, strip.viewport_);
+    Marks marks(*strip.set_, strip.viewport_, strip.ascii_);
     Mark mark;
     while (marks.next(mark)) {
         const lv_coord_t x1 = lv_coord_t(area.x1 + mark.x1), x2 = lv_coord_t(area.x1 + mark.x2);

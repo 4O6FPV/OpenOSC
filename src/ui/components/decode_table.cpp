@@ -38,7 +38,7 @@ void DecodeTable::create(lv_obj_t *parent) {
     lv_obj_remove_style_all(object_);
     lv_obj_set_scrollable(object_, false);
     lv_obj_add_event_cb(object_, draw, LV_EVENT_DRAW_MAIN, this);
-    content_ = {}; info_[0] = 0; first_ = 0; rows_ = {}; drawn_ = false;
+    content_ = {}; info_[0] = 0; first_ = 0; rows_ = {}; drawn_ = false; ascii_ = false;
     lv_obj_set_hidden(object_, true);
 }
 void DecodeTable::colors(const Theme &theme) {
@@ -72,8 +72,9 @@ void DecodeTable::show(const Content &content, const char *info) {
         area.y2 = area.y1 + Row - 1;
         lv_obj_invalidate_area(object_, &area);
     }
-    if (drawn_ && same(next, content_) && first == first_) return;
-    content_ = next; first_ = first; drawn_ = true;
+    const bool ascii = next.settings && next.settings->uart.ascii;
+    if (drawn_ && same(next, content_) && first == first_ && ascii == ascii_) return;
+    content_ = next; first_ = first; ascii_ = ascii; drawn_ = true;
     lv_obj_invalidate(object_);
 }
 void DecodeTable::title(const TableText::Line &header, const char *info, TableText::Line &out) {
@@ -124,7 +125,7 @@ void DecodeTable::draw(lv_event_t *event) {
         const auto &e = c.set->event(index);
         const bool error = TableText::error(e); // Its code says it too: never by colour alone.
         if (selected) fill(layer, {area.x1, y, area.x2, y + Row - 1}, table.foreground_);
-        TableText::row(*c.set, index, unit, selected, line);
+        TableText::row(*c.set, index, unit, selected, line, table.ascii_);
         text(layer, line, selected ? table.background_ : error ? table.warning_ : table.foreground_, left, y, right);
     }
 }

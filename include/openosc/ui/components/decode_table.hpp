@@ -50,6 +50,7 @@ private:
     unsigned first_ = 0;
     DecoderTableRows rows_;
     bool drawn_ = false; // The content above is on screen (a new place or theme: drawn again).
+    bool ascii_ = false;
     uint32_t foreground_ = 0xFFFFFF, background_ = 0, muted_ = 0x808080, panel_ = 0, warning_ = 0xfbbf24;
 };
 } // namespace openosc::ui
