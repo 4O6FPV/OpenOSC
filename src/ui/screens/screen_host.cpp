@@ -236,9 +236,11 @@ void ScreenHost::placeScope() {
     lv_obj_set_hidden(waveform, false);
     buttons(keys.y);
     // Wave + annotations: the strip over the plot's bottom rows, in the plot's columns.
+    const auto &options = waveform_.options();
+    const bool timeAxis = options.mode == plot::Mode::Time || options.mode == plot::Mode::SpectrumOverlay;
     const lv_area_t frame{w.x, plot.y, w.x + w.width - 1, plot.y + plot.height - 1};
-    const auto area = plot::Painter::plotArea(frame, waveform_.options());
-    if (decoderShown_ && lv_area_get_height(&area) >= ScreenLayout::AnnotationStrip && lv_area_get_width(&area) > 0) {
+    const auto area = plot::Painter::plotArea(frame, options);
+    if (decoderShown_ && timeAxis && lv_area_get_height(&area) >= ScreenLayout::AnnotationStrip && lv_area_get_width(&area) > 0) {
         decodeStrip_.place(area.x1, area.y2 + 1 - ScreenLayout::AnnotationStrip,
                            lv_area_get_width(&area), ScreenLayout::AnnotationStrip);
         waveform_.bottomInset(ScreenLayout::AnnotationStrip);
@@ -248,8 +250,12 @@ void ScreenHost::placeScope() {
     }
 }
 void ScreenHost::decoder(bool shown, decoding::View view) {
+    const auto &options = waveform_.options();
+    const bool wantStrip = shown && view == decoding::View::Annotations &&
+        (options.mode == plot::Mode::Time || options.mode == plot::Mode::SpectrumOverlay);
     if (shown == decoderShown_ && view == decoderView_ &&
-        (!shown || view != decoding::View::Annotations || scopeSquare_ == waveform_.options().usesSquareGrid())) return;
+        (!shown || view != decoding::View::Annotations ||
+         (scopeSquare_ == options.usesSquareGrid() && decodeStrip_.visible() == wantStrip))) return;
     decoderShown_ = shown; decoderView_ = view;
     if (root_ && mode_ == MeasurementMode::Oscilloscope && !overlay_) placeScope();
 }
