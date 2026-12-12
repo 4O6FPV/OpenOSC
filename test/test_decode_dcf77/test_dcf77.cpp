@@ -762,6 +762,35 @@ void test_roll_decode_job_sliding_windows_and_history() {
     TEST_ASSERT_BITS_LOW(Note, e2.flags);
 }
 
+// While the Roll history fills, rollPhase stays 0 and the oldest point's timestamp is recomputed from the
+// growing size: integer rounding can move it back by 1 us (seen on the ZT703S). The same stream goes on: the
+// minute already harvested stays one in-window event, neither detached nor harvested again.
+void test_roll_decode_job_fill_timestamp_rounding() {
+    constexpr uint32_t Fs = 200;
+    const auto m1 = makeFrameBits(2026, 12, 12, 6, 14, 47, false);
+    const auto sig = makeBasebandRollSignal({m1}, Fs, 8); // 14:47 ends at 61.2 s (point 12240) of 71 s.
+    auto job = std::make_unique<DecodeJob>();
+    job->configure(makeDcf77BasebandSettings());
+    constexpr uint64_t BaseTs = 10'000'000ULL;
+    uint32_t seq = 1;
+    const ResultSet *pub = nullptr;
+    for (uint32_t len = 1000; len <= 14000; len += 1000) {
+        const uint64_t ts = len == 14000 ? BaseTs - 1 : BaseTs; // After 14:47 is harvested (13000): 1 us back.
+        pub = decodeWindow(*job, sig, Fs, 0, len, seq++, ts, 0);
+    }
+    TEST_ASSERT_NOT_NULL(pub);
+    unsigned frames = 0;
+    for (unsigned i = 0; i < pub->count(); ++i) {
+        const auto &e = pub->event(i);
+        if (e.kind != Dcf77Frame || Dcf77Decoder::bits(e) != 59) continue;
+        ++frames;
+        TEST_ASSERT_EQUAL_UINT(47, Dcf77Decoder::minute(e));
+        TEST_ASSERT_BITS_LOW(Note, e.flags);
+        TEST_ASSERT_TRUE(e.last > e.first);
+    }
+    TEST_ASSERT_EQUAL_UINT(1, frames);
+}
+
 void test_roll_decode_job_reset_detaches_history() {
     constexpr uint32_t Fs = 200;
     constexpr uint32_t Win = 4000;
@@ -954,5 +983,6 @@ int main() {
     RUN_TEST(test_roll_decode_job_sliding_windows_and_history);
     RUN_TEST(test_roll_decode_job_reset_detaches_history);
     RUN_TEST(test_roll_decode_job_skipped_window_revoke_and_recalled);
+    RUN_TEST(test_roll_decode_job_fill_timestamp_rounding);
     return UNITY_END();
 }

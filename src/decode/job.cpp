@@ -81,14 +81,15 @@ DecodeStatus DecodeJob::prepare(const scope::FrameMetadata &m, ResultSet &set) {
         const uint64_t winStart = m.rollPhase, winEnd = m.rollPhase + m.samples;
         set.thresholdMv[c] = threshold;
         lineChannel_[0] = uint8_t(c);
+        // The oldest point's time against the points dropped since: within 2 % + 5 ms either way. While the
+        // history fills (the same phase) integer rounding of that time can step it back by a microsecond.
         const auto timestampContinuous = [&](uint64_t prevStart, uint64_t prevTsUs) -> bool {
             if (winStart < prevStart) return false;
             if (!m.timestampUs && !prevTsUs) return true;
-            if (m.timestampUs < prevTsUs) return false;
             const double expectedUs = m.samplesPerSecond.valid()
                 ? (double(winStart - prevStart) * 1e6 / m.samplesPerSecond.value())
                 : 0.0;
-            const double actualUs = double(m.timestampUs - prevTsUs);
+            const double actualUs = double(m.timestampUs) - double(prevTsUs);
             return std::fabs(actualUs - expectedUs) <= (expectedUs * 0.02 + 5000.0);
         };
         const bool sameFs = roll.fs.numerator == m.samplesPerSecond.numerator &&

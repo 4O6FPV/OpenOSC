@@ -155,6 +155,13 @@ void ApplicationController::nominalNotice(uint32_t now) {
     view_.notify(Tooltip::Critical, tr(TextId::MsgFactoryCalibrationUnavailableDefaults), now);
     nominalNoticeDue_ = false;
 }
+// Bode (#72): the sweep's own service takes its records. Settings and these panels: no readouts, no
+// decoder, no trace meanwhile.
+bool ApplicationController::scopeDataPaused() const {
+    return state_.settingsOpen || panel_ == Panel::Images || panel_ == Panel::Captures || panel_ == Panel::Sessions ||
+           panel_ == Panel::AwgFiles || panel_ == Panel::Zero || panel_ == Panel::InterleaveMatch ||
+           panel_ == Panel::GainMatch || panel_ == Panel::Bode;
+}
 void ApplicationController::displayData(uint32_t now) {
     refreshSoftKeys();
     nominalNotice(now);
@@ -201,10 +208,18 @@ void ApplicationController::displayData(uint32_t now) {
     const unsigned scopeInterval = view_.waveform().options().graded() ? 15 : 16;
     const unsigned interval = panel_ != Panel::None ? 40 : state_.mode == MeasurementMode::Oscilloscope ? scopeInterval
                               : state_.mode == MeasurementMode::Multimeter ? 10 : 40;
-    if (uint32_t(now - dataAt_) < interval) return;
-    // Bode (#72): the sweep's own service takes its records; no readouts, no decoder, no trace meanwhile.
-    if (state_.settingsOpen || panel_==Panel::Images || panel_==Panel::Captures || panel_==Panel::Sessions || panel_==Panel::AwgFiles || panel_==Panel::Zero || panel_==Panel::InterleaveMatch || panel_==Panel::GainMatch ||
-        panel_==Panel::Bode) {
+    if (uint32_t(now - dataAt_) < interval) {
+        // Without a trace the decoder is a Roll record's only reader. The store copies each Roll snapshot in
+        // the background on the same 16 ms cadence and withdraws one nobody read, so a feed tied to the
+        // refresh can miss every record (GitHub #549). An idle decoder takes each accepted record at once;
+        // the table keeps the refresh interval.
+        if (state_.mode == MeasurementMode::Oscilloscope && !scopeDataPaused() && !view_.traceDrawn() &&
+            prefs_.scope.decoder.enabled && data_.scopeRequest().rolling() && !decoder_.running() &&
+            data_.scopeFrameSequence() != decoderOffered_)
+            feedDecoder();
+        return;
+    }
+    if (scopeDataPaused()) {
         readouts_.suspend(data_); // Not serviced while this lasts: no background lease is kept.
         dataAt_ = now;
         if (state_.mode == MeasurementMode::Oscilloscope) {

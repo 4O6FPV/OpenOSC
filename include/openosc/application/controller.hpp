@@ -470,6 +470,7 @@ private:
     void configureDecoder(); // prefs_' decoder to the job; Off: no job, no revocation callback.
     bool scopeFrame(scope::FrameLease &frame); // The record the trace shows next (displayData).
     void feedDecoder();  // Without a trace: the newest record to the job.
+    bool scopeDataPaused() const; // Settings or a panel that takes no live Scope data (displayData).
     void noteSkipped();  // A record not decoded while one runs: counted once (looked at, not taken).
     void showDecoder(uint32_t now); // The view's decoder state and results (each display pass).
     void jumpToEvent(uint32_t now); // F3: the held trace at the selected event.
@@ -487,6 +488,7 @@ private:
     decoding::DecodeJob &decoder_ = decoding::workspaceJob();
     ui::DecoderProperties decoderEditor_;
     uint16_t decoderRow_ = 0, decoderLine_ = 0; // The selected event; Detail's first line shown.
+    uint32_t decoderOffered_ = 0;                 // The record feedDecoder() last offered (its sequence).
     bool decoderDetail_ = false;                  // MENU on a row: its Detail.
     bool baudSearchWatched_ = false;              // Detect baud started: its outcome is told once (showDecoder).
     decoding::RecordRate decoderRate_;

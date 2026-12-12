@@ -251,7 +251,9 @@ void ApplicationController::feedDecoder() {
     decoder_.keepForDisplay(false);
     if (decoder_.running()) { noteSkipped(); return; }
     scope::FrameLease frame;
-    if (data_.acquireScope(frame)) decoder_.offer(frame);
+    if (!data_.acquireScope(frame)) return;
+    decoderOffered_ = frame.view().metadata().sequence;
+    decoder_.offer(frame);
 }
 void ApplicationController::noteSkipped() {
     scope::FrameLease newer;
