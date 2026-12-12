@@ -3,6 +3,9 @@
 #include "openosc/platform/usb_trace.hpp"
 #include "openosc/platform/cooperative_service.hpp"
 #include <cstring>
+#ifdef OPENOSC_APPLICATION
+#include "openosc/storage/read_deadline.hpp"
+#endif
 
 namespace openosc {
 bool NorFlash::fail(const char* message) { error_ = message; return false; }
@@ -14,6 +17,9 @@ bool NorFlash::readStatus(uint8_t& status) {
 
 bool NorFlash::ready(uint32_t timeoutMs) {
     const uint32_t start = Board::milliseconds();
+#ifdef OPENOSC_APPLICATION
+    timeoutMs = storage::ReadDeadline::cap(start, timeoutMs); // An optional read's budget (none: unchanged).
+#endif
     uint8_t status = 0;
     do {
         if (!readStatus(status)) return false;
@@ -48,6 +54,9 @@ bool NorFlash::read(uint32_t address, void* data, size_t size) {
     if (address > geometry_.capacity || size > geometry_.capacity - address || (!data && size))
         return fail("NOR READ OUT OF RANGE");
     if (!size) return true;
+#ifdef OPENOSC_APPLICATION
+    if (storage::ReadDeadline::expired(Board::milliseconds())) return fail("NOR READ DEADLINE");
+#endif
     return ready() && addressed(0x03, address, nullptr, static_cast<uint8_t*>(data), size);
 }
 

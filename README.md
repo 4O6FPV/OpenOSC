@@ -226,6 +226,21 @@ modifies it. OpenOSC is installed on top of it in two parts:
 | OpenOSC Recovery | `0x08020000` | Second-stage bootloader (128 KiB). Exposes a USB drive and installs the main firmware. |
 | OpenOSC firmware | `0x08040400` | The main application. |
 
+## Custom startup image
+
+Use Python with Pillow 9.1 or later to convert a PNG or JPEG to `BOOT.RGB`.
+
+```sh
+python3 scripts/make_boot_splash.py my-image.png
+```
+
+The converter fits the image to the 320 × 240 display and fills any margins with black. Copy
+`BOOT.RGB` to the `/openosc` directory on the instrument's Recovery USB disk, safely eject it, and
+start OpenOSC. The built-in splash appears while the disk starts. OpenOSC replaces it once it has
+read the RGB565 pixels and verified the file. It keeps the built-in splash if the file is missing,
+unreadable, or invalid. Remove
+`/openosc/BOOT.RGB` to restore the built-in splash on every startup.
+
 ## Installation
 
 Installation takes two steps. First, the Recovery bootloader is installed through the device's

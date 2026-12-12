@@ -36,6 +36,8 @@ struct Layout {
     // The 360 MHz start guard (BootGuard): "starting" before that profile runs, "ok" once confirmed.
     static constexpr const char *BootGuardFile = "/openosc/SETTINGS/boot.json";
     static constexpr const char *BootGuardPrevious = "/openosc/SETTINGS/boot.previous.json";
+    // The custom start screen (boot_splash::loadCustom): optional, read only, never created by firmware.
+    static constexpr const char *BootSplashFile = "/openosc/BOOT.RGB";
     static constexpr const char *ThemeFile = "/openosc/UI/theme.json";
     static constexpr const char *IconPrefix = "/openosc/UI/";            // Theme icons must lie here.
     static constexpr const char *ZeroFile = "/openosc/CALIBRATION/scope_zero.json";

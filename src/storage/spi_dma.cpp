@@ -3,6 +3,7 @@
 #include "openosc/platform/board.hpp"
 #include "openosc/platform/dma_stream.hpp"
 #include "openosc/platform/cooperative_service.hpp"
+#include "openosc/storage/read_deadline.hpp"
 #include "openosc/storage/storage_admission.hpp"
 #include <cstring>
 
@@ -24,7 +25,8 @@ void SpiDma::initialize() {
 // Admitted first (StorageAdmission): the capture yields before the buffers are touched or a stream
 // is enabled, and may start again only once both streams are proven stopped and `read` holds the data.
 bool SpiDma::transfer(const uint8_t *write,uint8_t *read,size_t size) {
-    if (!size || size>sizeof transmit || !StorageAdmission::begin()) return false;
+    if (!size || size>sizeof transmit || storage::ReadDeadline::expired(Board::milliseconds()) ||
+        !StorageAdmission::begin()) return false;
     bool stopped=false;
     const bool done=exchange(write,read,size,stopped);
     StorageAdmission::end(stopped,&SpiDma::stopStreams);
@@ -80,8 +82,9 @@ bool SpiDma::exchange(const uint8_t *write,uint8_t *read,size_t size,bool &stopp
     SPI4->CR1 |= SPI_CR1_SPE;
     SPI4->CR1 |= SPI_CR1_CSTART;
     const uint32_t start=Board::milliseconds();
+    const uint32_t timeout=storage::ReadDeadline::cap(start,100);
     bool complete=false;
-    while (uint32_t(Board::milliseconds()-start)<100) {
+    while (uint32_t(Board::milliseconds()-start)<timeout) {
         if ((DMA2->LISR & RxErrors) || (DMA2->HISR & TxErrors) ||
             (SPI4->SR & (SPI_SR_OVR|SPI_SR_MODF|SPI_SR_TIFRE))) break;
         if ((DMA2->LISR & RxComplete) && (DMA2->HISR & TxComplete) &&
