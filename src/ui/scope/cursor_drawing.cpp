@@ -17,7 +17,7 @@ void Painter::cursors() {
     const auto &view = model_.viewport();
     const auto readout = model_.cursors();
     const int w = view.width - 1, h = view.height - 1;
-    if (w < 24 || h < 40)
+    if (w < 24 || h < 40 + bottomInset_)
         return;
     char values[2][40], textBuffer[112];
     const bool spectrum = model_.options().mode == Mode::Spectrum;
@@ -54,7 +54,9 @@ void Painter::cursors() {
         const int a = cursorPixel(c.yA, h), b = cursorPixel(c.yB, h);
         // FFT: the tags keep clear of the top line, the see-through scale ends and each other. The
         // box covers the active tag (textWidth + 4) and the plain letter drawn 2 pixels in.
-        const int ya = std::min(a + 1, h - 14), yb = std::min(b + 1, h - 14);
+        const int maxY = h - 14 - bottomInset_;
+        const auto tagY = [&](int y) { return y + 1 <= maxY ? y + 1 : std::max(0, std::min(y - 14, maxY)); };
+        const int ya = tagY(a), yb = tagY(b);
         const int width = std::max(ui::Elements::textWidth("a"), ui::Elements::textWidth("b")) + 4;
         const auto tags = spectrum ? spectrumLabels_.levels(w - 14, ya, yb, width)
                                    : SpectrumLabels::Pair{{w - 14, ya}, {w - 14, yb}};
