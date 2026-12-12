@@ -364,6 +364,8 @@ private:
     void plotKeys(uint32_t keys, uint32_t now, bool fine);
     void scopeKeys(uint32_t keys, uint32_t now, bool fine, uint32_t repeated);
     void meterKeys(uint32_t keys, uint32_t now);
+    void meterTrendSpan(unsigned index); // Up/Down on the DMM screen: the longer window kept in the GUI heap (GitHub #515).
+    void releaseKeptTrend(); // Leaving the DMM screen, a reload, a language, a view build: the GUI heap whole for them.
     void meterRangePress(uint32_t now); // AUTO/RANGE's qualified press on the DMM screen: the stroke's 20.
     bool meterRangeContext() const;     // The DMM screen takes AUTO/RANGE (no panel, menu, Remote).
     // The function pop-up (GitHub #395): armed by an accepted F1-F4, shown once the DMM reports another function.

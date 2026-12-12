@@ -91,8 +91,9 @@ struct MeterPreferences {
     AnalogArrangement analogArrangement;
     bool barUnit = true; // The engineering unit after the bar scale's last number.
     bool largeReading = true; // Digital digits use the full width, with the unit above.
-    // The live trend's window (dmm::History::SpanSeconds index: 10 s .. 1 h; Up/Down on the trend).
-    static constexpr uint8_t TrendSpans = 8, DefaultTrendSpan = 2;
+    // The live trend's window (dmm::History::SpanSeconds index: 10 s .. 24 h; Up/Down on the trend).
+    // The first LegacyTrendSpans (10 s .. 1 h) are those builds before 3..24 h read (GitHub #516).
+    static constexpr uint8_t TrendSpans = 12, LegacyTrendSpans = 8, DefaultTrendSpan = 2;
     uint8_t trendSpan = DefaultTrendSpan;
     // How HOLD takes its reading (Measurement > Hold): Manual by default and in files before it. Only
     // the mode and its parameters are kept: a cycle or a snapshot never outlives a restart.

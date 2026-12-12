@@ -28,7 +28,7 @@ void duration(unsigned seconds, char *output, size_t capacity) { // "2 s", "5 mi
 }
 }
 unsigned MeterTrend::timeDivisions(unsigned seconds) {
-    static constexpr unsigned steps[] = {1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600};
+    static constexpr unsigned steps[] = {1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200, 14400};
     for (unsigned step : steps)
         if (seconds % step == 0 && seconds / step <= 6) return seconds / step;
     return 1;

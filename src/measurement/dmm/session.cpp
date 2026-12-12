@@ -116,7 +116,7 @@ bool History::span(unsigned index) {
     const auto previousOverloads = overloads_;
     const uint64_t before = spanUs();
     const uint32_t oldLatest = slotOf(latestUs_);
-    span_ = index;
+    span_ = uint8_t(index); // Clamped above.
     for (auto &column : columns_) column = Range{};
     overloads_.reset();
     if (!any_) return true;
@@ -154,6 +154,41 @@ bool History::span(unsigned index) {
     for (auto &mark : marks_)
         if (mark && slotOf(mark - 1) <= oldest) mark = 0;
     return true;
+}
+bool Session::trendSpan(unsigned index, History *spare) {
+    if (spare && trendKeepWanted(index)) { *spare = history_; kept_ = spare; }
+    if (kept_ && index >= kept_->span()) { // Back to the kept window or longer: all of it again.
+        history_ = *kept_;
+        released_ = kept_;
+        kept_ = nullptr;
+        history_.span(index);
+        return true;
+    }
+    const bool longer = kept_ && index > history_.span(), changed = history_.span(index);
+    if (longer) { // Still shorter than the kept window: its older readings fill in.
+        History older = *kept_;
+        older.span(index);
+        history_.fillOlder(older);
+    }
+    return changed;
+}
+void History::fillOlder(const History &older) {
+    if (!older.any_ || older.span_ != span_) return;
+    if (!any_) { *this = older; return; }
+    const uint32_t latest = slotOf(latestUs_), first = latest + 1 >= Columns ? latest + 1 - Columns : 0;
+    uint32_t oldest = first;
+    while (oldest <= latest && columns_[oldest % Columns].empty() && !overloads_[oldest % Columns]) ++oldest;
+    for (uint32_t slot = first; slot < oldest; ++slot) {
+        columns_[slot % Columns] = older.columns_[slot % Columns];
+        overloads_[slot % Columns] = older.overloads_[slot % Columns];
+    }
+    if (oldest <= latest) { // The one column both fed: its earlier readings and OL too; the newer ones stay exact.
+        const unsigned index = oldest % Columns;
+        if (!older.columns_[index].empty()) merge(columns_[index], older.columns_[index]);
+        if (older.overloads_[index]) overloads_[index] = true;
+    }
+    for (const auto mark : older.marks_)
+        if (mark && slotOf(mark - 1) >= first && slotOf(mark - 1) < oldest) this->mark(mark - 1);
 }
 bool History::column(unsigned index, uint64_t endUs, Column &output) const {
     if (!any_ || index >= Columns) return false;
@@ -251,11 +286,16 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
     if (awaiting_) return true;
     // OL breaks the trend curve. The next valid reading in this context continues the statistics
     // (GitHub #218). Other invalid readings, including the "--." placeholder, are skipped.
-    if (candidate.primary.status == DataStatus::Overload) history_.overload(trendTime(timestampUs));
+    if (candidate.primary.status == DataStatus::Overload) {
+        history_.overload(trendTime(timestampUs));
+        if (kept_) kept_->overload(trendTime(timestampUs));
+    }
     if (!candidate.primary.valid()) return true;
-    if (trendQuantity_ != candidate.primary.quantity) { history_.reset(); trendQuantity_ = candidate.primary.quantity; }
-    if (stats_.push(candidate.primary, DisplayPrefix::exponent(Resolution::of(candidate).quantum())))
+    if (trendQuantity_ != candidate.primary.quantity) { resetTrend(); trendQuantity_ = candidate.primary.quantity; }
+    if (stats_.push(candidate.primary, DisplayPrefix::exponent(Resolution::of(candidate).quantum()))) {
         history_.push(candidate.primary.si, trendTime(timestampUs));
+        if (kept_) kept_->push(candidate.primary.si, trendTime(timestampUs));
+    }
     return true;
 }
 bool Session::hold(bool enabled) {

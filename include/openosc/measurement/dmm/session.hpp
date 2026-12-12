@@ -71,8 +71,8 @@ class History {
 
 public:
     static constexpr unsigned Columns = 240;
-    static constexpr unsigned SpanCount = 8, DefaultSpan = 2;
-    static constexpr uint32_t SpanSeconds[SpanCount] = {10, 30, 60, 120, 300, 600, 1800, 3600};
+    static constexpr unsigned SpanCount = 12, DefaultSpan = 2;
+    static constexpr uint32_t SpanSeconds[SpanCount] = {10, 30, 60, 120, 300, 600, 1800, 3600, 10800, 21600, 43200, 86400};
     struct Column : Range {
         bool overload = false;
     };
@@ -95,6 +95,8 @@ public:
     static constexpr unsigned MaxMarks = 8, MarkGapColumns = 6;
     uint64_t gapUs() const { return spanUs() * MarkGapColumns / Columns; }
     void mark(uint64_t timeUs) { marks_[nextMark_++ % MaxMarks] = timeUs + 1; }
+    // Slots before this window's oldest reading take `older`'s: the same span, fed alike (GitHub #515).
+    void fillOlder(const History &older);
     // Mark `index` (0..MaxMarks-1) as a column of the window ending at endUs (as column()); false: none there.
     bool markColumn(unsigned index, uint64_t endUs, unsigned &column) const {
         if (index >= MaxMarks || !marks_[index]) return false;
@@ -111,10 +113,12 @@ private:
     Range columns_[Columns]; // By slot % Columns.
     std::bitset<Columns> overloads_;
     uint64_t marks_[MaxMarks]{}; // Trend times + 1 (0: none), a ring from nextMark_.
-    unsigned nextMark_ = 0;
+    // The 64-bit member first and a byte-wide span: no padding between these on the device.
     uint64_t latestUs_ = 0;
-    unsigned span_ = DefaultSpan;
+    unsigned nextMark_ = 0;
+    uint8_t span_ = DefaultSpan; // A SpanSeconds index (span() clamps it).
     bool any_ = false;
+    static_assert(SpanCount <= 256, "span_ is one byte");
 };
 // Resistance settling after an overload, bounded by the factory's (dmm_update_display 703S 0803C514 /
 // 706S 0803CDB0, flag 0x20001026 / 0x20001056, counter 0x20001027 / 0x20001057: two readings after
@@ -217,7 +221,12 @@ public:
         }
         resetStatistics(); return true;
     }
-    bool trendSpan(unsigned index) { return history_.span(index); } // History::SpanSeconds index.
+    // History::SpanSeconds index. Going shorter, `spare` (lent by the caller) keeps the longer window,
+    // fed on, so a longer one again shows it all (GitHub #515); released by releasedTrend.
+    bool trendSpan(unsigned index, History *spare = nullptr);
+    bool trendKeepWanted(unsigned index) const { return index < history_.span() && !kept_ && !history_.empty(); }
+    History *releasedTrend() { History *released = released_; released_ = nullptr; return released; }
+    void dropKeptTrend() { if (kept_) { released_ = kept_; kept_ = nullptr; } } // Its memory is needed elsewhere.
     // The trend's clock: it stops under HOLD (the manual or the DMM's own) and resumes where it
     // stopped, a mark's gap later whatever the HOLD lasted, so the plot neither scrolls while held
     // nor jumps by the held time. Between HOLDs it runs with real time from its anchors (the live and
@@ -229,7 +238,7 @@ public:
     }
     void resetStatistics() {
         stats_.reset();
-        history_.reset();
+        resetTrend();
     }
     // An accepted function selection: the statistics restart, and only readings of `function`
     // (or any, once the packet time passes `untilUs`, when the selection did not take) seed them;
@@ -255,6 +264,7 @@ private:
         else { // Resumed a gap later (whole columns: the slots before and after differ), marked in its middle.
             const uint64_t gap = history_.gapUs();
             if (!history_.empty()) history_.mark(trendAnchorUs_ + gap / 2);
+            if (kept_ && !kept_->empty()) kept_->mark(trendAnchorUs_ + gap / 2);
             trendAnchorUs_ += gap;
         }
         liveAnchorUs_ = nowUs;
@@ -265,6 +275,10 @@ private:
     OverloadSettle settle_;
     HoldDetector detector_;
     Statistics stats_;
+    void resetTrend() {
+        history_.reset();
+        dropKeptTrend();
+    }
     History history_;
     ChargeCounter charge_;
     RelativeReading relative_;
@@ -274,11 +288,15 @@ private:
     unsigned function_ = ~0U;        // Its decoded Function (~0: none yet).
     bool functionCurrent_ = false, contextPeerRelative_ = false, contextKnown_ = false;
     Function awaited_{};
+    // The longest window shown since (trendSpan); beside awaited_ and thermocouple_, each in an
+    // alignment gap the 64-bit members below leave on the device.
+    History *kept_ = nullptr;
     uint64_t awaitUntilUs_ = 0, freshFromUs_ = 0;
     Quantity trendQuantity_ = Quantity::Unknown; // The trend restarts on a quantity of its own.
     uint32_t sequence_ = 0;
     bool userHold_ = false, frozen_ = false, awaiting_ = false;
     bool thermocouple_ = false;
+    History *released_ = nullptr; // Lent memory to give back (releasedTrend).
     uint64_t liveAnchorUs_ = 0, trendAnchorUs_ = 0; // trendClock: the live and trend time of the last change.
     bool trendPaused_ = false, trendHoldSeen_ = false; // trendHoldSeen_: a manual HOLD since the last trendClock.
 };

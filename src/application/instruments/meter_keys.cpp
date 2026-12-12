@@ -4,9 +4,22 @@
 #include "openosc/platform/input.hpp"
 #include "openosc/ui/editors/meter_properties.hpp"
 #include <cstdio>
+#include <new>
 
 namespace openosc {
 static_assert(MeterPreferences::TrendSpans == dmm::History::SpanCount && MeterPreferences::DefaultTrendSpan == dmm::History::DefaultSpan);
+void ApplicationController::meterTrendSpan(unsigned index) {
+    auto &meter = data_.meter();
+    dmm::History *spare = nullptr; // GUI heap only while a shorter window is shown: no RAM is left elsewhere.
+    if (meter.trendKeepWanted(index))
+        if (void *memory = lv_malloc(sizeof(dmm::History))) spare = new (memory) dmm::History;
+    meter.trendSpan(index, spare);
+    if (auto *released = meter.releasedTrend()) lv_free(released);
+}
+void ApplicationController::releaseKeptTrend() {
+    data_.meter().dropKeptTrend();
+    if (auto *released = data_.meter().releasedTrend()) lv_free(released);
+}
 void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
     constexpr uint32_t FunctionKeys = Keypad::F1 | Keypad::F2 | Keypad::F3 | Keypad::F4;
     const auto &meter = data_.meter();
@@ -24,7 +37,7 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         if (next == span) view_.notify(Tooltip::Unavailable, tr(keys & Keypad::Up ? TextId::MsgTrendLongestWindow : TextId::MsgTrendShortestWindow), now);
         else {
             prefs_.meter.trendSpan = uint8_t(next);
-            data_.meter().trendSpan(next);
+            meterTrendSpan(next);
             changed(now); dataRefresh_ = true;
         }
     }

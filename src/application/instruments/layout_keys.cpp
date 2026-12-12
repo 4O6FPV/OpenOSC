@@ -14,6 +14,7 @@ const Theme &ApplicationController::activeTheme() const {
     return prefs_.useBuiltinTheme() ? Theme::builtin() : themes_.theme();
 }
 void ApplicationController::buildView(const plot::Options *plot) {
+    releaseKeptTrend(); // The GUI heap whole for the new view.
     view_.build(activeTheme());
     const auto &savedPlot = prefs_.theme == Preferences::ThemeMode::BuiltinDefaults ? Theme::builtin().plot : themes_.theme().plot;
     view_.waveform().configure(plot ? *plot : savedPlot);

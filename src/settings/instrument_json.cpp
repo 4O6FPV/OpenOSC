@@ -39,7 +39,13 @@ static_assert(sizeof thermocoupleTypes / sizeof *thermocoupleTypes == unsigned(d
 constexpr const char *factoryRecordFormats[] = {"auto", "long", "compact", "mkr"}; // FactoryRecordPolicy.
 constexpr const char *displays[] = {"primary", "statistics", "trend", "analog"};
 constexpr const char *faces[] = {"ibm", "mono", "segment"}, *palettes[] = {"dark", "amber", "paper"};
-constexpr uint32_t trendSpans[] = {10, 30, 60, 120, 300, 600, 1800, 3600}; // dmm::History::SpanSeconds.
+constexpr uint32_t trendSpans[] = {10, 30, 60, 120, 300, 600, 1800, 3600, 10800, 21600, 43200, 86400}; // dmm::History::SpanSeconds.
+static_assert(sizeof trendSpans / sizeof *trendSpans == MeterPreferences::TrendSpans, "a span per trend window");
+// The trendSpans index in [from, to) of `seconds`; `to` when none.
+unsigned trendSpanIndex(uint32_t seconds, unsigned from, unsigned to) {
+    while (from < to && trendSpans[from] != seconds) ++from;
+    return from;
+}
 constexpr const char *presets[] = {"custom", "hybrid"}; // meter.appearance_preset (MeterPreferences::preset).
 // scope.keys (ScopeKeys): AUTO and the F2/F4 holds, in the order of their enums.
 constexpr const char *autoKeys[] = {"quick", "classic"}, *resetHolds[] = {"home_view", "reset_zoom_pan"};
@@ -409,13 +415,19 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
         look.appearance = MeterAppearance();
     }
     // meter.trend_span_s: the live trend's window in seconds, one of trendSpans (files before it: 1 min).
+    // A 3..24 h window is written there as 1 h, which builds before it read (they refuse the file for
+    // any other value), and exactly in the optional meter.trend_span_long_s, which they ignore. That
+    // key counts only with the 1 h it stands for; an unknown value keeps the 1 h (GitHub #516).
     if (meter.containsKey("trend_span_s")) {
         if (!meter["trend_span_s"].is<uint32_t>()) return false;
-        const uint32_t seconds = meter["trend_span_s"].as<uint32_t>();
-        unsigned index = 0;
-        while (index < MeterPreferences::TrendSpans && trendSpans[index] != seconds) ++index;
+        const unsigned index = trendSpanIndex(meter["trend_span_s"].as<uint32_t>(), 0, MeterPreferences::TrendSpans);
         if (index == MeterPreferences::TrendSpans) return false;
         output.meter.trendSpan = uint8_t(index);
+        if (index == MeterPreferences::LegacyTrendSpans - 1 && meter["trend_span_long_s"].is<uint32_t>()) {
+            const unsigned longer = trendSpanIndex(meter["trend_span_long_s"].as<uint32_t>(), MeterPreferences::LegacyTrendSpans,
+                                                   MeterPreferences::TrendSpans);
+            if (longer < MeterPreferences::TrendSpans) output.meter.trendSpan = uint8_t(longer);
+        }
     }
     if (meter["hold"].is<JsonObjectConst>()) hold(meter["hold"].as<JsonObjectConst>(), output.meter.hold);
     if (meter["log"].is<JsonArrayConst>()) sessionLog(meter["log"].as<JsonArrayConst>(), output.meter.log);
@@ -571,7 +583,9 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     meter["large_reading"] = values.meter.largeReading;
     if (values.meterRememberFunction) meter["remember_function"] = true; // Older builds never see the key while it is off.
     meter["bar_scale_unit"] = values.meter.barUnit;
-    meter["trend_span_s"] = trendSpans[values.meter.trendSpan < MeterPreferences::TrendSpans ? values.meter.trendSpan : MeterPreferences::DefaultTrendSpan];
+    const unsigned span = values.meter.trendSpan < MeterPreferences::TrendSpans ? values.meter.trendSpan : MeterPreferences::DefaultTrendSpan;
+    if (span < MeterPreferences::LegacyTrendSpans) meter["trend_span_s"] = trendSpans[span];
+    else { meter["trend_span_s"] = trendSpans[MeterPreferences::LegacyTrendSpans - 1]; meter["trend_span_long_s"] = trendSpans[span]; }
     meter["auto"] = bool(values.meter.automatic); meter["range_index"] = values.meter.range;
     meter["face"] = faces[values.meter.face]; meter["palette"] = palettes[values.meter.palette];
     meter["appearance_preset"] = presets[values.meter.preset]; // Always: without it a Custom equal to Hybrid would migrate.

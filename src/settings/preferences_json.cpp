@@ -344,4 +344,9 @@ size_t PreferencesJson::encode(const Preferences &values, char *output, size_t c
     return pretty ? serializeJsonPretty(document, output, capacity)
                   : serializeJson(document, output, capacity);
 }
+size_t PreferencesJson::encodeFile(const Preferences &values, char *output, size_t capacity) {
+    if (capacity <= MaxBytes) return 0;
+    if (const size_t bytes = encode(values, output, PrettyBytes + 1)) return bytes; // As v0.23.21 saved it.
+    return encode(values, output, MaxBytes + 1, false);
+}
 } // namespace openosc

@@ -86,6 +86,7 @@ ApplicationController::ModeChange ApplicationController::selectMode(MeasurementM
     if (!data_.select(next)) return ModeChange::Refused; // The menu and its edit stay as they are.
     dropEdit(now);
     state_.mode = next;
+    if (next != MeasurementMode::Multimeter) releaseKeptTrend();
     Board::configurePe10(state_.mode == MeasurementMode::Generator);
     ++counterEpoch_; // The counter overlay averages a Scope visit only.
     state_.settingsOpen = false;

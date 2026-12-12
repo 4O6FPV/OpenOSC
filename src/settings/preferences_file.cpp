@@ -47,7 +47,7 @@ bool PreferencesFile::save(const Preferences& values) {
     if (!fs_.mounted() || storage::ensureDirectory(storage::Layout::Settings) != FR_OK) { error_ = TextId::MsgSettingsDiskIsNotAvailable; return false; }
     {
         JsonWorkspace::Text json; // Off the stack (JsonWorkspace); released before backup() takes it.
-        const size_t bytes = json ? PreferencesJson::encode(values, json.data(), PreferencesJson::MaxBytes + 1) : 0;
+        const size_t bytes = json ? PreferencesJson::encodeFile(values, json.data(), PreferencesJson::MaxBytes + 1) : 0;
         if (!bytes || !JsonFiles::write(Path, json.data(), bytes)) { error_ = TextId::MsgCannotSaveSettingsJson; return false; }
     }
     values_ = values;
@@ -59,7 +59,7 @@ bool PreferencesFile::save(const Preferences& values) {
 // primary); written only when it differs. Never on an ordinary load.
 void PreferencesFile::backup() {
     JsonWorkspace::Text json;
-    const size_t bytes = json ? PreferencesJson::encode(values_, json.data(), PreferencesJson::MaxBytes + 1) : 0;
+    const size_t bytes = json ? PreferencesJson::encodeFile(values_, json.data(), PreferencesJson::MaxBytes + 1) : 0;
     if (!bytes) return;
     const auto hash = [&](size_t n) { uint64_t h = 1469598103934665603ULL; for (size_t i = 0; i < n; ++i) h = (h ^ uint8_t(json.data()[i])) * 1099511628211ULL; return h; };
     const uint64_t wanted = hash(bytes);
@@ -68,6 +68,6 @@ void PreferencesFile::backup() {
     if (read == JsonFiles::ReadResult::StorageError) return;
     if (read == JsonFiles::ReadResult::Complete && stored == bytes && hash(stored) == wanted) return;
     if (storage::ensureDirectory(storage::Layout::SettingsCopyDirectory) != FR_OK) return;
-    if (PreferencesJson::encode(values_, json.data(), PreferencesJson::MaxBytes + 1) == bytes) JsonFiles::write(storage::Layout::SettingsCopy, json.data(), bytes);
+    if (PreferencesJson::encodeFile(values_, json.data(), PreferencesJson::MaxBytes + 1) == bytes) JsonFiles::write(storage::Layout::SettingsCopy, json.data(), bytes);
 }
 }

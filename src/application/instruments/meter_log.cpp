@@ -78,6 +78,7 @@ void ApplicationController::meterLogAction(uint32_t now) {
 // with its file; the open panel's clock each second; the browser's slice of reading, and the browser
 // itself goes once its list is no longer in front (MODE, Remote, a shutdown, any other path).
 void ApplicationController::serviceMeterLog(uint32_t now) {
+    if (auto *released = data_.meter().releasedTrend()) lv_free(released); // The trend's kept window, after a reset.
     auto &session = data_.meterSession();
     if (session.active()) sessionWatched_ = true;
     else if (sessionWatched_) {
