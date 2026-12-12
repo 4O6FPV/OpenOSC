@@ -123,6 +123,36 @@ class Bundle(unittest.TestCase):
         self.assertNotEqual(self.data[:8], b"OPENOSC1")
         self.assertIsNone(pi.read_trailer(self.data))
 
+    def test_read_trailer_checks_program_crc_and_length(self):
+        raw = program()
+        marked = pi.add_trailer(raw, self.board)
+        self.assertEqual(pi.read_trailer(marked), (self.board.image_board_id, len(raw)))
+        self.assertIsNone(pi.read_trailer(raw))
+        # Still marked (the trailer magic), but not for the program before it: neither marked again
+        # nor packaged as an unmarked image without its board.
+        resealed = bytearray(marked)
+        struct.pack_into("<I", resealed, len(resealed) - 4, zlib.crc32(b"other"))
+        broken = {
+            "program CRC": marked[:-pi.TRAILER.size - 1] + bytes([marked[-pi.TRAILER.size - 1] ^ 1]) + marked[-pi.TRAILER.size:],
+            "length": b"\x00" + marked,
+            "trailer CRC": bytes(resealed),
+        }
+        for name, image in broken.items():
+            for entry in (lambda: pi.read_trailer(image), lambda: pi.add_trailer(image, self.board),
+                          lambda: pi.add_trailer(image, self.other), lambda: pi.package(image, "1.2.3", self.board)):
+                with self.subTest(name), self.assertRaisesRegex(ValueError, "board marker"):
+                    entry()
+
+    def test_package_keeps_the_board_of_a_marked_image(self):
+        raw = program()
+        self.assertEqual(pi.package(raw, "1.2.3", self.board)[pi.HEADER_BYTES:], raw)
+        marked = pi.add_trailer(raw, self.board)
+        self.assertEqual(pi.package(marked, "1.2.3", self.board)[pi.HEADER_BYTES:], marked)
+        with self.assertRaisesRegex(ValueError, "another board"):
+            pi.package(marked, "1.2.3", self.other)
+        with self.assertRaisesRegex(ValueError, "already has a board marker"):
+            pi.add_trailer(marked, self.board)
+
 
 if __name__ == "__main__":
     unittest.main()
