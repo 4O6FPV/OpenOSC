@@ -24,7 +24,8 @@ public:
     static constexpr int SideGap = 12;
     static constexpr int SecondaryGap = 11; // The AC frequency's line this far under the digits' baseline.
     // Digital without statistics or without the bar: the reading block takes every freed row, its
-    // top gap twice the gap below the digits, each at least MinGap for the larger digits.
+    // top gap twice the gap below the digits, each at least MinGap for the larger digits. MIN/MAX/AVG
+    // or the bar stays MinGap above the keys.
     static constexpr int MinGap = 6;
     using InstrumentScreen::InstrumentScreen;
     void activate(const ApplicationState &state) override;

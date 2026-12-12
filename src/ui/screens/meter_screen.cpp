@@ -140,14 +140,16 @@ void MeterScreen::layout(bool analog) {
             using L = ScreenLayout;
             // MIN/MAX/AVG's row includes its blank row above (NameY); the bar starts at its block's top.
             const int content = statistics_ ? MeterSummary::NameY + MeterSummary::StatisticsRows : bar_ ? MeterBar::Rows : 0;
+            // MIN/MAX/AVG or the bar keeps MinGap above the keys.
+            const int measurements = content ? content + MinGap : 0;
             // The reading's rows: the sign row, the digits, the AC frequency's row under them.
             const int extra = L::SignRow + L::SecondaryRow;
-            const int gaps = content ? 3 : 2, room = L::Body - L::ButtonsHeight - content;
+            const int room = L::Body - L::ButtonsHeight - measurements;
             digits = L::Digits;
             for (int size : {L::LargeDigits, 72})
-                if (room - extra - size >= gaps * MinGap) { digits = size; break; }
+                if (room - extra - size >= 2 * MinGap) { digits = size; break; }
             top = std::max(0, room - extra - digits) * 2 / 3;
-            const int heights[] = {room, content, L::ButtonsHeight};
+            const int heights[] = {room, measurements, L::ButtonsHeight};
             L::stack(digital_, heights, digitalSpans_);
         }
         const auto &body = digitalSpans_[unsigned(DigitalBlock::Reading)], &meter = digitalSpans_[unsigned(DigitalBlock::Measurements)];
