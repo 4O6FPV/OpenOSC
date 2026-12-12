@@ -110,6 +110,10 @@ int Viewport::positionX(int64_t positionQ16) const {
     const int64_t value = delta * (width - 1) / int64_t(spanQ16);
     return int(std::clamp<int64_t>(value, -4096, 4096));
 }
+int Viewport::keptX(int64_t positionQ16, int previous) const {
+    const int64_t quarter = width > 1 ? int64_t(spanQ16 / (4 * (width - 1))) : 0;
+    return previous >= positionX(positionQ16 - quarter) && previous <= positionX(positionQ16 + quarter) ? previous : positionX(positionQ16);
+}
 namespace {
 double heldMillivolts(const scope::ChannelMetadata &m, const ChannelOptions &o) {
     return double(o.heldMillivoltsAtTip) * m.probeDenominator / m.probeNumerator;
