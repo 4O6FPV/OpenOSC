@@ -97,6 +97,31 @@ Extent detailExtent(const ResultSet &set, unsigned index) {
     for (unsigned i = index; i <= last; ++i) flags |= set.event(i).flags;
     return {set.event(last).last, uint16_t(flags & ~DecodeEvent::Continued)};
 }
+// Formats a single UART data word as printable ASCII, a C escape (\0, \t, \n, \r), or \xHH.
+void formatUartAscii(unsigned value, unsigned hexDigits, char *out, unsigned capacity) {
+    if (!capacity) return;
+    if (value >= 0x20 && value <= 0x7E) { std::snprintf(out, capacity, "%c", char(value)); return; }
+    switch (value) {
+    case 0x00: std::snprintf(out, capacity, "\\0"); return;
+    case 0x09: std::snprintf(out, capacity, "\\t"); return;
+    case 0x0A: std::snprintf(out, capacity, "\\n"); return;
+    case 0x0D: std::snprintf(out, capacity, "\\r"); return;
+    default: std::snprintf(out, capacity, "\\x%0*X", int(hexDigits), value); return;
+    }
+}
+// The UART elements in ASCII/escaped form, as many as the writer holds (a '~' when cut).
+void uartAsciiElements(const ResultSet &set, const DecodeEvent &e, Writer &w) {
+    if (!payload(e)) return;
+    const unsigned d = digits(e);
+    for (unsigned i = 0; i < e.count; ++i) {
+        char token[12];
+        formatUartAscii(element(set, e, i), d, token, sizeof token);
+        const unsigned len = unsigned(std::strlen(token));
+        const bool more = i + 1 < e.count;
+        if (w.used + len + (more ? 1u : 0u) > w.width) { w.add("~"); return; }
+        w.add("%s", token);
+    }
+}
 // The elements in HEX, space separated, as many as the writer holds (a '~' when cut).
 void elements(const ResultSet &set, const DecodeEvent &e, Writer &w) {
     if (!payload(e)) return;
@@ -126,7 +151,7 @@ void dshotEdtLabel(const DecodeEvent &e, char *out, unsigned cap) {
 }
 // ID and DATA of event `index`, by its protocol and kind. CAN frames are read through CanFdView (the one
 // reader of Classical and FD frames the table, Detail and the CSV share); one it refuses shows "bad".
-void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, char *data, unsigned dataWidth) {
+void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, char *data, unsigned dataWidth, bool ascii = false) {
     const auto &e = set.event(index);
     std::snprintf(id, idSize, "--");
     Writer w(data, dataWidth);
@@ -231,7 +256,8 @@ void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, c
     case CanOverload: std::snprintf(id, idSize, "OVL"); w.add("overload %lub", static_cast<unsigned long>(e.aux)); return;
     default: break;
     }
-    elements(set, e, w);
+    if (e.kind == UartData && ascii) uartAsciiElements(set, e, w);
+    else elements(set, e, w);
 }
 const char *kindName(uint8_t kind) {
     switch (kind) {
@@ -683,18 +709,20 @@ const char *TableText::code(const ResultSet &set, unsigned index) {
 bool TableText::error(const DecodeEvent &e) {
     return (e.flags & (ErrorFlags | Truncated | DecodeEvent::Cut)) || e.kind == UartBreak || e.kind == DmxBreak;
 }
-void TableText::value(const ResultSet &set, unsigned index, unsigned k, char *out, unsigned capacity) {
+void TableText::value(const ResultSet &set, unsigned index, unsigned k, char *out, unsigned capacity, bool ascii) {
     const auto &e = set.event(index);
     if (!payload(e) || k >= e.count) { if (capacity) out[0] = 0; return; }
-    std::snprintf(out, capacity, "%0*X", int(digits(e)), element(set, e, k));
+    if (e.kind == UartData && ascii) formatUartAscii(element(set, e, k), digits(e), out, capacity);
+    else std::snprintf(out, capacity, "%0*X", int(digits(e)), element(set, e, k));
 }
-void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned capacity, unsigned columns) {
+void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned capacity, unsigned columns, bool ascii) {
     if (!capacity) return;
     const auto &e = set.event(index);
     if (error(e)) { std::snprintf(out, capacity, "%s", code(set, index)); return; }
     if (e.kind == UartData && payload(e)) { // Whole values only: the ones left out are said by '~'.
         Writer w(out, std::min(columns, capacity - 1));
         if (e.flags & DecodeEvent::Continued) w.add("+");
+        if (ascii) { uartAsciiElements(set, e, w); return; }
         const unsigned d = digits(e);
         for (unsigned k = 0; k < e.count; ++k) {
             const bool more = k + 1 < e.count;
@@ -742,7 +770,7 @@ void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned 
                                                e.kind == CanFragment || e.kind == DmxFragment || e.kind == OneWireFragment || e.kind == ModbusFragment || e.kind == Ws2812Fragment || e.kind == IrFragment || e.kind == MdioFragment || e.kind == MavlinkFragment || e.kind == SbusFragment || e.kind == CrsfFragment || e.kind == DshotFragment ? ".." : data);
     }
 }
-void TableText::row(const ResultSet &set, unsigned index, const Unit &unit, bool selected, Line &out) {
+void TableText::row(const ResultSet &set, unsigned index, const Unit &unit, bool selected, Line &out, bool ascii) {
     std::memset(out, ' ', Columns);
     out[Columns] = 0;
     if (index >= set.count()) return;
@@ -754,7 +782,7 @@ void TableText::row(const ResultSet &set, unsigned index, const Unit &unit, bool
         const double value = seconds(set, int64_t(e.first) - int64_t(set.timeOrigin())) * scale(unit.exponent) * 100;
         if (std::fabs(value) <= TimeLimit) hundredths(long(std::lround(value)), time, sizeof time);
     }
-    describe(set, index, id, sizeof id, data, dataW);
+    describe(set, index, id, sizeof id, data, dataW, ascii);
     char right[40];
     std::snprintf(right, sizeof right, "%9s", time); // Right-aligned: the decimal points line up.
     cell(out + 1, right, Time);
