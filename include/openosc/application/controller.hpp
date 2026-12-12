@@ -287,6 +287,7 @@ private:
     void focusCursors(); // The Cursor card on its first line drawn, nothing changed or saved (GitHub #125).
     void showTrigger(const scope::FrameMetadata *shown);
     void beginHeldView();
+    bool keepHeldPan(); // GitHub #514: an explicit Horizontal position in HOLD is also the one RUN returns to.
     void followNextCapture(); // A held record is shown at the next capture's time/div and V/div (issues #7, #93).
     void moveTrace(uint32_t keys, uint32_t now, bool fine);
     bool scopeAdjustmentsEnabled() const;

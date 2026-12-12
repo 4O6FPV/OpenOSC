@@ -101,29 +101,27 @@ bool ApplicationController::analyzeAction(unsigned row, uint32_t now, const Menu
     }
 }
 // Both channels' zero lines to the middle of the plot: Analyze -> Center channels and the F2 hold,
-// as on the factory firmware. RUN: both analog zeros to the middle (80) and both digital positions
-// to 500. HOLD: the record on show is not re-captured and its metadata never change, so only the
-// view moves: each digital position becomes the one that centres the shown record's own analog
-// zero (Axis::base); the request, and with it the next capture's analog zero, stays as it is.
-// After RUN the same analog zero comes back, so the zero stays centred (also when HOLD exploration
-// returns the rest of the view); a different analog zero staged for RUN moves it, as any staged
-// change would.
+// as on the factory firmware: both analog zeros to the middle (80) and both digital positions to
+// 500. HOLD (issue #501): both are staged for the next capture, and the view RUN returns to takes
+// 500. The record on show is not re-captured and its metadata never change, so its digital
+// positions centre its own analog zeros (Axis::base); a finished Single is not armed by it.
 bool ApplicationController::centerChannels(uint32_t now, const MenuRequest *remote) {
     auto options=view_.waveform().options();
-    if (data_.scopeHeld()) {
+    const bool held=data_.scopeHeld();
+    auto request=data_.scopeRequest();
+    request.frontend.position[0]=request.frontend.position[1]=80;
+    if (remote && !held && !request.same(data_.scopeRequest())) remote->releaseCapture();
+    if (!(held ? applyFollowing(request,now,ScopeApply::StageIfHeld) : applyEdited(request,now))) {
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst),now); return false;
+    }
+    if (held) {
+        beginHeldView();
         const auto &model=view_.waveform().model();
         for (unsigned c=0; c<2; ++c) {
             options.channels[c].positionPermille=int16_t(1000-(model.hasFrame() ? plot::Axis::base(model.metadata().channels[c]) : 500));
-            // A deliberate centring, not exploration of the record: RUN keeps it (zoom/gain/pan still return).
-            if (heldViewActive_) heldView_.channels[c].positionPermille=options.channels[c].positionPermille;
+            heldView_.channels[c].positionPermille=500; // Zoom, gain and pan still return.
         }
-    } else {
-        auto request=data_.scopeRequest();
-        request.frontend.position[0]=request.frontend.position[1]=80;
-        if (remote && !request.same(data_.scopeRequest())) remote->releaseCapture();
-        if (!applyEdited(request,now)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst),now); return false; }
-        options.channels[0].positionPermille=options.channels[1].positionPermille=500;
-    }
+    } else options.channels[0].positionPermille=options.channels[1].positionPermille=500;
     view_.waveform().configure(options); queuePlotSave(now);
     return true;
 }

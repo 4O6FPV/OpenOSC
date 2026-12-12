@@ -4,15 +4,21 @@
 
 namespace openosc::plot {
 class Model;
-// MOVE: the running trace moves through the analog zero of the next capture, a held record
-// moves only on the screen, so its samples and metadata stay as captured.
+// MOVE: the running trace moves through the analog zero of the next capture. A held Y-T record keeps
+// its samples and metadata: its move is staged for the next capture (issue #501) and the record is
+// drawn where that capture will put its zero. A held X-Y picture and MATH move only on the screen.
 class TraceMove {
 public:
     struct Change { bool request = false, view = false; };
     // The arrows (plan S09): pan steps one division of the shown window, whatever `fine` (which only
-    // picks the vertical step); the caller multiplies `horizontal` for a held key.
+    // picks the vertical step); the caller multiplies `horizontal` for a held key. Held, `run` is the
+    // view RUN returns to: a channel's move changes its position there as RUN would, and `options`
+    // draws `model`'s record at heldPosition.
     static Change apply(ScopeRequest &request, Options &options, unsigned channel, bool held, int horizontal, int vertical, bool fine,
-                        const Model *model = nullptr);
+                        const Model *model = nullptr, Options *run = nullptr);
+    // The digital position that draws a record captured at analog zero `recorded` where the next
+    // capture, at analog zero `staged` and digital position `run`, will draw its own.
+    static int16_t heldPosition(int16_t run, int recorded, int staged);
     // `horizontal` steps of panStep(model, fine) on the grid of whole steps from pan 0, within panLimits
     // (without them, +-PanFull); from between two grid points, the first step goes to the next one.
     static bool pan(Options &options, int horizontal, const Model *model = nullptr, bool fine = false);

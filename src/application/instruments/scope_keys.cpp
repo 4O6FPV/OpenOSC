@@ -157,6 +157,15 @@ void ApplicationController::beginHeldView() {
     heldViewActive_ = true;
     heldViewRelease_ = data_.scopeHoldReleases();
 }
+// The Horizontal position control (the Position card's Left/Right, DISPLAY's row) sets the pan RUN
+// keeps, as F2's reset does; Zoom & Pan only explores the held record. The pan is a share of the
+// record from its trigger reference, so the held value places the next records the same way.
+bool ApplicationController::keepHeldPan() {
+    const int32_t pan = view_.waveform().options().panPpb;
+    if (!heldViewActive_ || heldView_.panPpb == pan) return false;
+    heldView_.panPpb = pan;
+    return true;
+}
 int ApplicationController::triggerStep(int direction, bool fine) {
     constexpr unsigned DoubleEvery = 8, MaxRepeats = 3 * DoubleEvery;
     triggerRepeats_ = fine || direction != triggerSign_ ? 0 : std::min<unsigned>(MaxRepeats, triggerRepeats_ + 1);
@@ -229,11 +238,12 @@ void ApplicationController::moveTrace(uint32_t keys, uint32_t now, bool fine) {
         if (fine) view_.notify(Tooltip::Unavailable, tr(TextId::MsgNoRecordToMove), now); // Once per press: a held key repeats silently.
         horizontal = 0;
     }
+    auto run = heldView_; // Held: the view RUN returns to, with the staged move.
     const auto change = focus_ == plot::Focus::Zoom // Pan only: no channel moves.
         ? plot::TraceMove::Change{false, plot::TraceMove::pan(options, horizontal, &model, false)}
         : plot::TraceMove::apply(request, options, mathSelected_ ? plot::MathView::TraceIndex : selectedChannel_,
                                  held, horizontal, axis(keys, Keypad::Up, Keypad::Down), fine,
-                                 &model);
+                                 &model, held ? &run : nullptr);
     const auto trace = [&](unsigned channel) {
         return channel == plot::MathView::TraceIndex ? options.mathView.positionPermille != currentOptions.mathView.positionPermille
              : options.channels[channel].positionPermille != currentOptions.channels[channel].positionPermille;
@@ -241,15 +251,22 @@ void ApplicationController::moveTrace(uint32_t keys, uint32_t now, bool fine) {
     unsigned channel = mathSelected_ ? plot::MathView::TraceIndex : selectedChannel_;
     if (options.mode == plot::Mode::XY)
         channel = request.frontend.position[1] != currentRequest.frontend.position[1] || trace(1) ? 1 : 0;
-    const bool digitalMoved = trace(channel);
     const bool analogMoved = channel < 2 && request.frontend.position[channel] != currentRequest.frontend.position[channel];
     const bool panMoved = options.panPpb != currentOptions.panPpb;
-    const bool applied = !change.request || applyEdited(request, now);
+    // Held, the move is staged for RUN (issue #501); a finished Single is not armed by it.
+    const bool applied = !change.request ||
+        (held ? applyFollowing(request, now, ScopeApply::StageIfHeld) : applyEdited(request, now));
     if (!applied) view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now);
-    if (change.view) {
-        view_.waveform().configure(options);
-        if (!held) queuePlotSave(now);
+    bool runMoved = false;
+    if (held && channel < 2 && options.mode != plot::Mode::XY) {
+        if (!applied) options.channels[channel].positionPermille = currentOptions.channels[channel].positionPermille;
+        else if ((runMoved = run.channels[channel].positionPermille != heldView_.channels[channel].positionPermille))
+            heldView_.channels[channel].positionPermille = run.channels[channel].positionPermille;
     }
+    const bool digitalMoved = trace(channel);
+    if (change.view) view_.waveform().configure(options);
+    const bool panKept = held && panMoved && focus_ != plot::Focus::Zoom && keepHeldPan();
+    if ((change.view && !held) || runMoved || panKept) queuePlotSave(now);
     if (!scopeAdjustmentsEnabled()) return;
     if (digitalMoved || (analogMoved && applied)) scopePositionAdjustment(channel, options, held, now);
     else if (panMoved) scopePanAdjustment(options.panPpb, now);

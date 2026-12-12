@@ -99,6 +99,7 @@ bool ApplicationController::applyDisplay(unsigned row, uint32_t now, const MenuR
         plotControls_.options.cursors.channel = plotControls_.channel;
     }
     widget.configure(plotControls_.options);
+    if (row == plot::Controls::Pan) keepHeldPan();
     selectedChannel_ = plotControls_.channel;
     plotControls_.options = widget.options(); // As the view took it (X-Y adds its own).
     queuePlotSave(now);

@@ -76,7 +76,7 @@ bool TraceMove::pan(Options &options, int horizontal, const Model *model, bool f
     return changed;
 }
 TraceMove::Change TraceMove::apply(ScopeRequest &request, Options &options, unsigned channel, bool held, int horizontal, int vertical, bool fine,
-                                   const Model *model) {
+                                   const Model *model, Options *run) {
     Change change;
     const int analog = fine ? AnalogFine : AnalogCoarse, digital = fine ? DigitalFine : DigitalCoarse;
     if (options.mode == Mode::XY) { // CH1 is the X axis and CH2 the Y axis; a lower screen line is a lower voltage.
@@ -90,16 +90,34 @@ TraceMove::Change TraceMove::apply(ScopeRequest &request, Options &options, unsi
         return change;
     }
     change.view = pan(options, horizontal, model, false); // Arrows: one division a step (S09).
-    if (channel == MathView::TraceIndex) change.view = shiftDigital(options.mathView.positionPermille, vertical * digital) || change.view;
-    else if (held) change.view = shiftDigital(options.channels[channel].positionPermille, vertical * digital) || change.view;
-    else {
-        change.request = shiftAnalog(request, channel, vertical * analog);
-        // At the analog limit, use any remaining view offset toward neutral (GitHub #320, #322).
-        const bool time = options.mode == Mode::Time || options.mode == Mode::SpectrumOverlay;
-        if (!change.request && time)
-            change.view = shiftTowardNeutral(options.channels[channel].positionPermille, vertical * digital) || change.view;
+    if (channel == MathView::TraceIndex) {
+        change.view = shiftDigital(options.mathView.positionPermille, vertical * digital) || change.view;
+        return change;
+    }
+    // HOLD (issue #501): the move is staged for the next capture as RUN makes it, on the view RUN returns
+    // to; the held record is then drawn where that capture will put its zero.
+    Options own = options;
+    Options &next = held && run ? *run : held ? own : options;
+    auto &position = next.channels[channel].positionPermille;
+    const int16_t before = position;
+    change.request = shiftAnalog(request, channel, vertical * analog);
+    // At the analog limit, use any remaining view offset toward neutral (GitHub #320, #322).
+    const bool time = options.mode == Mode::Time || options.mode == Mode::SpectrumOverlay;
+    if (!change.request && time) shiftTowardNeutral(position, vertical * digital);
+    if (!held) change.view = position != before || change.view;
+    else if (change.request || position != before) {
+        auto &shown = options.channels[channel].positionPermille;
+        const int16_t previous = shown;
+        shown = model && model->hasFrame()
+            ? heldPosition(position, model->metadata().channels[channel].analogPosition, request.frontend.position[channel]) : position;
+        change.view = shown != previous || change.view;
     }
     return change;
+}
+int16_t TraceMove::heldPosition(int16_t run, int recorded, int staged) {
+    // An analog zero is placed at its Axis::base, 1000/160 per mille of the plot a step.
+    const auto base = [](int analog) { return std::clamp(analog, 0, 160) * 1000 / 160; };
+    return int16_t(std::clamp(run + base(staged) - base(recorded), -1000, 2000));
 }
 void XyMode::enter(ScopeRequest &request, Options &options) {
     request.trigger.mode = scope::TriggerMode::Auto;
