@@ -104,14 +104,17 @@ bool ApplicationController::analyzeAction(unsigned row, uint32_t now, const Menu
 // as on the factory firmware: both analog zeros to the middle (80) and both digital positions to
 // 500. HOLD (issue #501): both are staged for the next capture, and the view RUN returns to takes
 // 500. The record on show is not re-captured and its metadata never change, so its digital
-// positions centre its own analog zeros (Axis::base); a finished Single is not armed by it.
+// positions centre its own analog zeros (Axis::base); a finished Single is not armed by it. Zeros
+// already at the middle stage nothing (GitHub #545), so a save in progress does not refuse it.
 bool ApplicationController::centerChannels(uint32_t now, const MenuRequest *remote) {
     auto options=view_.waveform().options();
     const bool held=data_.scopeHeld();
     auto request=data_.scopeRequest();
     request.frontend.position[0]=request.frontend.position[1]=80;
-    if (remote && !held && !request.same(data_.scopeRequest())) remote->releaseCapture();
-    if (!(held ? applyFollowing(request,now,ScopeApply::StageIfHeld) : applyEdited(request,now))) {
+    const bool same=request.same(data_.scopeRequest());
+    if (remote && !held && !same) remote->releaseCapture();
+    // HOLD with the zeros already staged or in force: nothing to stage, RUN stays a plain resume.
+    if (!(held ? same || applyFollowing(request,now,ScopeApply::StageIfHeld) : applyEdited(request,now))) {
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst),now); return false;
     }
     if (held) {
