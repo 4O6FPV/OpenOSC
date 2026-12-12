@@ -665,8 +665,12 @@ int main(int argc, char **argv) {
         bare.showBar = false;
         view.multimeter(result, false, DataStatus::Ok, bare);
         const auto withoutBarOrStatistics = view.meterReadingBox();
-        if (withoutBar.y1 <= withBar.y1 || withoutBarOrStatistics.y1 <= withBar.y1) {
-            std::printf("%s: removing the bar did not lower the DMM reading\n", language.c_str());
+        ui::MeterContext barOnly;
+        barOnly.showStatistics = false;
+        view.multimeter(result, false, DataStatus::Ok, barOnly);
+        const auto withoutStatistics = view.meterReadingBox();
+        if (withoutBar.y1 <= withBar.y1 || withoutBarOrStatistics.y1 <= withBar.y1 || withoutStatistics.y1 <= withBar.y1) {
+            std::printf("%s: removing the bar or statistics did not lower the DMM reading\n", language.c_str());
             ++failed;
         }
         view.multimeter(result, false, DataStatus::Ok, &statistics);
