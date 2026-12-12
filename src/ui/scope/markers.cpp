@@ -64,7 +64,7 @@ void Painter::markers() {
             if (top)
                 text("^", w - 12 - slot * 12, 0, color, 12);
             if (bottom)
-                text("v", w - 12 - slot * 12, h - 13, color, 12);
+                text("v", w - 12 - slot * 12, h - 13 - bottomInset_, color, 12);
         }
     if (o.showZero) {
         const int zero[2] = {traces[0].zero + offsets[0], traces[1].zero + offsets[1]};
@@ -78,7 +78,7 @@ void Painter::markers() {
     }
     if (o.showsMath() && traces[math].enabled) {
         if (traces[math].clippedTop) text("^", w - 36, 0, palette_.math, 12);
-        if (traces[math].clippedBottom) text("v", w - 36, h - 13, palette_.math, 12);
+        if (traces[math].clippedBottom) text("v", w - 36, h - 13 - bottomInset_, palette_.math, 12);
     }
     const unsigned source = unsigned(model_.triggerChannel());
     if (model_.metadata().rolling || !o.showTrigger || !model_.metadata().channels[source].enabled || !o.channels[source].visible)
