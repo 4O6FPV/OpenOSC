@@ -148,7 +148,10 @@ def parse(name, text):
         if kind == "LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY" and listed == "NULL":
             codes = range(start, start + int(length))
         elif kind == "LV_FONT_FMT_TXT_CMAP_SPARSE_TINY":
-            body = re.search(rf"static const uint16_t {listed}\[\] = \{{(.*?)\}};", text, re.S).group(1)
+            match = re.search(rf"static const uint16_t {re.escape(listed)}\[\] = \{{(.*?)\}};", text, re.S)
+            if not match:
+                raise PackError(f"{name}: missing sparse table {listed}")
+            body = match.group(1)
             codes = [start + int(x, 0) for x in re.findall(r"0x[0-9a-fA-F]+|\d+", body)]
             if len(codes) != count:
                 raise PackError(f"{name}: {listed} has {len(codes)} entries, not {count}")
@@ -346,7 +349,10 @@ def main(argv=None):
         data = generate(args.output)
     except (PackError, i18n.LocaleError) as error:
         parser.error(str(error))
-    print(f"{args.output / 'font_pack.bin'}: {len(data)} bytes, {DIRECTORY}/{file_name(data)}")
+    if data:
+        print(f"{args.output / 'font_pack.bin'}: {len(data)} bytes, {DIRECTORY}/{file_name(data)}")
+    else:
+        print(f"{args.output / 'font_pack.bin'}: 0 bytes (no external font pack needed)")
 
 
 if __name__ == "__main__":
