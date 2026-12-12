@@ -21,10 +21,11 @@ struct UartSettings {
     uint32_t baud = 115200;
     uint8_t dataBits = 8, parity = 0, stopHalfBits = 2; // 5..9; None/Even/Odd/Mark/Space; 2/3/4 = 1/1.5/2 stop bits.
     uint8_t msbFirst = 0, inverted = 0;                 // inverted: the line idles low.
+    uint8_t ascii = 0;                                  // 0: Hex, 1: ASCII (fits existing padding).
     int16_t rs232ThresholdMv = 0;                       // At the probe tip, for either line. Fits the existing padding.
     bool operator==(const UartSettings &o) const {
         return baud == o.baud && dataBits == o.dataBits && parity == o.parity && stopHalfBits == o.stopHalfBits &&
-               msbFirst == o.msbFirst && inverted == o.inverted && rs232ThresholdMv == o.rs232ThresholdMv;
+               msbFirst == o.msbFirst && inverted == o.inverted && ascii == o.ascii && rs232ThresholdMv == o.rs232ThresholdMv;
     }
 };
 static_assert(sizeof(UartSettings) == 12, "UART settings share the Preferences stack budget");

@@ -22,7 +22,7 @@ bool Settings::valid() const {
            unsigned(update) < unsigned(Update::Count) && unsigned(hysteresis) < unsigned(Hysteresis::Count) && channel <= 1 && within(thresholdMv[0]) && within(thresholdMv[1]) &&
            hysteresisMv <= Protocols::HysteresisLimitMv && minPulseNs <= Protocols::MinPulseLimitNs &&
            rate(uart.baud) && uart.dataBits >= 5 && uart.dataBits <= 9 && uart.parity <= 4 && uart.stopHalfBits >= 2 &&
-           uart.stopHalfBits <= 4 && uart.msbFirst <= 1 && uart.inverted <= 1 &&
+           uart.stopHalfBits <= 4 && uart.msbFirst <= 1 && uart.inverted <= 1 && uart.ascii <= 1 &&
            sbusNormal <= 1 && dshotBidirectional <= 1 &&
            within(uart.rs232ThresholdMv, Protocols::Rs232ThresholdLimitMv) && i2c.sdaChannel <= 1 &&
            spi.clockChannel <= 1 && spi.mode <= 3 && spi.bits >= 4 && spi.bits <= 16 && spi.msbFirst <= 1 && spi.manual <= 1 &&
