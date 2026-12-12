@@ -87,7 +87,7 @@ size_t Tmc::packet(uint8_t *output, size_t capacity) {
     // foreground fills more of a staged reply. Pending aborts still complete with zeros.
     if (generation_ == engine_.outputGeneration() && unstaged && transfer_ > ready) {
         capacity = std::min(capacity, (ready + (sizeof reply_ - replyAt_)) & ~size_t(63));
-        if (!capacity) return 0;
+        if (!capacity) { retract(); return 0; }
     }
     size_t used = 0;
     while (replyAt_ < 12 && used < capacity) output[used++] = reply_[replyAt_++];
