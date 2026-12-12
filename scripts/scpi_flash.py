@@ -86,7 +86,8 @@ def stage(port, name, data):
 
 def present(device):
     if os.name == "nt":
-        return any(port.device.casefold() == device.casefold() for port in list_ports.comports())
+        target = device[4:] if device.startswith("\\\\.\\") else device
+        return any(port.device.casefold() == target.casefold() for port in list_ports.comports())
     return os.path.exists(device)
 
 
