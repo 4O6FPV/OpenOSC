@@ -91,7 +91,7 @@ esp_err_t Portal::redirect(httpd_req_t *req, httpd_err_code_t) {
         httpd_resp_set_hdr(req, "Location", "http://192.168.4.1/");
         return httpd_resp_send(req, nullptr, 0);
     }
-    return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "Page not found");
+    return web::fail(req, "404 Not Found", "Page not found");
 }
 esp_err_t Portal::serve(httpd_req_t *req) {
     if (req->method == HTTP_GET) {
@@ -110,20 +110,26 @@ esp_err_t Portal::serve(httpd_req_t *req) {
         return std::strcmp(req->uri, "/") ? ota::updateStatus(req, "application") : settingsPage(req);
     }
     if (!httpSameOrigin(req)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid origin");
+    if (!std::strcmp(req->uri, "/language")) {
+        char form[32], tag[8];
+        const auto *language = readForm(req, form, sizeof form) && field(form, "lang", tag, sizeof tag) ? web::i18n::find(tag) : nullptr;
+        if (!language) return web::fail(req, "400 Bad Request", "Unknown language");
+        if (!web::i18n::store(*language)) return web::fail(req, "500 Internal Server Error", "Could not save the language");
+        httpd_resp_set_status(req, "204 No Content");
+        return httpd_resp_send(req, nullptr, 0);
+    }
     if (!std::strcmp(req->uri, "/files")) return serveFiles(req, files_);
     if (!std::strcmp(req->uri, "/update")) return update(req, false);
     if (!std::strcmp(req->uri, "/update/recovery")) return update(req, true);
     if (!std::strcmp(req->uri, "/remote")) return remoteSettings(req);
     if (!std::strcmp(req->uri, "/scpi-hosts")) return scpiHostSettings(req);
     if (!std::strcmp(req->uri, "/swd")) {
-        if (req->content_len) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Unexpected request body");
+        if (req->content_len) return web::fail(req, "400 Bad Request", "Unexpected request body");
         if (!network_.developmentEnabled()) {
-            httpd_resp_set_status(req, "403 Forbidden");
-            return httpd_resp_sendstr(req, "Enable Development Mode before starting Wireless SWD.");
+            return web::fail(req, "403 Forbidden", "Enable Development Mode before starting Wireless SWD.");
         }
         if (!swdReady_.load() || !network_.canSubmit()) {
-            httpd_resp_set_status(req, "409 Conflict");
-            return httpd_resp_sendstr(req, "GPIO link is busy. Use Wireless SWD on the instrument or retry when the link is idle.");
+            return web::fail(req, "409 Conflict", "GPIO link is busy. Use Wireless SWD on the instrument or retry when the link is idle.");
         }
         const auto sent = web::accepted(req, "Connecting to the target. Use the Wireless SWD port (TCP 4441).", "services");
         if (sent == ESP_OK) network_.submit({PortalRequest::Action::StartSwd});
@@ -131,11 +137,10 @@ esp_err_t Portal::serve(httpd_req_t *req) {
     }
     const bool development = !std::strcmp(req->uri, "/development");
     if (development && !network_.developmentAllowed()) {
-        httpd_resp_set_status(req, "403 Forbidden");
-        return httpd_resp_sendstr(req, "Development Mode requires an active RDP0 instrument link.");
+        return web::fail(req, "403 Forbidden", "Development Mode requires an active RDP0 instrument link.");
     }
     char form[384];
-    if (!readForm(req, form, sizeof form)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid form");
+    if (!readForm(req, form, sizeof form)) return web::fail(req, "400 Bad Request", "Invalid form");
     PortalRequest command{};
     uint32_t a = 0, b = 0, c = 0;
     bool valid = false;
@@ -170,7 +175,7 @@ esp_err_t Portal::serve(httpd_req_t *req) {
         valid = number(form, "epoch", command.epoch, UINT32_MAX);
     }
     // HTTP handlers run serially and are the only producers. The main loop can only free queue space.
-    if (!valid || !network_.canSubmit()) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Settings could not be queued");
+    if (!valid || !network_.canSubmit()) return web::fail(req, "400 Bad Request", "Settings could not be queued");
     using Action = PortalRequest::Action;
     const bool apPassword = command.action == Action::ApPassword;
     const bool services = command.action == Action::Services || command.action == Action::Time || development;
@@ -203,20 +208,20 @@ esp_err_t Portal::scpiHostSettings(httpd_req_t *req) {
     // The browser can encode each character as %XX and sends textarea line endings as CRLF.
     constexpr size_t MaxFormBytes = 3 * ScpiTrustedHosts::InputBytes + sizeof "hosts=";
     if (req->content_len >= MaxFormBytes)
-        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "The hostname list is too long.");
+        return web::fail(req, "400 Bad Request", "The hostname list is too long.");
     const size_t capacity = req->content_len + 1;
     std::unique_ptr<char[]> form(new (std::nothrow) char[capacity]);
-    if (!form) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not read the hostname list.");
+    if (!form) return web::fail(req, "500 Internal Server Error", "Could not read the hostname list.");
     // Decode in place. The output begins before the encoded value and never grows ahead of it.
     if (!readForm(req, form.get(), capacity) || !field(form.get(), "hosts", form.get(), capacity))
-        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid hostname form.");
+        return web::fail(req, "400 Bad Request", "Invalid hostname form.");
     switch (trustedScpiHosts_.save(form.get())) {
     case ScpiTrustedHosts::SaveResult::Saved:
         return web::accepted(req, "Trusted SCPI hostnames saved.", "services");
     case ScpiTrustedHosts::SaveResult::Invalid:
-        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Enter one plain DNS hostname per line within the list limit.");
+        return web::fail(req, "400 Bad Request", "Enter one plain DNS hostname per line within the list limit.");
     case ScpiTrustedHosts::SaveResult::StorageFailure:
-        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not save trusted SCPI hostnames.");
+        return web::fail(req, "500 Internal Server Error", "Could not save trusted SCPI hostnames.");
     }
     return ESP_FAIL;
 }
@@ -233,9 +238,9 @@ esp_err_t Portal::remoteSettings(httpd_req_t *req) {
     if (!readForm(req, form, sizeof form) || !number(form, "enabled", enabled, 1) ||
         (enabled && (!field(form, "url", settings.url, sizeof settings.url) ||
                      !field(form, "token", settings.token, sizeof settings.token) || !settings.valid())))
-        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Enter a WSS URL with a path and a URL-safe token of 32 to 127 characters.");
+        return web::fail(req, "400 Bad Request", "Enter a WSS URL with a path and a URL-safe token of 32 to 127 characters.");
     if (!remote_.configure(settings))
-        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not save remote access settings.");
+        return web::fail(req, "500 Internal Server Error", "Could not save remote access settings.");
     const char *message = enabled ? (mode == WIFI_MODE_STA ? "Relay settings saved." : "Switch to Station mode to connect to the relay.")
                                   : "Remote access is off.";
     return web::accepted(req, message, "services");
@@ -272,7 +277,7 @@ void Portal::poll(bool up, bool swdReady) {
     if (server_) return;
     static constexpr const char *Paths[] = {
         "/", "/mode", "/join", "/services", "/remote", "/scpi-hosts", "/development", "/swd", "/time",
-        "/tx-power", "/ap-password", "/files", "/update", "/update/recovery", "/update/status", "/signal",
+        "/tx-power", "/ap-password", "/language", "/files", "/update", "/update/recovery", "/update/status", "/signal",
 #if OPENOSC_PANEL_BUNDLE
         "/panel", "/panel/", "/panel/download",
 #endif

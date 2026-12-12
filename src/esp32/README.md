@@ -213,6 +213,24 @@ The two-wire connection supports software reset through SWD. For hardware reset 
 
 [Arm CMSIS-DAP commands](https://arm-software.github.io/CMSIS-DAP/latest/group__DAP__Commands__gr.html) · [OpenOCD debug adapter configuration](https://openocd.org/doc/html/Debug-Adapter-Configuration.html)
 
+## Web interface language
+
+The module's web pages are English. They translate themselves in the browser into the language chosen with the
+selector in the page header, or into the language of the browser until a language has been chosen. The module
+keeps the choice in its flash (NVS), so it applies in every browser and survives a restart. Pages that Recovery serves
+stay English.
+
+Available: English, Deutsch, Español, Français, Italiano, Русский, Українська and 简体中文 (`zh-CN`). A browser that asks for any
+Chinese (`zh`, also `zh-TW`) gets the Simplified Chinese pages.
+
+Each language is a dictionary in `main/i18n_<lang>.hpp`. A key is the English text of the page, a value is its
+translation, and `{name}` marks a value that the page inserts. `{chip}` stands for the chip name (ESP32-C3 or ESP32-S3). A text without an entry stays English.
+Texts of files and folders on the instrument are never translated.
+
+To add a language, copy `main/i18n_de.hpp` to `main/i18n_<lang>.hpp`, translate the values and add the language
+to `Languages` in `main/i18n.hpp`. `python3 check_web_i18n.py` reports keys that no longer occur in the sources, entries whose
+placeholders differ from their key and page texts that have no entry.
+
 ## Update the module over Wi-Fi
 
 1. Open the companion's web admin page on its access point or at its station address and select **ESP32-C3 Update** or **ESP32-S3 Update**. Use the images from the ZIP for the same chip. To update the instrument, use OpenOSC Recovery on the instrument.

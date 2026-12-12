@@ -11,6 +11,7 @@ else()
              "swd/dap_probe.cpp" "swd/swd_service.cpp" "swd/arm/DAP.c" "swd/arm/SW_DP.c"
         INCLUDE_DIRS "." "../../../include" "swd" "swd/arm"
         REQUIRES ${common_requires} esp_driver_uart bt PRIV_REQUIRES tcp_transport mbedtls http_parser esp_driver_ledc)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE OPENOSC_WEB_I18N=1)
     if(DEFINED OPENOSC_PANEL_BUNDLE_FILE)
         # The path is relative to the PlatformIO project, as in board_build.embed_files.
         get_filename_component(panel "${OPENOSC_PANEL_BUNDLE_FILE}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")

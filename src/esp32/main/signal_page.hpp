@@ -19,7 +19,8 @@ inline constexpr char SignalScript[] = R"html(
 (() => {
   const wifi = document.getElementById('signal-wifi'), ble = document.getElementById('signal-ble');
   const section = document.getElementById('network');
-  const level = (dbm, quality) => `${dbm} dBm · ${quality[0].toUpperCase()}${quality.slice(1)}`;
+  const qualityNames = {good: 'Good', fair: 'Fair', weak: 'Weak', unavailable: 'Unavailable'};
+  const level = (dbm, quality) => `${dbm} dBm · ${t(qualityNames[quality])}`;
   function show(node, text, quality = 'unavailable') {
     node.textContent = text;
     node.dataset.quality = quality;
@@ -28,8 +29,8 @@ inline constexpr char SignalScript[] = R"html(
     if (signal.mode === 'station') {
       show(wifi, signal.wifi === null ? 'Not connected' : level(signal.wifi, signal.wifiQuality), signal.wifiQuality);
     } else if (signal.mode === 'ap') {
-      const clients = signal.clients === 1 ? '1 client' : `${signal.clients} clients`;
-      const weakest = signal.clients > 1 ? `weakest of ${clients}` : clients;
+      const clients = signal.clients === 1 ? t('1 client') : t('{n} clients', {n: signal.clients});
+      const weakest = signal.clients > 1 ? t('weakest of {clients}', {clients}) : clients;
       show(wifi, !signal.clients ? 'No clients connected' :
         signal.wifi === null ? clients : `${level(signal.wifi, signal.wifiQuality)} (${weakest})`, signal.wifiQuality);
     } else show(wifi, 'Off');

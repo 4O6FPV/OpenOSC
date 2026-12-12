@@ -2,6 +2,14 @@
 #include "esp_http_server.h"
 #include <cstdio>
 
+// The CMake file turns this on for the application. Recovery serves the same layout in English only.
+#ifndef OPENOSC_WEB_I18N
+#define OPENOSC_WEB_I18N 0
+#endif
+#if OPENOSC_WEB_I18N
+#include "i18n.hpp"
+#endif
+
 namespace openosc::companion::web {
 inline constexpr char Head[] = R"html(<!doctype html>
 <html lang="en">
@@ -27,6 +35,7 @@ h1,h2,h3,p{margin:0}
 border-radius:6px;color:var(--muted);font-size:.875rem;text-decoration:none;white-space:nowrap}
 @media(max-width:23rem){.top{gap:.5rem}.brand{gap:0 .3rem}.brand h1::before{margin-right:.3rem}.brand a,.brand h1{font-size:.95rem}.github{padding:0 .5rem}}
 .github:hover{color:var(--ink);border-color:var(--edge)}
+.top select{flex:none;width:auto;min-height:40px;padding:.2rem .5rem;font-size:.875rem}
 .settings-menu{position:relative;margin-top:.9rem;z-index:1}
 .settings-nav{display:grid;gap:.2rem;padding:.35rem;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .settings-nav a{display:flex;align-items:center;min-height:44px;padding:.45rem .75rem;border-radius:5px;
@@ -90,7 +99,8 @@ progress{width:100%;height:.5rem;accent-color:var(--accent)}
 <div class="frame">
 <header class="top">
 <div class="brand"><a href="/">OpenOSC</a><h1>Wireless Module</h1></div>
-<a class="github" href="https://github.com/bve/OpenOSC" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+)html";
+inline constexpr char HeadEnd[] = R"html(<a class="github" href="https://github.com/bve/OpenOSC" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
 </header>
 )html";
 inline constexpr char NavigationScript[] = R"html(
@@ -139,13 +149,38 @@ inline constexpr char NavigationScript[] = R"html(
 )html";
 
 inline esp_err_t begin(httpd_req_t *req) {
+#if OPENOSC_WEB_I18N
+    // Before the first chunk: sending it purges the request headers (the cookie and Accept-Language).
+    const auto &language = i18n::requestLanguage(req);
+#endif
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    return httpd_resp_sendstr_chunk(req, Head);
+    if (httpd_resp_sendstr_chunk(req, Head) != ESP_OK) return ESP_FAIL;
+#if OPENOSC_WEB_I18N
+    if (i18n::selector(req, language) != ESP_OK) return ESP_FAIL;
+#endif
+    if (httpd_resp_sendstr_chunk(req, HeadEnd) != ESP_OK) return ESP_FAIL;
+#if OPENOSC_WEB_I18N
+    return i18n::script(req, language);
+#else
+    return ESP_OK;
+#endif
 }
 inline esp_err_t end(httpd_req_t *req) {
     if (httpd_resp_sendstr_chunk(req, "</div></body></html>") != ESP_OK) return ESP_FAIL;
     return httpd_resp_sendstr_chunk(req, nullptr);
+}
+// A refused request, as a page in the chosen language instead of a bare text body.
+inline esp_err_t fail(httpd_req_t *req, const char *status, const char *message) {
+    char content[496];
+    const int size = std::snprintf(content, sizeof content,
+        "<main><div class=\"panel note\" role=\"alert\"><h3>Error</h3><p class=\"hint\">%s</p>"
+        "<a class=\"button\" href=\"/\">Back to settings</a></div></main>",
+        message);
+    if (size < 0 || size >= int(sizeof content)) return ESP_FAIL;
+    httpd_resp_set_status(req, status);
+    if (begin(req) != ESP_OK || httpd_resp_sendstr_chunk(req, content) != ESP_OK) return ESP_FAIL;
+    return end(req);
 }
 inline esp_err_t accepted(httpd_req_t *req, const char *message, const char *section) {
     char content[496];

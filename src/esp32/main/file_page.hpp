@@ -98,7 +98,7 @@ dialog::backdrop{background:#070b0fcc}
 <dialog id="file-dialog" aria-labelledby="file-dialog-title">
   <form method="dialog">
     <h3 id="file-dialog-title"></h3>
-    <p id="file-dialog-note"></p>
+    <p id="file-dialog-note" translate="no"></p>
     <p class="hint" id="file-dialog-warn">This cannot be undone.</p>
     <label id="file-dialog-label">Name <input id="file-name" maxlength="255" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <div class="file-actions">
@@ -158,7 +158,7 @@ inline constexpr char FilesScript[] = R"html(
       xhr.setRequestHeader('X-OpenOSC-Operation', 'upload');
       xhr.upload.onprogress = event => {
         if (event.lengthComputable) status.textContent = event.loaded === event.total
-          ? 'Saving to SPI flash…' : 'Uploading ' + Math.floor(event.loaded * 100 / event.total) + '%…';
+          ? 'Saving to SPI flash…' : t('Uploading {percent}%…', {percent: Math.floor(event.loaded * 100 / event.total)});
       };
       xhr.onload = () => xhr.status === 200 ? resolve() : reject(new Error(xhr.responseText || 'Could not save the file.'));
       xhr.onerror = () => reject(new Error('The connection was interrupted.'));
@@ -187,6 +187,7 @@ inline constexpr char FilesScript[] = R"html(
       path += '/' + component;
       const directory = path;
       const item = button(component, () => openFolder(directory));
+      item.setAttribute('translate', 'no');
       if (directory === folder) item.setAttribute('aria-current', 'location');
       pathBar.append(item);
     }
@@ -228,7 +229,7 @@ inline constexpr char FilesScript[] = R"html(
     const isOpen = expanded.has(path);
     const toggle = button('', () => toggleFolder(path), 'tree-toggle');
     toggle.dataset.path = path;
-    toggle.setAttribute('aria-label', (isOpen ? 'Collapse ' : 'Expand ') + name);
+    toggle.setAttribute('aria-label', t(isOpen ? 'Collapse {name}' : 'Expand {name}', {name}));
     toggle.setAttribute('aria-expanded', String(isOpen));
     toggle.hidden = directories?.size === 0;
     const select = button('', () => openFolder(path), 'tree-link');
@@ -237,6 +238,7 @@ inline constexpr char FilesScript[] = R"html(
     if (path === folder) select.setAttribute('aria-current', 'location');
     const caption = document.createElement('span');
     caption.textContent = name;
+    caption.setAttribute('translate', 'no');
     select.append(icon(true), caption);
     row.append(toggle, select);
     branch.append(row);
@@ -273,6 +275,7 @@ inline constexpr char FilesScript[] = R"html(
         ? button(name, () => openFolder(child(name)), 'entry-name')
         : document.createElement('span');
       if (!directory) { label.textContent = name; label.className = 'entry-file'; }
+      label.setAttribute('translate', 'no');
       const type = document.createElement('small');
       type.textContent = directory ? '—' : sizeLabel(size);
       identity.append(icon(directory), label);
@@ -337,7 +340,7 @@ inline constexpr char FilesScript[] = R"html(
   dialog.querySelector('form').addEventListener('submit', event => {
     if (event.submitter.value !== 'confirm' || dialogAction === 'remove') return;
     const valid = nameOk(nameInput.value);
-    nameInput.setCustomValidity(valid ? '' : 'Enter a valid file or folder name.');
+    nameInput.setCustomValidity(valid ? '' : t('Enter a valid file or folder name.'));
     if (!valid) { event.preventDefault(); nameInput.reportValidity(); }
   });
   nameInput.addEventListener('input', () => nameInput.setCustomValidity(''));
