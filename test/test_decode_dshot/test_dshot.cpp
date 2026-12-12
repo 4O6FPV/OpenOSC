@@ -194,6 +194,30 @@ void test_bidir_command() { // Inverted line + inverted CRC: the throttle still 
     TEST_ASSERT_FALSE(e->flags & CheckFailed);
 }
 
+// The second Detail line of a command frame says "bidir" from the DShot Mode row (dshotBidirectional), not
+// from the UART's own Idle level, which the Mode row does not change (GitHub #503).
+void test_detail_bidir_follows_mode_row() {
+    const struct { bool bidi; uint8_t dshotBidirectional, uartInverted; bool says; } cases[] = {
+        {false, 0, 0, false}, {false, 0, 1, false}, {true, 1, 0, true}, {true, 1, 1, true}};
+    for (const auto &c : cases) {
+        Line line; line.invert = c.bidi;
+        line.idle(); line.frame(c.bidi ? buildBidiFrame(1234, 1) : buildFrame(1234, 1)); line.idle();
+        decode(line, c.bidi);
+        const int idx = indexOf(DshotFrame);
+        TEST_ASSERT_TRUE(idx >= 0);
+        result.status = DecodeStatus::Done;
+        result.samples = result.processed = line.points();
+        Settings s;
+        s.protocol = Protocol::Dshot;
+        s.dshotBidirectional = c.dshotBidirectional;
+        s.uart.inverted = c.uartInverted;
+        TableText::Line text;
+        TEST_ASSERT_TRUE(TableText::detail(result, unsigned(idx), s, 6, text));
+        TEST_ASSERT_NOT_NULL_MESSAGE(std::strstr(text, "CRC ok"), text);
+        TEST_ASSERT_EQUAL_MESSAGE(c.says, std::strstr(text, "bidir") != nullptr, text);
+    }
+}
+
 void test_bidir_erpm_reply() {
     const unsigned v12 = (3u << 9) | 0x1C4u; // exponent 3, mantissa 0x1C4 (normalized, bit 8 set): period = 0x1C4 << 3.
     const uint32_t expectedPeriod = uint32_t(0x1C4u) << 3;
@@ -448,6 +472,7 @@ int main(int, char **) {
     RUN_TEST(test_two_frames);
     RUN_TEST(test_incomplete_fragment);
     RUN_TEST(test_bidir_command);
+    RUN_TEST(test_detail_bidir_follows_mode_row);
     RUN_TEST(test_bidir_erpm_reply);
     RUN_TEST(test_bidir_stopped);
     RUN_TEST(test_bidir_reply_fractional);

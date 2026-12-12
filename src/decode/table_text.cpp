@@ -722,7 +722,7 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
     case 13:
         if (e.kind == SbusFragment) return;
         w.add("ch17 %u ch18 %u  100000 8E2 %s RX CH%u", SbusDecoder::ch17(e), SbusDecoder::ch18(e),
-              s.uart.inverted ? "norm" : "inv", set.channel + 1u);
+              s.sbusNormal ? "norm" : "inv", set.channel + 1u);
         return;
     case 14:
         if (e.kind == CrsfFragment) return;
@@ -734,7 +734,7 @@ void protocolLine(const ResultSet &set, unsigned index, const Settings &s, unsig
         char r[24] = "?";
         if (set.samplesPerSecond.valid() && DshotDecoder::period(e))
             TableText::quantity(set.samplesPerSecond.value() / double(DshotDecoder::period(e)), "bit/s", r, sizeof r);
-        w.add("CRC %s  %s%s", (e.flags & CheckFailed) ? "bad" : "ok", r, s.uart.inverted ? "  bidir" : "");
+        w.add("CRC %s  %s%s", (e.flags & CheckFailed) ? "bad" : "ok", r, s.dshotBidirectional ? "  bidir" : "");
         return;
     }
     case 16: {

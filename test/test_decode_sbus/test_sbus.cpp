@@ -194,6 +194,31 @@ void test_non_inverted() {
     TEST_ASSERT_FALSE(e->flags & (Framing | ParityError));
 }
 
+// The second Detail line names the polarity from the SBUS Idle level row (sbusNormal), not from the
+// UART's own Idle level, which the SBUS row does not change (GitHub #503).
+void test_detail_polarity_follows_sbus_row() {
+    Line line;
+    line.idle();
+    line.bytes(frame(Ref, 0));
+    line.idle();
+    decode(line);
+    const int idx = [] { for (unsigned i = 0; i < result.count(); ++i) if (result.event(i).kind == SbusFrame) return int(i); return -1; }();
+    TEST_ASSERT_TRUE(idx >= 0);
+    result.status = DecodeStatus::Done;
+    result.samples = result.processed = line.points();
+    const struct { uint8_t sbusNormal, uartInverted; const char *word; } cases[] = {
+        {0, 0, "8E2 inv RX"}, {0, 1, "8E2 inv RX"}, {1, 0, "8E2 norm RX"}, {1, 1, "8E2 norm RX"}};
+    for (const auto &c : cases) {
+        Settings s;
+        s.protocol = Protocol::Sbus;
+        s.sbusNormal = c.sbusNormal;
+        s.uart.inverted = c.uartInverted;
+        TableText::Line text;
+        TEST_ASSERT_TRUE(TableText::detail(result, unsigned(idx), s, 6, text));
+        TEST_ASSERT_NOT_NULL_MESSAGE(std::strstr(text, c.word), text);
+    }
+}
+
 void test_two_frames() {
     Line line;
     line.idle();
@@ -256,6 +281,7 @@ int main(int, char **) {
     RUN_TEST(test_sbus2_end_byte);
     RUN_TEST(test_leading_fragment);
     RUN_TEST(test_non_inverted);
+    RUN_TEST(test_detail_polarity_follows_sbus_row);
     RUN_TEST(test_two_frames);
     RUN_TEST(test_cut_frame_partial_channels);
     RUN_TEST(test_idle_gap_resync);
