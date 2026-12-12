@@ -166,9 +166,14 @@ void ModuleOutput::service() {
     // The latest requested state again after a failure; a stopped UART starts anew for it.
     if (recovery_.due(now) && !submit(requested_)) failed(now);
     if (!running_) return;
-    // Completion first: an acknowledge already received in the same pass then counts.
+    // Completion first: an acknowledge already received in the same pass then counts. The ring's head
+    // is read before the epoch and the drain stops there (GitHub #479): every byte below it was stored
+    // before that epoch was read, so its epoch is never newer than the one checked. A byte with a TC
+    // the check did not see (both handled by the interrupt between the two reads) stays in the ring
+    // for the next pass, after its completion, instead of being dropped as stale.
+    const uint8_t head = wire.head.load(std::memory_order_acquire);
     if (onWire_ && wire.epoch != sentEpoch_) { sentEpoch_ = wire.epoch; onWire_ = false; wire.length = 0; link_.sent(now); }
-    for (uint8_t tail = wire.tail.load(std::memory_order_relaxed); tail != wire.head.load(std::memory_order_acquire);) {
+    for (uint8_t tail = wire.tail.load(std::memory_order_relaxed); tail != head;) {
         const Received r = wire.received[tail];
         tail = uint8_t((tail + 1) % (sizeof wire.received / sizeof *wire.received));
         wire.tail.store(tail, std::memory_order_release);
