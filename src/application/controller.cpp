@@ -193,6 +193,10 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         serviceCaptures(now);
         serviceMeterLog(now);
         serviceAwgFiles(now);
+        // Step the decoder before displayData() so a newly published ResultSet is handed to
+        // DecodeTable/DecodeStrip with its matching revision before render() draws (avoids a
+        // one-frame stale-revision flash where DecodeTable::draw() resets c.set to nullptr).
+        if (prefs_.scope.decoder.enabled && !shots_.busy()) serviceDecoder(now);
         if (uiReady_ && !shots_.busy()) {
             const uint32_t start = DWT->CYCCNT;
             displayData(now);
@@ -239,7 +243,6 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
                 if (prefs_.scope.decoder.enabled && data_.frameHosts().demanding(now)) feedDecoder();
                 else data_.skipScopeDisplayFrame();
             }
-            if (prefs_.scope.decoder.enabled) serviceDecoder(now); // After input, USB and the instruments (plan §5.2).
             serviceDecoderCsv(now); // A file being saved: one bounded slice; nothing when none is.
             store(now);
             if (uiReady_) {

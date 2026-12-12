@@ -976,10 +976,11 @@ void TableText::info(const Settings &s, const ResultSet *shown, const ResultSet 
             const char *name = level >= 3 && w.priority == Must ? w.brief : w.name;
             const unsigned long k = w.count;
             if (!w.counted || (quality && level >= 2)) std::snprintf(w.text, sizeof w.text, "%s", name);
-            else if (w.percent) std::snprintf(w.text, sizeof w.text, "%s%lu%%", name, k);
+            else if (w.percent) std::snprintf(w.text, sizeof w.text, "%s%3lu%%", name, k);
             else if (quality && level == 1 && k > 99) std::snprintf(w.text, sizeof w.text, "%s99+", name);
-            else if (w.name[0] == 'r') std::snprintf(w.text, sizeof w.text, "%lu.%lur/s", k / 10, k % 10);
-            else if (w.name[0] == 'e' || w.name[0] == 'a') std::snprintf(w.text, sizeof w.text, w.name[0] == 'e' ? "%luev" : "age%lus", k);
+            else if (w.name[0] == 'r') std::snprintf(w.text, sizeof w.text, k < 1000 ? "%2lu.%lur/s" : "%lu.%lur/s", k / 10, k % 10);
+            else if (w.name[0] == 'e') std::snprintf(w.text, sizeof w.text, k < 1000 ? "%3luev" : "%luev", k);
+            else if (w.name[0] == 'a') std::snprintf(w.text, sizeof w.text, k < 100 ? "age%2lus" : "age%lus", k);
             else std::snprintf(w.text, sizeof w.text, "%s%lu", name, k);
         }
     };
