@@ -129,37 +129,31 @@ void MeterScreen::layout(bool analog) {
         host_.buttons(analogSpans_[unsigned(AnalogBlock::Buttons)].y);
     } else {
         // With MIN/MAX/AVG and the bar (or the trend) the blocks keep their fixed rows. Otherwise the
-        // measurements block holds only what is shown and the free rows are equal gaps: above the
-        // sign row, between the digits and the measurements, below them (two when nothing is shown).
+        // measurements block holds only what is shown, directly above the keys, and the reading block
+        // takes every freed row: removing the bar moves the digits down instead of leaving a hole
+        // below them (GitHub #242). The rows above the digits are larger than those below, so the
+        // reading sits low in the space the bar left.
         const bool full = statistics_ && (bar_ || trend_);
         int top = -1, digits = 0; // The reading's top inside its block (-1: centred) and its digit size.
-        int centred = 0; // Nothing below the reading: centre() uses only these rows of its block (0: all).
         if (full) ScreenLayout::digital(digital_, statistics_, bar_, digitalSpans_);
         else {
             using L = ScreenLayout;
-            const int content = statistics_ ? MeterSummary::StatisticsRows : bar_ ? MeterBar::Rows : 0;
-            // The block's rows above its content (MIN/MAX/AVG still Lowered within the gap).
-            const int lead = statistics_ ? MeterSummary::NameY - MeterSummary::Lowered : 0;
+            // MIN/MAX/AVG's row includes its blank row above (NameY); the bar starts at its block's top.
+            const int content = statistics_ ? MeterSummary::NameY + MeterSummary::StatisticsRows : bar_ ? MeterBar::Rows : 0;
+            // MIN/MAX/AVG or the bar keeps MinGap above the keys.
+            const int measurements = content ? content + MinGap : 0;
             // The reading's rows: the sign row, the digits, the AC frequency's row under them.
             const int extra = L::SignRow + L::SecondaryRow;
-            const int gaps = content ? 3 : 2, room = L::Body - L::ButtonsHeight - content;
+            const int room = L::Body - L::ButtonsHeight - measurements;
             digits = L::Digits;
             for (int size : {L::LargeDigits, 72})
-                if (room - extra - size >= gaps * MinGap) { digits = size; break; }
-            const int gap = std::max(0, (room - extra - digits) / gaps);
-            const int readingRows = content ? gap + extra + digits + gap - lead : room;
-            const int heights[] = {readingRows, content ? L::Body - L::ButtonsHeight - readingRows : 0, L::ButtonsHeight};
+                if (room - extra - size >= 2 * MinGap) { digits = size; break; }
+            top = std::max(0, room - extra - digits) * 2 / 3;
+            const int heights[] = {room, measurements, L::ButtonsHeight};
             L::stack(digital_, heights, digitalSpans_);
-            top = gap;
-            // With nothing shown the digits stay as far under the sign as with MIN/MAX/AVG alone (the
-            // Statistics display): centred in that display's reading rows, from this sign row.
-            if (!content) {
-                const int below = std::max(0, (L::Body - L::ButtonsHeight - MeterSummary::StatisticsRows - extra - digits) / 3);
-                centred = gap + extra + digits + below - (MeterSummary::NameY - MeterSummary::Lowered);
-            }
         }
         const auto &body = digitalSpans_[unsigned(DigitalBlock::Reading)], &meter = digitalSpans_[unsigned(DigitalBlock::Measurements)];
-        readingBottom_ = body.y + (centred ? centred : body.height); // centre(): the digits between the sign row and here.
+        readingBottom_ = body.y + body.height; // centre(): the digits between the sign row and here.
         digits_ = digits ? digits : ScreenLayout::digitsFor(body.height - ScreenLayout::SecondaryRow);
         const int grown = digits_ - ScreenLayout::Digits;
         // Centred in its block over the AC frequency's row.
