@@ -108,6 +108,6 @@ void Painter::traces() {
     if (model_.hasReference())
         text("REF", model_.viewport().width - 28, 3, palette_.reference, 28);
     if (o.averaging > 1)
-        text("AVG", 8, model_.viewport().height - 14, palette_.readout, 30);
+        text("AVG", 8, model_.viewport().height - 14 - bottomInset_, palette_.readout, 30);
 }
 } // namespace openosc::plot

@@ -17,13 +17,13 @@ void Painter::scales() {
             if (Format::quantity(scale.perDivision, scale.unit, value, sizeof value)) {
                 const unsigned slot = palette_.view.slot(c); // The on-screen CH1 left, CH2 beside it.
                 std::snprintf(label, sizeof label, "%u %s %s", slot + 1, DisplayScale::coupling(m.channels[c]), value);
-                text(label, 4 + int(slot) * 90, view.height - 14, palette_.channel(c), 90);
+                text(label, 4 + int(slot) * 90, view.height - 14 - bottomInset_, palette_.channel(c), 90);
             }
         }
     if ((o.mode == Mode::Time || o.mode == Mode::SpectrumOverlay) &&
         Format::quantity(DisplayScale::secondsPerDivision(view, m), "s", value, sizeof value)) {
         std::snprintf(label, sizeof label, "%s/div", value);
-        text(label, view.width - 98, view.height - 14, palette_.readout, 96);
+        text(label, view.width - 98, view.height - 14 - bottomInset_, palette_.readout, 96);
     }
 }
 } // namespace openosc::plot
