@@ -26,7 +26,8 @@ LV_FONT_DECLARE(openosc_segment_64);
 LV_FONT_DECLARE(openosc_segment_72);
 LV_FONT_DECLARE(openosc_segment_80);
 // The localized faces' fallbacks (scripts/build_fonts.py): the ideographs of locales/*.json at each
-// text size, the menus' down arrow before them at 12 px, and the Hangul syllables after them.
+// text size, the menus' down arrow before them at 12 px, and the Hangul syllables and the Arabic
+// presentation forms (scripts/arabic_script.py) after them.
 LV_FONT_DECLARE(openosc_arrows_12);
 LV_FONT_DECLARE(openosc_cjk_12);
 LV_FONT_DECLARE(openosc_cjk_14);
@@ -34,4 +35,7 @@ LV_FONT_DECLARE(openosc_cjk_24);
 LV_FONT_DECLARE(openosc_hangul_12);
 LV_FONT_DECLARE(openosc_hangul_14);
 LV_FONT_DECLARE(openosc_hangul_24);
+LV_FONT_DECLARE(openosc_arabic_12);
+LV_FONT_DECLARE(openosc_arabic_14);
+LV_FONT_DECLARE(openosc_arabic_24);
 }

@@ -1,4 +1,5 @@
 #include "openosc/ui/components/meter_trend.hpp"
+#include "openosc/ui/text_direction.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/ui/format/meter.hpp"
@@ -132,7 +133,7 @@ void MeterTrend::drawPlot(lv_event_t *event) {
     }
     // The texts, over the plot (transparent: the curve shows through around them).
     lv_draw_label_dsc_t label;
-    lv_draw_label_dsc_init(&label);
+    ui::TextDirection::init(label);
     label.font = font; label.text_local = 1; // Copied: the buffers change before a deferred draw.
     const auto text = [&](const char *value, int x1, int x2, int y, lv_text_align_t align, uint32_t color) {
         if (!*value) return;

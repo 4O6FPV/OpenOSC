@@ -111,10 +111,10 @@ def faces_of_manifest():
 
 
 def used_characters(locale):
-    used = set(locale.name)
+    used = set(i18n.displayed(locale.name))
     for entry in locale.entries.values():
         for text in entry.variants.values():
-            used.update(text)
+            used.update(i18n.displayed(text))
     return {ord(c) for c in used}
 
 
@@ -124,7 +124,7 @@ def resident_characters(locales=None):
     english = next(locale for locale in locales if locale.code == "en")
     symbols = manifest()["converter"]["default_symbols"]
     return set(range(0x20, 0x7f)) | set(map(ord, symbols)) | used_characters(english) | \
-        {ord(c) for locale in locales for c in locale.name}
+        {ord(c) for locale in locales for c in i18n.displayed(locale.name)}
 
 
 def parse(name, text):

@@ -12,6 +12,7 @@
         {"code": "it", "complete": true},
         {"code": "ko", "complete": true},
         {"code": "nl", "complete": true},
-        {"code": "pl", "complete": true}
+        {"code": "pl", "complete": true},
+        {"code": "fa", "complete": true}
     ]
 }

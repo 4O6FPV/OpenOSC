@@ -1,4 +1,5 @@
 #include "openosc/ui/components/decode_strip.hpp"
+#include "openosc/ui/text_direction.hpp"
 #include "openosc/ui/fonts.hpp"
 #include "openosc/decode/protocols/types.hpp"
 #include <algorithm>
@@ -127,7 +128,7 @@ void DecodeStrip::draw(lv_event_t *event) {
         if (!mark.text) { box(layer, {x1, area.y1, x1, area.y2}, frame, frame, 0); continue; }
         box(layer, {x1, area.y1, x2, area.y2}, strip.background_, frame, 1);
         lv_draw_label_dsc_t text;
-        lv_draw_label_dsc_init(&text);
+        ui::TextDirection::init(text);
         text.font = &openosc_mono_12;
         text.color = mark.error ? strip.warning_ : strip.foreground_;
         text.text = mark.label;
