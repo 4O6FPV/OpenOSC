@@ -1,8 +1,10 @@
 // UART decoder (src/decode/protocols/uart.cpp) on synthetic lines: 1 MS/s, 100 kBd, 10 points a bit.
 #include "openosc/decode/protocols/uart.hpp"
 #include "openosc/decode/settings.hpp"
+#include "openosc/decode/table_history.hpp"
 #include "openosc/decode/table_text.hpp"
 #include <cstring>
+#include <memory>
 #include <unity.h>
 #include <vector>
 
@@ -373,6 +375,96 @@ void test_uart_ascii_formatting_and_settings() {
     TEST_ASSERT_FALSE(s.valid());
 }
 
+namespace {
+// A published RS-485 result of record `sequence`: "1\r\n" when `burst`; triggered on the burst's
+// edge, else an AUTO record (untriggered: another trigger index and fingerprint, GitHub #477 bench).
+void rs485Result(ResultSet &set, uint32_t sequence, bool burst, uint32_t settingsHash = 77, uint32_t generation = 1) {
+    Line line;
+    line.hold(1, 20);
+    if (burst) for (const uint16_t c : {uint16_t('1'), uint16_t('\r'), uint16_t('\n')}) line.character(c, 8, -1, 1);
+    line.hold(1, 20);
+    RecordKey key;
+    key.generation = generation; key.sequence = sequence; key.timestampUs = uint64_t(sequence) * 62500;
+    key.samples = uint32_t(line.levels.size()); key.fingerprint = burst ? 0x0F1738F4u : 0xB745BFA7u; key.valid = true;
+    UartDecoder decoder;
+    TEST_ASSERT_TRUE(decoder.configure(options8N1(), Fs));
+    set.reset(key, settingsHash, Protocol::Rs485);
+    decoder.start(set, line.levels.front());
+    const auto t = line.transitions();
+    decoder.feed(t.data(), unsigned(t.size()), set);
+    decoder.finish(uint32_t(line.levels.size()), set);
+    set.samplesPerSecond = Fs; set.triggered = burst; set.triggerIndex = burst ? 20 * PointsPerBit : 0;
+    set.status = DecodeStatus::Done;
+}
+} // namespace
+// GitHub #477: 1/s "1\r\n" between AUTO records without events. Each published burst adds its row
+// once, labelled "hist" once an empty record is on show; at most 12 rows; a result already on show
+// when the list starts or resumes is not added; other settings, generation or data format restart it.
+void test_rs485_table_history_keeps_sparse_rows() {
+    auto burst = std::make_unique<ResultSet>(), idle = std::make_unique<ResultSet>();
+    TableHistory history;
+    uint32_t revision = 5, sequence = 1;
+    rs485Result(*burst, sequence++, true);
+    history.observe(burst.get(), revision, true); // Already on show: a baseline.
+    TEST_ASSERT_EQUAL_UINT(0, history.rows(revision + 1));
+    rs485Result(*idle, sequence++, false);
+    history.observe(idle.get(), ++revision, true);
+    TEST_ASSERT_EQUAL_UINT(0, history.rows(revision));
+
+    rs485Result(*burst, sequence++, true);
+    const uint8_t before = history.version();
+    history.observe(burst.get(), ++revision, true);
+    TEST_ASSERT_NOT_EQUAL(before, history.version());
+    TEST_ASSERT_EQUAL_UINT(0, history.rows(revision)); // Its own row is the live one.
+    history.observe(burst.get(), revision, true);       // The same publication: once.
+    rs485Result(*idle, sequence++, false);
+    history.observe(idle.get(), ++revision, true);
+    TEST_ASSERT_EQUAL_UINT(1, history.rows(revision));
+    TableText::Line row, live;
+    history.row(0, row);
+    TableText::row(*burst, 0, TableText::unit(*burst), false, live, true);
+    TEST_ASSERT_EQUAL_MEMORY("      hist ", row, TableText::Time + 2); // Never selected, no time of its own.
+    TEST_ASSERT_EQUAL_STRING(live + TableText::Time + 2, row + TableText::Time + 2); // ID, DATA, status as published.
+    TEST_ASSERT_NOT_NULL(std::strstr(row, "1\\r\\n"));
+    history.observe(idle.get(), ++revision, true);   // Records without events: the list stands.
+    TEST_ASSERT_EQUAL_UINT(1, history.rows(revision));
+
+    for (int i = 0; i < 14; ++i) {
+        rs485Result(*burst, sequence++, true);
+        history.observe(burst.get(), ++revision, true);
+        rs485Result(*idle, sequence++, false);
+        history.observe(idle.get(), ++revision, true);
+    }
+    TEST_ASSERT_EQUAL_UINT(TableHistory::Rows, history.rows(revision));
+
+    // HOLD or a trace: paused; the result on show at the resume is not added.
+    history.pause();
+    rs485Result(*burst, sequence++, true);
+    history.observe(burst.get(), ++revision, true);
+    rs485Result(*idle, sequence++, false);
+    history.observe(idle.get(), ++revision, true);
+    TEST_ASSERT_EQUAL_UINT(TableHistory::Rows, history.rows(revision));
+
+    history.observe(idle.get(), revision, false); // Hex: the formatted rows are of another format.
+    TEST_ASSERT_EQUAL_UINT(0, history.rows(revision));
+    rs485Result(*burst, sequence++, true);
+    history.observe(burst.get(), ++revision, false);
+    rs485Result(*idle, sequence++, false, 78); // Other settings.
+    history.observe(idle.get(), ++revision, false);
+    TEST_ASSERT_EQUAL_UINT(0, history.rows(revision));
+    rs485Result(*burst, sequence++, true, 78);
+    history.observe(burst.get(), ++revision, false);
+    history.observe(nullptr, ++revision, false); // A clear (a new source).
+    TEST_ASSERT_EQUAL_UINT(0, history.rows(revision));
+    rs485Result(*burst, sequence++, true, 78, 2);
+    history.observe(burst.get(), ++revision, false);
+    rs485Result(*idle, sequence++, false, 78, 2);
+    history.observe(idle.get(), ++revision, false);
+    TEST_ASSERT_EQUAL_UINT(1, history.rows(revision)); // After a clear, the next result is new.
+    history.row(0, row);
+    TEST_ASSERT_NOT_NULL(std::strstr(row, "31 0D 0A"));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_byte_0x55_8n1);
@@ -392,5 +484,6 @@ int main() {
     RUN_TEST(test_autobaud_well_sampled_is_not_undersampled);
     RUN_TEST(test_autobaud_two_characters_pass_no_rate);
     RUN_TEST(test_uart_ascii_formatting_and_settings);
+    RUN_TEST(test_rs485_table_history_keeps_sparse_rows);
     return UNITY_END();
 }

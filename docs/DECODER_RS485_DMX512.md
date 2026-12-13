@@ -131,6 +131,12 @@ strip label is the START code and the slot count, for example `SC00 512`.
 
 RS-485 shows the UART results: `PE`, `FE`, `BRK`, `?` and so on.
 
+In **Table** during **RUN** with finite captures, RS-485 keeps up to 12 recent rows. Rows
+from earlier captures are marked `hist` and stay visible between bursts. Capture-relative
+times and Detail apply to the current record. **HOLD**, **Roll** and **Split** show the
+current result. For sparse traffic, a Normal trigger on the start-bit edge can help capture
+more of the bursts.
+
 ## CSV and SCPI
 
 - `DEC:PROT?` reports `RS485` or `DMX512`. The CSV protocol names are `rs485` and `dmx512`.

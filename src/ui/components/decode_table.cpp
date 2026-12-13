@@ -30,8 +30,11 @@ void fill(lv_layer_t *layer, const lv_area_t &area, uint32_t color) {
 }
 bool same(const DecodeTable::Content &a, const DecodeTable::Content &b) {
     return a.set == b.set && a.sets == b.sets && a.revision == b.revision && a.selected == b.selected && a.empty == b.empty &&
-           a.settings == b.settings && a.detail == b.detail && a.detailLine == b.detailLine;
+           a.settings == b.settings && a.detail == b.detail && a.detailLine == b.detailLine && a.history == b.history &&
+           a.historyVersion == b.historyVersion;
 }
+// The history's rows above the result's: those of earlier records only.
+unsigned past(const DecodeTable::Content &c) { return c.history && !c.detail ? c.history->rows(c.revision) : 0; }
 } // namespace
 void DecodeTable::create(lv_obj_t *parent) {
     object_ = lv_obj_create(parent);
@@ -60,11 +63,13 @@ void DecodeTable::show(const Content &content, const char *info) {
     if (!next.empty) next.empty = "";
     const unsigned count = next.set ? next.set->count() : 0;
     if (count && next.selected >= count) next.selected = count - 1;
+    // Lines: the history's rows, then the result's events or its one empty line, which keeps the newest in view.
+    const unsigned before = past(next), lines = before + (count ? count : before ? 1 : 0), selected = before + next.selected;
     unsigned first = first_;
-    if (next.selected < first) first = next.selected;
+    if (selected < first) first = selected;
     const unsigned rows = rows_.events;
-    if (rows && next.selected >= first + rows) first = next.selected - rows + 1;
-    if (first + rows > count) first = count > rows ? count - rows : 0;
+    if (rows && selected >= first + rows) first = selected - rows + 1;
+    if (first + rows > lines) first = lines > rows ? lines - rows : 0;
     if (std::strcmp(info_, info ? info : "")) { // Only its row: the info row, or Split's title.
         std::snprintf(info_, sizeof info_, "%s", info ? info : "");
         lv_area_t area;
@@ -113,13 +118,17 @@ void DecodeTable::draw(lv_event_t *event) {
         return;
     }
     if (rows.info) text(layer, line, table.muted_, left, header, right);
-    const unsigned count = c.set ? c.set->count() : 0;
+    const unsigned count = c.set ? c.set->count() : 0, before = past(c);
+    for (unsigned r = 0; r < rows.events && table.first_ + r < before; ++r) { // Earlier records: "hist", never selected.
+        c.history->row(table.first_ + r, line);
+        text(layer, line, table.muted_, left, row(r), right);
+    }
     if (!count) {
-        text(layer, c.empty, table.muted_, left, row(0), right);
+        if (table.first_ <= before && before - table.first_ < rows.events) text(layer, c.empty, table.muted_, left, row(before - table.first_), right);
         return;
     }
-    for (unsigned r = 0; r < rows.events && table.first_ + r < count; ++r) {
-        const unsigned index = table.first_ + r;
+    for (unsigned r = before > table.first_ ? before - table.first_ : 0; r < rows.events && table.first_ + r < before + count; ++r) {
+        const unsigned index = table.first_ + r - before;
         const bool selected = index == c.selected;
         const int y = row(r);
         const auto &e = c.set->event(index);

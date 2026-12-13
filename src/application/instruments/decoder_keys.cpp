@@ -1,14 +1,27 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/decode/table_history.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <new>
 
 // The protocol decoder on the Scope (docs/SCOPE_PROTOCOL_DECODERS_PLAN.md §4.4): its settings
 // panel, the keys of its own screens (Split, Decoder only) and what the view shows of the job.
 namespace openosc {
+namespace {
+// The live RS-485 Table's rows of earlier records (GitHub #477), in the decoder's ITCM workspace (NOLOAD,
+// built on first use): the controller, the DTCM stack and the full SRAM4 of the ZT703S keep their size.
+static_assert(sizeof(decoding::TableHistory) <= 400);
+alignas(decoding::TableHistory) uint8_t historyStorage[sizeof(decoding::TableHistory)] __attribute__((section(".decode_workspace"), used));
+decoding::TableHistory &tableHistory() {
+    static bool initialized = false;
+    if (!initialized) { new (historyStorage) decoding::TableHistory(); initialized = true; }
+    return *reinterpret_cast<decoding::TableHistory *>(historyStorage);
+}
+} // namespace
 bool ApplicationController::decoderScreen() const {
     return uiReady_ && state_.mode == MeasurementMode::Oscilloscope && !state_.settingsOpen && panel_ == Panel::None &&
            prefs_.scope.decoder.enabled && prefs_.scope.decoder.view != decoding::View::Annotations;
@@ -274,7 +287,7 @@ void ApplicationController::showDecoder(uint32_t now) {
         if (std::strcmp(hint, decoderEditor_.baudHint())) { decoderSummary(); view_.properties(decoderEditor_, navigator_); }
     }
     if (!settings.enabled) { // Off: the view is told once (F4, Protocol Off), then nothing a pass.
-        if (view_.decoderShown()) view_.decoder(false, settings.view);
+        if (view_.decoderShown()) { view_.decoder(false, settings.view); tableHistory().clear(); }
         decoderDetail_ = false;
         return;
     }
@@ -294,8 +307,17 @@ void ApplicationController::showDecoder(uint32_t now) {
     // Avoid flashing "DEC xx%" on the info line during fast continuous Roll/Run refreshes (< 300 ms).
     const auto *building = (shown && counters.age && counters.ageMs < 300) ? nullptr : decoder_.decoding();
     decoding::TableText::info(decoder_.settings(), shown, building, counters, info);
+    // GitHub #477: the live RS-485 Table (RUN, no trace, no Roll) lists the rows of earlier records above the newest
+    // result. HOLD and the traced views show the record's own result only, and resume without the result then on show.
+    auto &history = tableHistory();
+    const bool listed = settings.protocol == decoding::Protocol::Rs485 && !data_.scopeRequest().rolling();
+    const bool live = listed && settings.view == decoding::View::Table && !view_.traceDrawn() && !data_.scopeHeld();
+    if (!listed) history.clear();
+    else if (!live) history.pause();
+    else history.observe(results.published(), results.revision(), decoder_.settings().uart.ascii);
     ui::DecodeTable::Content table;
     table.set = shown; table.sets = &results; table.revision = results.revision(); table.selected = decoderRow_;
+    table.history = live ? &history : nullptr; table.historyVersion = history.version();
     table.empty = tr(decoding::TableText::empty(shown, decoder_.running()));
     table.settings = &decoder_.settings(); table.detail = decoderDetail_; table.detailLine = decoderLine_;
     view_.decoderResults(table, info, view_.traceDrawn() ? shown : nullptr);

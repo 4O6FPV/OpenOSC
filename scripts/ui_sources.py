@@ -30,7 +30,7 @@ RESULTS = ["src/decode/result.cpp"]
 def decoder(root):
     """The decoder table and the protocol implementations its formatting can call."""
     protocols = Path(root) / "src/decode/protocols"
-    return ["src/decode/settings.cpp", "src/decode/table_text.cpp", *sorted(protocols.glob("*.cpp"))]
+    return ["src/decode/settings.cpp", "src/decode/table_history.cpp", "src/decode/table_text.cpp", *sorted(protocols.glob("*.cpp"))]
 
 
 def ui(root):
