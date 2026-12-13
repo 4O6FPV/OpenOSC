@@ -54,6 +54,7 @@ public:
     void clearReference();
     void clearHistory();
     void inlineScales(bool enabled) { inlineScales_ = enabled; }
+    void bottomInset(uint8_t height);
     // The plot inside the object (PlotFrame margins), in screen coordinates.
     lv_area_t plotArea() const;
     // Columns reduced ahead of the projection (ColumnCache); used when they match the frame.
@@ -78,6 +79,7 @@ private:
     bool pulsing_ = false; // A pulse in progress since pulseAt_.
     plot::TriggerMark triggerMark_;
     bool held_ = false, inlineScales_ = true;
+    uint8_t bottomInset_ = 0;
     const plot::ColumnCache *cache_ = nullptr;
 };
 } // namespace openosc

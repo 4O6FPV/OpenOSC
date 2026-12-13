@@ -159,7 +159,19 @@ void ModuleOutput::requestOff() {
 void ModuleOutput::reference(bool allowed) {
     if (allowed == reference_) return;
     reference_ = allowed;
-    if (!requested_) requestOff(); // While ON the user's waveform plays; its OFF takes this choice.
+    // After the DMM cut power, powered() sends one frame with the latest policy after startup.
+    if (!requested_ && power_ == Power::Ready) requestOff();
+}
+void ModuleOutput::powered(uint32_t now) {
+    if (power_ == Power::Ready) return;
+    if (power_ == Power::Off) {
+        power_ = Power::Starting;
+        poweredAt_ = uint16_t(now);
+        return;
+    }
+    if (uint16_t(now - poweredAt_) < BootMs) return;
+    power_ = Power::Ready;
+    if (!requested_) requestOff();
 }
 void ModuleOutput::service() {
     const uint32_t now = Board::milliseconds();

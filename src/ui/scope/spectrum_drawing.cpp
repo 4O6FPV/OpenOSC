@@ -9,6 +9,20 @@
 #include <cstdio>
 
 namespace openosc::plot {
+namespace {
+__attribute__((noinline)) void drawScaledSpectrum(lv_layer_t *layer, const lv_area_t &area, const Trace &fft,
+                                                  unsigned width, int fromHeight, int toHeight, uint32_t color,
+                                                  Statistics &statistics) {
+    const int fromSpan = fromHeight - 1, toSpan = toHeight - 1;
+    Path path(layer, area, color, LV_OPA_COVER, 1, statistics);
+    for (unsigned x = 0; x < width; ++x) {
+        const int y = fft.columns[x].last;
+        if (y == Missing) path.gap();
+        else path.vertex(x, (y * toSpan + fromSpan / 2) / fromSpan);
+    }
+}
+} // namespace
+
 void Painter::unavailable() {
     const int width=model_.viewport().width,height=model_.viewport().height;
     const auto policy=ui::TextPolicy::faces(ui::Elements::font(12),ui::Elements::font(11));
@@ -39,10 +53,18 @@ int Painter::spectrumCaption(const char *prefix, char *label, size_t capacity, i
 void Painter::spectrum() {
     const auto &result=model_.spectrum();
     const auto &options=model_.options().spectrum;
-    const int width=model_.viewport().width,height=model_.viewport().height;
+    const bool overlay = model_.options().mode == Mode::SpectrumOverlay;
+    const int width = model_.viewport().width, fullHeight = model_.viewport().height;
+    const int height = fullHeight - (overlay ? bottomInset_ : 0);
     if (!result.valid) { unavailable(); return; }
     const auto color=palette_.channel(options.channel);
-    trace(model_.storage().fft,model_.options().mode==Mode::SpectrumOverlay ? palette_.math : color,255,1,Style::Vectors);
+    const uint32_t traceClr = overlay ? palette_.math : color;
+    if (height > 1 && height < fullHeight) {
+        if (model_.storage().fft.enabled)
+            drawScaledSpectrum(layer_, area_, model_.storage().fft, width, fullHeight, height, traceClr, model_.statistics());
+    } else {
+        trace(model_.storage().fft, traceClr, 255, 1, Style::Vectors);
+    }
     if (width<140 || height-noteHeight_<60) return;
     char label[64],value[32];
     unsigned labelSize=12;
