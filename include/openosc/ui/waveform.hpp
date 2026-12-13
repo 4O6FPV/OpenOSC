@@ -69,6 +69,8 @@ private:
     void placeLabels();
     void sizeNote();
     void triggerMark(plot::TriggerMark mark); // Repaints the right margin when it changes.
+    // A waterfall's new rows and its sweep marker alone (GitHub #571); false: repaint everything.
+    bool invalidateRows(const plot::WaterfallHistory::Change &change);
     lv_obj_t *object_ = nullptr, *note_ = nullptr, *counter_ = nullptr;
     plot::Model model_;
     plot::Palette palette_;

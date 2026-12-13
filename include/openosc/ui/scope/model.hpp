@@ -4,6 +4,7 @@
 #include "openosc/ui/scope/adaptive_choice.hpp"
 #include "openosc/ui/scope/viewport.hpp"
 #include "openosc/ui/scope/persistence.hpp"
+#include "openosc/ui/scope/waterfall.hpp"
 #include "openosc/acquisition/analysis.hpp"
 
 namespace openosc::plot {
@@ -111,6 +112,7 @@ public:
         return axes_[unsigned(triggerChannel_)].pixel(int32_t(triggerLevel_ * 256)) + positionOffset(unsigned(triggerChannel_));
     }
     scope::Channel triggerChannel() const { return triggerChannel_; }
+    double triggerLevel() const { return triggerLevel_; } // In the shown record's codes (trigger()).
     const scope::SpectrumResult &spectrum() const { return spectrum_.result; }
     // The shown FFT magnitudes in codes, bins 0 .. spectrum().bins - 1 at spectrum().binHz each: the
     // power mean of spectrum().averaged frames (GitHub #335).
@@ -126,6 +128,11 @@ public:
         return options_.spectrum.thd && spectrumCurrent() ? spectrumThd_ : scope::SpectrumThd{};
     }
     double spectrumFrequency(unsigned permille) const;
+    // The FFT waterfall's rows (GitHub #571) in the persistence bitmap, which that view borrows.
+    // Model keeps no state of its own for them (its size is the stack budget's).
+    WaterfallHistory waterfall() const { return {storage_.persistence.bytes(), storage_.persistence.byteCount()}; }
+    // The waterfall's rows changed since the last call (whole in another view), for the repaint.
+    WaterfallHistory::Change takeWaterfallRows();
 
 private:
     int64_t triggerPosition() const { // The Q16 record position triggerX marks.

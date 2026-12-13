@@ -1601,6 +1601,10 @@
         "controls_rendering": "Capture rendering",
         "controls_history": "History",
         "controls_fft": "FFT",
+        "controls_waterfall": {
+            "full": "Waterfall",
+            "note": "Scope view: the FFT over time, one row per record (GitHub #571)"
+        },
         "controls_counter": "Frequency counter",
         "controls_section": "Section",
         "controls_trace": "Trace",

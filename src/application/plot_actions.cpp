@@ -94,7 +94,7 @@ bool ApplicationController::applyDisplay(unsigned row, uint32_t now, const MenuR
         plotControls_.options.spectrum.channel ^= 1;
     if (remote && plot::XyMode::crossed(widget.options().mode, plotControls_.options.mode)) remote->releaseCapture();
     if (!changePlotMode(plotControls_.options,widget.options().mode,now)) return refuse(tr(TextId::MsgFinishDataTransferFirst));
-    if (row == plot::Controls::FftSource && plotControls_.options.mode == plot::Mode::Spectrum) {
+    if (row == plot::Controls::FftSource && plotControls_.options.spectrumOnly()) {
         plotControls_.channel = plotControls_.options.spectrum.channel;
         plotControls_.options.cursors.channel = plotControls_.channel;
     }

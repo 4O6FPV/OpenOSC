@@ -84,8 +84,13 @@ void WaveformWidget::held(bool value) {
     held_ = value;
 }
 void WaveformWidget::trigger(scope::Channel channel, double codes) {
+    const auto channelBefore = model_.triggerChannel();
+    const double levelBefore = model_.triggerLevel();
     model_.trigger(channel, codes);
-    if (object_)
+    // The controller passes the level with every frame. The FFT views draw no trigger marker, so only
+    // a change repaints them, and a waterfall row repaints its band alone (GitHub #571).
+    const bool moved = model_.triggerChannel() != channelBefore || model_.triggerLevel() != levelBefore;
+    if (object_ && (moved || !model_.options().spectrumOnly()))
         lv_obj_invalidate(object_);
 }
 bool WaveformWidget::cursorLines(const plot::CursorOptions &cursors) {
@@ -166,8 +171,25 @@ void WaveformWidget::setFrame(const scope::FrameView &frame) {
     model_.project(frame, plot::PlotFrame::plotWidth(lv_obj_get_width(object_)),
                    plot::PlotFrame::plotHeight(lv_obj_get_height(object_)),
                    held_ ? frozenAt_ : lv_tick_get(), held_ ? nullptr : cache_);
+    const auto rows = model_.takeWaterfallRows();
     if (dirty || model_.needsFrame() || before != model_.statistics().projections)
-        lv_obj_invalidate(object_);
+        if (dirty || !invalidateRows(rows)) lv_obj_invalidate(object_);
+}
+bool WaveformWidget::invalidateRows(const plot::WaterfallHistory::Change &change) {
+    if (change.whole || !change.rows) return false;
+    const unsigned height = model_.waterfall().height();
+    if (change.first >= height) return false;
+    // The new rows and the marker below them: at most two runs, as the sweep wraps to the top.
+    const auto plot = plotArea();
+    unsigned first = change.first, left = std::min<unsigned>(change.rows + 1U, height);
+    while (left) {
+        const unsigned run = std::min(left, height - first);
+        lv_area_t area{plot.x1, int32_t(plot.y1 + first), plot.x2, int32_t(plot.y1 + first + run - 1)};
+        lv_obj_invalidate_area(object_, &area);
+        left -= run;
+        first = 0;
+    }
+    return true;
 }
 void WaveformWidget::service(uint32_t now) {
     if (pulsing_) { // Its beats: one margin repaint each, none once it ends.

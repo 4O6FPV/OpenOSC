@@ -1227,6 +1227,7 @@
     "controls_rendering": "수집 표시",
     "controls_history": "이력",
     "controls_fft": "FFT",
+    "controls_waterfall": "워터폴",
     "controls_counter": "주파수 카운터",
     "controls_section": "구간",
     "controls_trace": "트레이스",

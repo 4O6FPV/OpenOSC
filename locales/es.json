@@ -2007,6 +2007,7 @@
         },
         "controls_history": "Historial",
         "controls_fft": "FFT",
+        "controls_waterfall": "Cascada",
         "controls_counter": {
             "full": "Frecuencímetro",
             "short": "Frecuenc."

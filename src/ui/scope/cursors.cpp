@@ -4,7 +4,8 @@
 namespace openosc::plot {
 CursorReadout Model::cursors() const {
     CursorReadout out;
-    if (!valid_ || options_.mode == Mode::XY) // X-Y has no time axis, and its two axes are two channels.
+    // X-Y has no time axis, and its two axes are two channels. The waterfall has no cursors.
+    if (!valid_ || options_.mode == Mode::XY || options_.mode == Mode::Waterfall)
         return out;
     const auto &cursor = options_.cursors;
     if (options_.mode==Mode::Spectrum) {

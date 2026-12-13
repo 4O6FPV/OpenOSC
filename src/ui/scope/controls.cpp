@@ -68,7 +68,7 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
         cursor.channel = channel;
         break;
     case View:
-        options.mode = Mode((unsigned(options.mode) + 4 + direction) % 4);
+        options.mode = Mode((unsigned(options.mode) + choices(View) + direction) % choices(View));
         break;
     case FftWindow: options.spectrum.window=scope::SpectrumWindow((unsigned(options.spectrum.window)+4+direction)%4); break;
     case FftScale: options.spectrum.scale=scope::SpectrumScale((unsigned(options.spectrum.scale)+1)%2); break;

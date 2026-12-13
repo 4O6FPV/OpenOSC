@@ -1,5 +1,5 @@
 // The main screens in every language of locales/languages.json, drawn by the real views
-// (scripts/test_ui_screens.py builds and runs this): Scope with a record, its FFT and Trigger panel,
+// (scripts/test_ui_screens.py builds and runs this): Scope with a record, its FFT, FFT waterfall and Trigger panel,
 // the DMM digital, analog and live trend, the generator and its Wave panel, the Bode plot, results and table, the
 // decoder's panel, table and strip with decoded events, and a long notice.
 // Gate for each language: no critical overflow (a setting, value, reading, state or warning that does
@@ -20,6 +20,8 @@
 #include "openosc/ui/editors/meter_voltage_warning_properties.hpp"
 #include "openosc/ui/editors/trigger_editor.hpp"
 #include "openosc/ui/screens/meter_screen.hpp"
+#include "openosc/ui/scope/controls.hpp"
+#include "src/display/lv_display_private.h" // The display's invalidated areas (the waterfall's repaint).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -425,6 +427,102 @@ bool generatorStates(ApplicationView &view, const Theme &theme) {
     if (ok) std::puts("Generator state: localized badge and Output card, including communication and hardware status");
     return ok;
 }
+// The FFT waterfall (GitHub #571) through the real Scope view: one row per record and none for a repaint
+// or a held repaint; a new row repaints its band and the sweep marker only; the waterfall's own settings
+// and another frequency axis clear it, a trace's settings keep it; rows are drawn from its palette; the
+// trails it borrowed are zero again in Y-T.
+bool waterfallView(ApplicationView &view, lv_display_t *display, const Theme &theme, scope::FrameMetadata m,
+                   const uint16_t *const *banks, unsigned samples) {
+    bool ok = true;
+    const auto fail = [&](const char *what) { std::printf("Waterfall FAILED: %s\n", what); ok = false; };
+    view.build(theme);
+    view.measurement(ApplicationState{});
+    auto &widget = view.waveform();
+    const auto &model = widget.model();
+    const auto record = [&](uint32_t sequence, bool held) {
+        m.sequence = sequence;
+        widget.trigger(scope::Channel::Ch1, 12); // The controller passes the level with every frame (showTrigger).
+        view.capture(scope::FrameView(m, banks, samples), held, 0, DataStatus::Ok);
+        return model.waterfall().count();
+    };
+    auto options = widget.options();
+    options.persistenceMs = plot::InfinitePersistence; // Y-T trails first, in the bitmap the waterfall borrows.
+    widget.configure(options);
+    record(1, false);
+    if (!model.storage().persistence.hasPixels()) fail("Y-T drew no trail");
+    plot::Controls controls;
+    controls.options = options;
+    controls.adjust(plot::Controls::View, -1); // Y-T steps back to the last view.
+    char name[32];
+    controls.choiceName(plot::Controls::View, controls.choice(plot::Controls::View), name, sizeof name);
+    if (controls.options.mode != plot::Mode::Waterfall || controls.choices(plot::Controls::View) != 5 ||
+        std::strcmp(name, tr(TextId::ControlsWaterfall)) != 0)
+        fail("View does not list Waterfall last");
+    options = controls.options;
+    widget.configure(options);
+    if (record(1, false) != 1 || model.storage().persistence.hasPixels()) fail("the shown record did not make the first row");
+    if (record(2, false) != 2 || record(2, false) != 2) fail("a record added no row, or a repaint added one");
+    const auto plot = widget.plotArea();
+    const unsigned first = model.waterfall().head();
+    lv_refr_now(display);
+    if (record(3, false) != 3) fail("the third record added no row");
+    bool repainted = false;
+    for (uint32_t i = 0; i < display->inv_p; ++i) {
+        const auto &a = display->inv_areas[i];
+        if (a.x2 < plot.x1 || a.x1 > plot.x2 || a.y2 < plot.y1 || a.y1 > plot.y2) continue;
+        repainted = true;
+        if (a.y1 < plot.y1 + int(first) || a.y2 > plot.y1 + int(first) + 1) fail("a new row repainted more than its band and the marker");
+    }
+    if (!repainted) fail("a new row repainted nothing");
+    lv_obj_invalidate(lv_screen_active());
+    lv_refr_now(display);
+    // The 16 kHz tone at 1 kHz bins, 300 columns over 1024 bins: a bright column near x = 5, a dark floor.
+    const uint8_t *row = model.waterfall().row(0);
+    const unsigned width = model.viewport().width;
+    const auto peak = row ? std::max_element(row, row + width) - row : -1;
+    if (!row || peak < 3 || peak > 7 || row[peak] < 48 || row[width / 2] > 8) fail("the first row's levels do not show the tone");
+    bool palette = true;
+    for (unsigned x = 0; row && x < width; ++x)
+        palette &= front[(plot.y1) * 320 + plot.x1 + int(x)] == plot::WaterfallPalette[row[x]];
+    if (!palette) fail("the first row is not drawn from the palette");
+    const auto readout = widget.palette().readout;
+    const uint16_t ink = uint16_t(((readout >> 8) & 0xf800) | ((readout >> 5) & 0x07e0) | ((readout >> 3) & 0x001f));
+    if (front[(plot.y1 + int(model.waterfall().head())) * 320 + plot.x1 + int(width / 2)] != ink) fail("no sweep marker under the newest row");
+    // A trace's scale keeps the rows; the waterfall's zoom and grid shape clear them, and the shown record
+    // makes the first row again.
+    options.channels[1].gainPercent = 200;
+    widget.configure(options);
+    if (record(3, false) != 3) fail("a CH2 gain change cleared the rows");
+    options.zoom = 2;
+    widget.configure(options);
+    if (record(3, false) != 1) fail("zoom kept rows of another frequency axis");
+    options.squareGrid = true;
+    widget.configure(options);
+    if (record(3, false) != 1 || model.waterfall().width() != model.viewport().width) fail("the square grid kept the old rows");
+    // The analog gain changes the meaning of the levels even with the same frequency bins.
+    record(4, false);
+    const double spacing = model.spectrum().binHz;
+    m.channels[0].millivoltsPerDivision *= 2;
+    m.channels[0].voltsPerCode *= 2;
+    if (record(5, false) != 1 || model.spectrum().binHz != spacing)
+        fail("another input range with the same bins kept the old rows");
+    // Another sample rate is another axis: its first record starts again.
+    record(6, false);
+    m.samplesPerSecond = {1024000, 1};
+    if (record(7, false) != 1) fail("another sample rate kept the rows");
+    // HOLD: a held repaint adds nothing; a Single (a new held record) adds its row.
+    if (record(8, false) != 2 || record(8, true) != 2 || record(9, true) != 3) fail("HOLD added a row or Single did not");
+    widget.clearHistory();
+    if (model.waterfall().count() || record(10, false) != 1) fail("Clear kept rows");
+    // Back to Y-T: the borrowed bitmap is zero before any trail.
+    options.mode = plot::Mode::Time;
+    widget.configure(options);
+    const auto &bitmap = model.storage().persistence;
+    if (std::any_of(bitmap.bytes(), bitmap.bytes() + bitmap.byteCount(), [](uint8_t b) { return b != 0; }))
+        fail("Y-T inherited waterfall bytes");
+    if (ok) std::puts("Waterfall: a row a record, band repaints, palette, clears on its own settings and axis, HOLD, Y-T trails clean");
+    return ok;
+}
 } // namespace
 
 int main(int argc, char **argv) {
@@ -529,6 +627,7 @@ int main(int argc, char **argv) {
         }
         std::puts("Auto HD/Peak: a clean Single after a noisy RUN shows aHD, graded and not, after a repaint too");
     }
+    if (!waterfallView(view, display, theme, metadata, banks, Samples)) return 1;
     if (!meterPalettes(view, display, theme)) return 1;
     if (!generatorStates(view, theme)) return 1;
     auto *report = std::fopen((directory + "/report.tsv").c_str(), "w");
@@ -635,6 +734,16 @@ int main(int argc, char **argv) {
         }
         shot(display);
         view.decoder(false, decoding::View::Split);
+        // The FFT waterfall with a sweep of rows, its frequency strip and the Analyze card's view name.
+        fresh();
+        begin("scope-waterfall");
+        view.measurement(state);
+        auto waterfall = view.waveform().options();
+        waterfall.mode = plot::Mode::Waterfall;
+        view.waveform().configure(waterfall);
+        auto rows = metadata;
+        for (unsigned i = 0; i < 40; ++i, ++rows.sequence) view.capture(scope::FrameView(rows, banks, Samples), false, 0, DataStatus::Ok);
+        shot(display);
         // The decoder over the record: its table and strip, then its panel.
         fresh();
         begin("decoder");

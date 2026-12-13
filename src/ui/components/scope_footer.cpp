@@ -80,7 +80,7 @@ bool ScopeFooter::replan() {
     bool spectrum = false, scales = false;
     if (model_) {
         for (unsigned c = 0; c < 2; ++c) enabled[c] = model_->metadata().channels[c].enabled;
-        spectrum = model_->options().mode == plot::Mode::Spectrum;
+        spectrum = model_->options().spectrumOnly();
         scales = model_->options().showScale;
     } else if (countersValid_) for (unsigned c = 0; c < 2; ++c) enabled[c] = counters_.enabled & (1U << c);
     return pages_.plan(selection_, enabled, spectrum, scales);

@@ -75,7 +75,7 @@ started without a working display, and writes return `-221`.
 
 | Command | Result |
 | --- | --- |
-| `WAV:SPEC?` | The spectrum shown by the scope's FFT or FFT overlay view. The payload begins with `revision,CHANn,bins,binHz,peakHz,voltsPerCode,window,averaged` and LF, followed by `bins` float32 magnitudes in ADC codes, starting at DC. |
+| `WAV:SPEC?` | The spectrum shown by the scope's FFT, FFT overlay or [waterfall](SCOPE_WATERFALL.md) view. The payload begins with `revision,CHANn,bins,binHz,peakHz,voltsPerCode,window,averaged` and LF, followed by `bins` float32 magnitudes in ADC codes, starting at DC. |
 | `BODE:STAT?` | `state,points,measured,sweep`. States are `IDLE`, `RUN`, `DONE`, `STOPPED`, and `FAILED`. The sweep ID starts at zero and changes when a sweep starts, including sweeps started at the instrument. |
 | `BODE:DATA?` | The same status fields and LF, followed by `measured` rows. Each row contains frequency in Hz, gain in dB, and phase in degrees as float32, then the point flags as uint32. |
 

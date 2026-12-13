@@ -1,6 +1,7 @@
 #pragma once
 #include "openosc/ui/scope/options.hpp"
 #include <algorithm>
+#include <cstddef>
 
 namespace openosc::plot {
 // The trails of a finite or infinite persistence and, for a graded channel (GitHub #85), its density
@@ -45,6 +46,12 @@ public:
     // Columns x to x+count-1, a range each: eight columns of a packed word step together, row by row.
     void spans(unsigned channel,unsigned x,const Range *ranges,unsigned count);
     static constexpr unsigned FinitePixelsPerWord=8, InfinitePixelsPerWord=32, FirstLevel=2, TopLevel=15;
+    // The bitmap's bytes, lent to a view that draws no trails and no density (the FFT waterfall,
+    // GitHub #571). Its model keeps the trails empty there, so nothing else writes them; clear()
+    // and resize() zero them, and leaving that view clears them before any trail is drawn.
+    uint8_t *bytes() { return reinterpret_cast<uint8_t *>(words_); }
+    const uint8_t *bytes() const { return reinterpret_cast<const uint8_t *>(words_); }
+    size_t byteCount() const { return sizeof words_; }
 private:
     void group(unsigned channel,unsigned x,const Range *ranges,unsigned count); // Within one packed word.
     void mark(unsigned channel, unsigned x, unsigned y);

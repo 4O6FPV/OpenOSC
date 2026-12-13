@@ -94,7 +94,7 @@ void ScopeScreen::cards() {
         : plot::DisplayScale::channel(selected, framed ? model.options().channels[channel_] : plot::ChannelOptions{});
     if (!mathSelected_ || mathReady) plot::Format::quantity(scaleValue.perDivision, scaleValue.unit, scale, sizeof scale, 3);
     else std::snprintf(scale, sizeof scale, "--");
-    const bool spectrum = widget.options().mode == plot::Mode::Spectrum;
+    const bool spectrum = widget.options().spectrumOnly();
     const double secondsPerDivision = framed && !spectrum
         ? plot::DisplayScale::secondsPerDivision(model.viewport(), shown) : shown.timebaseNs / 1e9;
     plot::Format::quantity(secondsPerDivision, "s", time, sizeof time, 3);
@@ -161,7 +161,8 @@ void ScopeScreen::cards() {
     } else if (focus_ == plot::Focus::Cursor && model.cursorFocus() != plot::CursorLine::None)
         bar.item(3, TextId::CardCursor, plot::CursorControl::lineName(model.cursorFocus(), spectrum));
     else
-        bar.item(3, TextId::CardAnalyze, widget.options().mode == plot::Mode::XY ? TextRef("XY") : spectrum ? TextRef("FFT")
+        bar.item(3, TextId::CardAnalyze, widget.options().mode == plot::Mode::XY ? TextRef("XY")
+                 : widget.options().mode == plot::Mode::Waterfall ? TextRef(TextId::ControlsWaterfall) : spectrum ? TextRef("FFT")
                  : widget.options().mode == plot::Mode::SpectrumOverlay ? TextRef("Y-T+FFT") : TextRef(TextId::AnalyzeDisplay));
     // Selected, each card takes the colour of what it acts on (issue #21): F1 Scale and F2 Position
     // the selected channel's, F3 Trigger the source channel's, F4 Analyze/Cursor neutral.

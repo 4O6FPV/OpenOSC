@@ -484,6 +484,7 @@
     "controls_rendering": "Darstellung der Erfassung",
     "controls_history": "Verlauf",
     "controls_fft": "FFT",
+    "controls_waterfall": "Wasserfall",
     "controls_counter": "Frequenzzähler",
     "controls_section": "Abschnitt",
     "controls_trace": "Kurve",

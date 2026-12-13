@@ -1409,6 +1409,7 @@
         "controls_rendering": "Vykresľovanie snímania",
         "controls_history": "História",
         "controls_fft": "FFT",
+        "controls_waterfall": "Vodopád",
         "controls_counter": "Čítač frekvencie",
         "controls_section": "Sekcia",
         "controls_trace": "Stopa",

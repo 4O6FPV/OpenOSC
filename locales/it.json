@@ -1255,6 +1255,7 @@
         "controls_rendering": "Resa acquisizione",
         "controls_history": "Storico",
         "controls_fft": "FFT",
+        "controls_waterfall": "Cascata",
         "controls_counter": "Contatore di frequenza",
         "controls_section": "Sezione",
         "controls_trace": "Traccia",

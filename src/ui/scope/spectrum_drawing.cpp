@@ -9,37 +9,45 @@
 #include <cstdio>
 
 namespace openosc::plot {
+void Painter::unavailable() {
+    const int width=model_.viewport().width,height=model_.viewport().height;
+    const auto policy=ui::TextPolicy::faces(ui::Elements::font(12),ui::Elements::font(11));
+    const auto message=ui::TextFit::choose(ui::TextCandidates::of(TextId::PlotFftUnavailable),policy,width-8,LabelBox::Height);
+    const int rows = height - noteHeight_;
+    if (message.fits() && rows >= LabelBox::Height)
+        text(message.text,4,noteHeight_ + std::min(18,rows-LabelBox::Height),palette_.readout,message.width+2,true,message.face ? 11 : 12);
+}
+int Painter::spectrumCaption(const char *prefix, char *label, size_t capacity, int room, unsigned &size) const {
+    constexpr const char *windows[]={"Rect","Hann","Hamming","Blackman"};
+    const auto &options=model_.options().spectrum;
+    const unsigned channelNumber=palette_.view.number(options.channel), count=model_.spectrum().count;
+    const char *coupling=DisplayScale::coupling(model_.metadata().channels[options.channel]);
+    std::snprintf(label,capacity,"%sCH%u %s %s N%u",prefix,channelNumber,coupling,windows[unsigned(options.window)],count);
+    // The square plot in a decoder split is narrower than the full FFT caption at 12 px.
+    size=12;
+    int w=ui::Elements::textWidth(label)+2;
+    if (w>room) {
+        size=11;
+        w=ui::Elements::textWidth(label,size)+2;
+        if (w>room) {
+            std::snprintf(label,capacity,"%sCH%u %s N%u",prefix,channelNumber,coupling,count);
+            w=ui::Elements::textWidth(label,size)+2;
+        }
+    }
+    return w<=room ? w : 0;
+}
 void Painter::spectrum() {
     const auto &result=model_.spectrum();
     const auto &options=model_.options().spectrum;
     const int width=model_.viewport().width,height=model_.viewport().height;
-    if (!result.valid) {
-        const auto policy=ui::TextPolicy::faces(ui::Elements::font(12),ui::Elements::font(11));
-        const auto message=ui::TextFit::choose(ui::TextCandidates::of(TextId::PlotFftUnavailable),policy,width-8,LabelBox::Height);
-        const int rows = height - noteHeight_;
-        if (message.fits() && rows >= LabelBox::Height)
-            text(message.text,4,noteHeight_ + std::min(18,rows-LabelBox::Height),palette_.readout,message.width+2,true,message.face ? 11 : 12);
-        return;
-    }
+    if (!result.valid) { unavailable(); return; }
     const auto color=palette_.channel(options.channel);
     trace(model_.storage().fft,model_.options().mode==Mode::SpectrumOverlay ? palette_.math : color,255,1,Style::Vectors);
     if (width<140 || height-noteHeight_<60) return;
-    constexpr const char *windows[]={"Rect","Hann","Hamming","Blackman"};
     char label[64],value[32];
-    const unsigned channelNumber=palette_.view.number(options.channel);
-    const char *coupling=DisplayScale::coupling(model_.metadata().channels[options.channel]);
-    std::snprintf(label,sizeof label,"FFT CH%u %s %s N%u",channelNumber,coupling,windows[unsigned(options.window)],result.count);
-    // The square plot in a decoder split is narrower than the full FFT caption at 12 px.
     unsigned labelSize=12;
-    int w=ui::Elements::textWidth(label)+2;
-    if (w>width-6) {
-        labelSize=11;
-        w=ui::Elements::textWidth(label,labelSize)+2;
-        if (w>width-6) {
-            std::snprintf(label,sizeof label,"FFT CH%u %s N%u",channelNumber,coupling,result.count);
-            w=ui::Elements::textWidth(label,labelSize)+2;
-        }
-    }
+    int w=spectrumCaption("FFT ",label,sizeof label,width-6,labelSize);
+    if (!w) w=ui::Elements::textWidth(label,labelSize)+2; // The short caption, as before.
     char low[24],high[24];
     Format::quantity(model_.spectrumFrequency(0),"Hz",low,sizeof low);
     Format::quantity(model_.spectrumFrequency(1000),"Hz",high,sizeof high);

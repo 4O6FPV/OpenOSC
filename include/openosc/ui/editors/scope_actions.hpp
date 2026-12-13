@@ -14,7 +14,7 @@ public:
                   SaveCsvGz, SaveRawGz, Spectrum, CenterChannels, ResetPan, TriggerMidpoint, Bode, All };
     static constexpr unsigned Count = All;
     explicit ScopeActions(const plot::Options &options = {}) : cursors_(options.cursors),
-          spectrum_(options.mode == plot::Mode::Spectrum || options.mode == plot::Mode::SpectrumOverlay) {}
+          spectrum_(options.showsSpectrum()) {}
     const char *title() const override { return tr(TextId::AnalyzeTitle); }
     unsigned count() const override { return Count; }
     PropertyKind kind(unsigned row) const override {

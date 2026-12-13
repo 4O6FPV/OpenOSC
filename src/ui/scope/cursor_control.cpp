@@ -14,7 +14,7 @@ void step(uint16_t &permille, int pixels, unsigned span) {
 }
 } // namespace
 bool CursorControl::available(const Options &options) {
-    return options.mode != Mode::XY && (options.cursors.time || options.cursors.voltage);
+    return options.mode != Mode::XY && options.mode != Mode::Waterfall && (options.cursors.time || options.cursors.voltage);
 }
 void CursorControl::cycleMode(CursorOptions &c, int direction) {
     const int mode = (int(c.time) | int(c.voltage) << 1) + (direction < 0 ? -1 : 1);

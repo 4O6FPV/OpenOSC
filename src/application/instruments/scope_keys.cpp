@@ -183,7 +183,7 @@ void ApplicationController::followNextCapture() {
     const auto &request = data_.scopeRequest();
     const auto &next = data_.scopeMetadata();
     const auto &current = view_.waveform().options();
-    const bool held = data_.scopeHeld() && model.hasFrame() && current.mode != plot::Mode::Spectrum;
+    const bool held = data_.scopeHeld() && model.hasFrame() && !current.spectrumOnly();
     if (!held && !current.heldTimebaseNs && !current.channels[0].heldMillivoltsAtTip && !current.channels[1].heldMillivoltsAtTip)
         return;
     auto options = current;

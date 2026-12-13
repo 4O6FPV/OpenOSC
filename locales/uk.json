@@ -1498,6 +1498,7 @@
         "controls_rendering": "Побудова кривої",
         "controls_history": "Історія",
         "controls_fft": "FFT",
+        "controls_waterfall": "Водоспад",
         "controls_counter": "Частотомір",
         "controls_section": "Розділ",
         "controls_trace": "Промінь",

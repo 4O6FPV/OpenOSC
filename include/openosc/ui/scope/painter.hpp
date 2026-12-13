@@ -59,6 +59,11 @@ private:
     void density(unsigned channel); // A graded channel's density plane, from its own palette (GitHub #85).
     bool densityShown(unsigned channel) const; // Graded with levels to draw: no trace, no glow over it.
     void spectrum();
+    [[gnu::noinline]] void waterfall(); // The FFT waterfall's rows, sweep marker and frequency strip (GitHub #571).
+    void unavailable(); // The FFT has no result: its note in the plot.
+    // The FFT caption ("FFT CH1 AC Hann N2048", or a shorter one) within `room` pixels where it can be
+    // made to fit: its box width, 0 when even the short caption does not fit; `size` its text size.
+    int spectrumCaption(const char *prefix, char *label, size_t capacity, int room, unsigned &size) const;
     void persistence();
     void markers();
     void cursors();

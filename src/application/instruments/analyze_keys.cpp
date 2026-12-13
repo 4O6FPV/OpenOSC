@@ -19,7 +19,7 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         view_.waveform().cursorLines(cursors); queuePlotSave(now);
         syncCursorFocus();
         if (cursors.time || cursors.voltage) {
-            if (shown.mode == plot::Mode::XY) view_.notify(Tooltip::Unavailable, tr(TextId::MsgCursorsNeedAYTOrFft), now);
+            if (shown.mode == plot::Mode::XY || shown.mode == plot::Mode::Waterfall) view_.notify(Tooltip::Unavailable, tr(TextId::MsgCursorsNeedAYTOrFft), now);
             else enterCursors(now); // The menu stays; the arrows move the cursors once it closes.
         }
         view_.properties(Actions(view_.waveform().options()), navigator_);
@@ -39,7 +39,7 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         // FFT source stay as they are, and nothing is applied (GitHub #17); in FFT the panel's channel
         // is its source, in Y-T+FFT the selected one. Y-T and X-Y become FFT at once, on the selected
         // channel; its fields follow.
-        if (plotControls_.options.mode==plot::Mode::Spectrum) plotControls_.channel=plotControls_.options.spectrum.channel;
+        if (plotControls_.options.spectrumOnly()) plotControls_.channel=plotControls_.options.spectrum.channel;
         else if (plotControls_.options.mode!=plot::Mode::SpectrumOverlay) {
             plotControls_.options.mode=plot::Mode::Spectrum;
             plotControls_.options.spectrum.channel=plotControls_.channel;

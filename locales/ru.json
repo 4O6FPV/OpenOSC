@@ -1441,6 +1441,7 @@
         "controls_rendering": "Отрисовка записи",
         "controls_history": "История",
         "controls_fft": "FFT",
+        "controls_waterfall": "Водопад",
         "controls_counter": "Частотомер",
         "controls_section": "Раздел",
         "controls_trace": "Луч",
