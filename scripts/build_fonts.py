@@ -219,15 +219,20 @@ def generate(m, everything):
 
 
 RANGE = re.compile(r"\.range_start = (\d+), \.range_length = (\d+), \.glyph_id_start = \d+,\s*"
-                   r"\.unicode_list = (\w+|NULL)", re.S)
+                   r"\.unicode_list = (\w+|NULL), \.glyph_id_ofs_list = (\w+|NULL)", re.S)
 
 
 def coverage(path):
     """The code points an lv_font_conv C file has (its cmaps: ranges and sparse lists) and its fallback."""
     text = path.read_text(encoding="utf-8")
     points = set()
-    for start, length, listed in RANGE.findall(text):
+    for start, length, listed, offsets in RANGE.findall(text):
         start, length = int(start), int(length)
+        if listed == "NULL" and offsets != "NULL": # FORMAT0_FULL: offset 0 after the first is a hole.
+            body = re.search(rf"static const uint8_t {offsets}\[\] = \{{(.*?)\}};", text, re.S).group(1)
+            values = [int(x, 0) for x in re.findall(r"0x[0-9a-fA-F]+|\d+", body)]
+            points.update(start + i for i, o in enumerate(values) if i == 0 or o)
+            continue
         if listed == "NULL":
             points.update(range(start, start + length))
             continue
