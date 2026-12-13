@@ -728,7 +728,7 @@
             "full": "شبکه"
         },
         "companion_network_signal": {
-            "full": "{security} {signal} dBm"
+            "full": "{security} \u200E{signal} dBm\u200E"
         },
         "companion_never": {
             "full": "هرگز"
@@ -755,7 +755,7 @@
             "full": "خوب"
         },
         "companion_signal_value": {
-            "full": "{signal} dBm ({quality})"
+            "full": "\u200E{signal} dBm\u200E ({quality})"
         },
         "companion_signal_weak": {
             "full": "ضعیف"

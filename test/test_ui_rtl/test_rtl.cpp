@@ -70,6 +70,22 @@ void test_placeholder_values_keep_their_order() {
     TEST_ASSERT_NOT_EQUAL(std::string::npos, visual(range).find("-20\xE2\x80\x8E..\xE2\x80\x8E" "85"));
 }
 
+// A signal reading (Wireless Module RSSI) beside a Persian word keeps its sign before its digits
+// and its unit after them, as the Wireless Module page and the network list show it.
+void test_signal_readings_keep_their_sign() {
+    TEST_ASSERT_TRUE(i18n::select(persian));
+    char value[96];
+    TEST_ASSERT_TRUE(i18n::format<TextId::CompanionSignalValue>(value, sizeof value, i18n::Integer(-68),
+                                                                 i18n::tr(persian, TextId::CompanionSignalGood, i18n::Variant::Full)));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir(value));
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, visual(value).find("-68 dBm"), visual(value).c_str());
+    char network[96];
+    TEST_ASSERT_TRUE(i18n::format<TextId::CompanionNetworkSignal>(network, sizeof network,
+                                                                   i18n::tr(persian, TextId::CompanionSecured, i18n::Variant::Full), i18n::Integer(-68)));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir(network));
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, visual(network).find("-68 dBm"), visual(network).c_str());
+}
+
 void test_left_to_right_texts_are_unchanged() {
     for (const char *text : {"Up 00:04:43", "-12.5 mV", "CH1 10:1", "Частота 50 Hz", "简体中文 12:30", "(1/3) 25%"})
         TEST_ASSERT_EQUAL_STRING(text, visual(text).c_str());
@@ -107,6 +123,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_persian_is_stored_shaped);
     RUN_TEST(test_placeholder_values_keep_their_order);
+    RUN_TEST(test_signal_readings_keep_their_sign);
     RUN_TEST(test_left_to_right_texts_are_unchanged);
     RUN_TEST(test_presentation_forms_come_from_the_arabic_subsets);
     return UNITY_END();
