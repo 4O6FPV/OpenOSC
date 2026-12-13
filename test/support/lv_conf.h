@@ -18,8 +18,9 @@
 #define LV_FONT_CUSTOM_DECLARE LV_FONT_DECLARE(openosc_ui_12)
 #define LV_FONT_DEFAULT &openosc_ui_12
 #define LV_USE_FONT_COMPRESSED 1
-// Right-to-left runs (Persian) ordered at draw time; the catalog stores the letters already shaped
-// (scripts/arabic_script.py), so LV_USE_ARABIC_PERSIAN_CHARS stays off.
+// Right-to-left runs (Persian) ordered at draw time, as in a firmware whose catalog has them
+// (scripts/build.py); the host tests carry every language. The catalog stores the letters already
+// shaped (scripts/arabic_script.py), so LV_USE_ARABIC_PERSIAN_CHARS stays off.
 #define LV_USE_BIDI 1
 #define LV_USE_FS_FATFS 0
 #define LV_USE_BMP 0
