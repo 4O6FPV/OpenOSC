@@ -193,6 +193,7 @@ public:
                         sleep();
                     linked = initialized = true;
                     sleepTimer.activity(now);
+                    if (!sleepTimer.pending()) resumeBluetooth();
                 }
                 if (frame.command == Command::EnterSwd) {
                     if (!sleepTimer.pending() && !portal_.updating() && !frame.size && haveReply_ && reply_.command == Command::PrepareSwd &&
@@ -389,7 +390,7 @@ private:
         case PortalRequest::Action::Join: network_.join(request.ssid, request.password, now); break;
         case PortalRequest::Action::Mode: network_.mode(Mode(request.mode), now); break;
         case PortalRequest::Action::Services:
-            if (request.ble != UINT8_MAX) bluetooth_.enable(request.ble, network_.name(), network_.passkey());
+            if (request.ble != UINT8_MAX) setBluetooth(request.ble, false);
             if (request.tcp != UINT8_MAX) network_.setTcp(request.tcp);
             if (request.idle != UINT8_MAX) network_.setIdle(request.idle);
             break;
@@ -399,6 +400,19 @@ private:
         case PortalRequest::Action::Development: network_.setDevelopment(request.mode, now); break;
         case PortalRequest::Action::StartSwd: break; // Handled in the main loop with the GPIO link state.
         }
+    }
+    // A choice made on the instrument or in the web admin, saved for the next instrument link.
+    bool setBluetooth(bool on, bool allowRepeatPairing) {
+        const bool was = bluetooth_.enabled();
+        if (!bluetooth_.enable(on, network_.name(), network_.passkey(), allowRepeatPairing)) return false;
+        if (network_.saveBluetooth(on)) return true;
+        if (was != on) bluetooth_.enable(was, network_.name(), network_.passkey()); // Without a repeat pairing.
+        return false;
+    }
+    // Sleep and wake leave Bluetooth off. The saved choice returns with the instrument link,
+    // without allowing a bond to be replaced.
+    void resumeBluetooth() {
+        if (network_.savedBluetooth() && !bluetooth_.enabled()) bluetooth_.enable(true, network_.name(), network_.passkey());
     }
     void handle(const Frame &r, uint32_t now) {
         bool ok = true;
@@ -463,7 +477,7 @@ private:
         }
         case Command::Bluetooth:
             // Only turning Bluetooth on from the instrument authorizes replacing a bond.
-            ok = r.size == 1 && r.data[0] < 2 && bluetooth_.enable(r.data[0], network_.name(), network_.passkey(), true);
+            ok = r.size == 1 && r.data[0] < 2 && setBluetooth(r.data[0], true);
             break;
         case Command::Tcp: ok = r.size == 1 && r.data[0] < 2 && network_.setTcp(r.data[0]); break;
         case Command::Idle: ok = r.size == 1 && network_.setIdle(r.data[0]); break;

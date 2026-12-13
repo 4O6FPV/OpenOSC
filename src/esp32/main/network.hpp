@@ -46,6 +46,9 @@ public:
     const char *ssid() const { return ssid_; }
     uint32_t passkey() const { return passkey_; }
     bool tcp() const { return tcp_; }
+    // The Bluetooth LE choice made on the instrument or in the web admin. Off until one is saved.
+    bool savedBluetooth() const { return bluetooth_; }
+    bool saveBluetooth(bool enabled);
     uint8_t idle() const { return idle_; }
     bool apHasClients() const { return mode_ == Mode::AccessPoint && apClients_.load(); }
     // Station: the joined access point. Access point: the weakest client and the client count.
@@ -80,7 +83,7 @@ private:
     StaticQueue_t commandsControl_{};
     uint8_t commandsStorage_[2 * sizeof(PortalRequest)]{};
     Mode mode_ = Mode::Off;
-    bool up_ = false, sntp_ = false, tcp_ = false, scanning_ = false, dnsOffered_ = false, debug_ = false;
+    bool up_ = false, sntp_ = false, tcp_ = false, bluetooth_ = false, scanning_ = false, dnsOffered_ = false, debug_ = false;
     bool scpiLowLatency_ = false;
     std::atomic<bool> scanDone_{false}, apClients_{false}, stationDisconnected_{false};
     std::atomic<bool> developmentAllowed_{false}, developmentEnabled_{false};

@@ -83,6 +83,7 @@ bool Network::initialize() {
     uint8_t user = 0;
     if (nvs_get_u8(nvs_, "idle", &user) == ESP_OK && idleValid(user)) idle_ = user;
     if (nvs_get_u8(nvs_, "tcp", &user) == ESP_OK) tcp_ = user == 1;
+    if (nvs_get_u8(nvs_, "ble", &user) == ESP_OK) bluetooth_ = user == 1;
     if (esp_netif_init() != ESP_OK || esp_event_loop_create_default() != ESP_OK) return false;
     sta_ = esp_netif_create_default_wifi_sta();
     ap_ = esp_netif_create_default_wifi_ap();
@@ -243,6 +244,12 @@ bool Network::setTcp(bool value) {
         webScpi_.stop();
         closeTcp();
     }
+    return true;
+}
+bool Network::saveBluetooth(bool enabled) {
+    if (enabled == bluetooth_) return true;
+    if (nvs_set_u8(nvs_, "ble", enabled) != ESP_OK || nvs_commit(nvs_) != ESP_OK) return false;
+    bluetooth_ = enabled;
     return true;
 }
 bool Network::setIdle(uint8_t value) {
