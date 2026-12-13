@@ -134,8 +134,13 @@ RS-485 shows the UART results: `PE`, `FE`, `BRK`, `?` and so on.
 In **Table** during **RUN** with finite captures, RS-485 keeps up to 12 recent rows. Rows
 from earlier captures are marked `hist` and stay visible between bursts. Capture-relative
 times and Detail apply to the current record. **HOLD**, **Roll** and **Split** show the
-current result. For sparse traffic, a Normal trigger on the start-bit edge can help capture
-more of the bursts.
+current result.
+
+For sparse traffic, set the baud rate and polarity, then press **AUTO** in the live RS-485
+**Table**. The preset uses the end of idle as the trigger and sets the timebase for at least
+32 characters and a trailing idle gap, subject to the available sampling rate. With **Receiver
+RO**, it uses the decoder's input and threshold. With **CH1 − CH2**, first set the Scope trigger
+source and level to cross the signal on either bus line. Increase the timebase for longer bursts.
 
 ## CSV and SCPI
 

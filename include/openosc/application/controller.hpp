@@ -456,6 +456,7 @@ private:
     // result sets live in the ITCM workspace (decode/workspace.hpp), not in this object.
     bool decoderScreen() const; // Split or Decoder only in front: the decoder's own keys (§4.4).
     void decoderKeys(uint32_t keys, uint32_t now);
+    void rs485BurstCapture(uint32_t now);
     void decoderPanelKeys(uint32_t keys, uint32_t now); // Panel::Decoder (Analyze > Decoder, F1, F2).
     void openDecoder(unsigned row);
     void decoderSummary(); // Save CSV's and Detect baud's values in the panel.

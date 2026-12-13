@@ -1,4 +1,6 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/acquisition/timebases.hpp"
+#include "openosc/decode/protocols/uart.hpp"
 #include "openosc/decode/table_history.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
@@ -161,6 +163,67 @@ __attribute__((noinline)) void ApplicationController::decoderPanelKeys(uint32_t 
     decoderSummary();
     view_.properties(decoderEditor_, navigator_);
 }
+// For sparse traffic, qualify the idle pulse at its trailing edge (the first START). Leave time
+// before the trigger to establish the UART phase and after it for a burst and a trailing idle gap.
+[[gnu::noinline]] void ApplicationController::rs485BurstCapture(uint32_t now) {
+    const auto &settings = prefs_.scope.decoder;
+    if (settings.protocol != decoding::Protocol::Rs485 || settings.view != decoding::View::Table ||
+        data_.scopeHeld() || decoderDetail_) return;
+    auto request = data_.scopeRequest();
+    auto &trigger = request.trigger;
+    const unsigned sources = settings.sources();
+    for (unsigned channel = 0; channel < 2; ++channel) {
+        if (!(sources & (1u << channel))) continue;
+        if (!request.frontend.enabled[channel]) {
+            view_.notify(Tooltip::Unavailable, tr(TextId::DecodeChannelOff), now);
+            return;
+        }
+        if (request.frontend.coupling[channel] != scope::Coupling::Dc) {
+            view_.notify(Tooltip::Unavailable, tr(TextId::DecodeCoupling), now);
+            return;
+        }
+    }
+    if (settings.rs485.source == decoding::Rs485Source::Receiver) {
+        const auto source = settings.channel;
+        const auto input = data_.scopeChannelFor(request, source);
+        if (!input.calibrated || !(input.voltsPerCode > 0)) {
+            view_.notify(Tooltip::Unavailable, tr(TextId::DecodeNoScale), now);
+            return;
+        }
+        const double voltsPerCode = input.voltsPerCode * input.probeNumerator / input.probeDenominator;
+        const double code = settings.thresholdMv[source] / (1000 * voltsPerCode) + input.zeroCode;
+        if (!(code >= -128 && code <= 127)) {
+            view_.notify(Tooltip::Unavailable, tr(TextId::MsgAutoCannotApplyAcquisition), now);
+            return;
+        }
+        trigger.channel = scope::Channel(source);
+        trigger.level = int16_t(std::lround(code));
+    }
+    const auto &uart = settings.uart;
+    using decoding::protocols::CharacterFormat;
+    using decoding::protocols::Parity;
+    constexpr unsigned idleBits = decoding::protocols::UartOptions{}.groupIdleBits;
+    const CharacterFormat format{uart.dataBits, Parity(uart.parity), uart.stopHalfBits, bool(uart.msbFirst)};
+    // Nine divisions follow the 10% pretrigger. Size them for 32 characters and the decoder's idle gap.
+    const uint64_t after = (32 * format.milliBits() + 1000 * idleBits) * 1000000ULL;
+    const uint64_t nsPerDiv = (after + 9 * uart.baud - 1) / (9 * uart.baud);
+    request.timebaseNs = scope::Timebases::nearest(double(nsPerDiv));
+    if (request.timebaseNs < nsPerDiv) request.timebaseNs = scope::Timebases::step(request.timebaseNs, 1);
+    const bool negativeLine = settings.rs485.source == decoding::Rs485Source::Difference && trigger.channel == scope::Channel::Ch2;
+    const bool idleLow = bool(settings.rs485.inverted) != negativeLine;
+    trigger.edge = idleLow ? scope::Edge::Falling : scope::Edge::Rising;
+    trigger.type = scope::TriggerType::Width;
+    trigger.mode = scope::TriggerMode::Normal;
+    trigger.condition = scope::TriggerCondition::Greater;
+    trigger.minimumNs = uint32_t((uint64_t(idleBits) * 1000000000 + uart.baud - 1) / uart.baud);
+    trigger.position = 100;
+    if (!applyEdited(request, now, LevelIntent::Set)) {
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgAutoCannotApplyAcquisition), now);
+        return;
+    }
+    if (scopeAdjustmentsEnabled()) scopeAdjustment(tr(TextId::TimePerDivision), request.timebaseNs / 1e9, "s", now, "/div");
+}
+
 // Plan §4.4. F1 Protocol and F2 View open the panel on their row; F3 Jump; F4 leaves the decoder (the
 // job stops and lets its record go, the settings and the last view stay saved), or Detail; MENU opens
 // the selected event's Detail and closes it again; Up/Down choose an event (Detail: scroll), Left/Right
@@ -168,6 +231,7 @@ __attribute__((noinline)) void ApplicationController::decoderPanelKeys(uint32_t 
 // Out of line: its buffers stay out of panelKeys' frame (on the deepest run() chain, test_stack_budget).
 __attribute__((noinline)) void ApplicationController::decoderKeys(uint32_t keys, uint32_t now) {
     if (holdKeys(keys, now)) return;
+    if (keys == Keypad::AutoRange) { rs485BurstCapture(now); return; }
     if (keys & Keypad::F1) { decoderDetail_ = false; openDecoder(ui::DecoderProperties(prefs_.scope.decoder).index(ui::DecoderProperties::Row::Protocol)); return; }
     if (keys & Keypad::F2) { decoderDetail_ = false; openDecoder(ui::DecoderProperties(prefs_.scope.decoder).index(ui::DecoderProperties::Row::View)); return; }
     if (keys & Keypad::F3) { jumpToEvent(now); return; }
