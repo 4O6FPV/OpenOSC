@@ -83,6 +83,10 @@ void test_measurement_is_utf8_glyph_advances() {
     TEST_ASSERT_EQUAL_PTR(&openosc_arrows_12, glyph.resolved_font);
     TEST_ASSERT_TRUE(lv_font_get_glyph_dsc(&openosc_ui_12, &glyph, 0x8BBE, 0)); // 设: ui_12 -> arrows_12 -> cjk_12.
     TEST_ASSERT_EQUAL_PTR(&openosc_cjk_12, glyph.resolved_font);
+    TEST_ASSERT_TRUE(lv_font_get_glyph_dsc(&openosc_ui_12, &glyph, 0xC124, 0)); // 설: ui_12 -> arrows_12 -> cjk_12 -> hangul_12.
+    TEST_ASSERT_EQUAL_PTR(&openosc_hangul_12, glyph.resolved_font);
+    TEST_ASSERT_TRUE(lv_font_get_glyph_dsc(&openosc_ui_24, &glyph, 0xC124, 0)); // 설: ui_24 -> cjk_24 -> hangul_24.
+    TEST_ASSERT_EQUAL_PTR(&openosc_hangul_24, glyph.resolved_font);
 }
 
 void test_shorter_versions_are_not_wider() {

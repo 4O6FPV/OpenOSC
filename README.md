@@ -195,7 +195,7 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
 
 **Interface and files**
 
-- English, German, Simplified Chinese, Russian, Spanish, Ukrainian, French, Slovak and Italian, with customizable layouts, color schemes and high-contrast menus
+- English, German, Simplified Chinese, Russian, Spanish, Ukrainian, French, Slovak, Italian and Korean, with customizable layouts, color schemes and high-contrast menus
 - PNG screenshots with a built-in viewer and editable JSON settings
 - Device uptime, wake on measurement, hold-to-power-off and watchdog restart
 
@@ -402,7 +402,7 @@ next to that directory. The script stages these files.
 
 - One `.ZTK` Recovery and one English `.OSC` for each model.
 - `OpenOSC-Localized-Firmware-vX.Y.Z.zip` with both models' English + German, English + Chinese,
-  English + Russian, English + Spanish, English + Ukrainian, English + French, English + Slovak and English + Italian `.OSC` files.
+  English + Russian, English + Spanish, English + Ukrainian, English + French, English + Slovak, English + Italian and English + Korean `.OSC` files.
 - `OpenOSC-ESP32-C3-vX.Y.Z.zip` and `OpenOSC-ESP32-S3-vX.Y.Z.zip`, each with the USB installer, the
   module app update and the module Recovery update for that SuperMini board.
   [Wireless Module installation](src/esp32/README.md#build-and-install)
@@ -439,7 +439,7 @@ The STM32 dependencies are included in [`vendor/`](vendor):
 - FatFs (ChaN)
 - LVGL 9.6.0 (MIT)
 - ArduinoJson 6.21.5 (MIT)
-- IBM Plex Sans, Noto Sans Mono and Noto Sans SC fonts (SIL OFL 1.1)
+- IBM Plex Sans, Noto Sans Mono, Noto Sans SC and Noto Sans KR fonts (SIL OFL 1.1)
 
 Each component keeps its own license file. The optional ESP32-C3 and ESP32-S3 companion includes [Arm CMSIS-DAP](src/esp32/main/swd/arm) and builds against ESP-IDF.
 

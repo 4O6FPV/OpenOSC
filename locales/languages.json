@@ -9,6 +9,7 @@
         {"code": "uk", "complete": true},
         {"code": "fr", "complete": true},
         {"code": "sk", "complete": true},
-        {"code": "it", "complete": true}
+        {"code": "it", "complete": true},
+        {"code": "ko", "complete": true}
     ]
 }
