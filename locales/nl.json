@@ -1429,7 +1429,7 @@
             "compact": "kort rec"
         },
         "bode_from_generator": "Van GEN",
-        "bode_header_gain": "versterking dB",
+        "bode_header_gain": "verst. dB",
         "bode_header_phase": "fase {degree}",
         "bode_measuring_first": "Eerste punt meten",
         "bode_no_points": "Geen punten: F1 Start",
@@ -1443,7 +1443,7 @@
         "bode_partial_average": "deels gem",
         "bode_notch": "Notch",
         "bode_peak": "Piek",
-        "bode_table_gain": "Versterking dB",
+        "bode_table_gain": "Verst. dB",
         "bode_table_phase": "Fase {degree}",
         "bode_at": "bij {frequency}",
         "bode_centre_gain": "{name}-versterking",
@@ -1452,7 +1452,10 @@
         "bode_cutoff_high": "-3 dB hoog",
         "bode_notch_width": "Notchbreedte",
         "bode_bandwidth": "Bandbreedte",
-        "bode_gain_margin": "Versterkingsmarge",
+        "bode_gain_margin": {
+            "full": "Versterkingsmarge",
+            "short": "Verst. marge"
+        },
         "bode_phase_margin": "Fasemarge",
         "bode_run_line": "Run {start}-{stop}, {density}/dec, insteltijd {settle} ms",
         "bode_run_averages": ", gem {count}",
