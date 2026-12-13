@@ -272,7 +272,8 @@
         "enabled": "Povolený",
         "auto": {
             "full": "Automatický",
-            "note": "Autom."
+            "short": "Autom.",
+            "compact": "Auto"
         },
         "always_on": "Vždy zapnuté",
         "run_profile_hsi_saved": "HSI (uložené {saved})",
@@ -323,8 +324,9 @@
         "memory_free": "Voľná",
         "memory_size": "Veľkosť",
         "memory_gui_heap": {
-            "full": "Halda GUI",
-            "short": "Halda"
+            "full": "Dynamická pamäť GUI",
+            "short": "Dynamická pamäť",
+            "compact": "Dyn.pamäť"
         },
         "memory_heap_detail": {
             "full": "Špička {peak}, najväčší voľný blok {block}",
@@ -918,13 +920,18 @@
         "wave": "Priebeh",
         "duty": {
             "full": "Strieda (DUTY)",
-            "short": "Strieda"
+            "short": "Strieda(DUTY)",
+            "compact": "DUTY"
         },
         "amplitude": "Amplitúda (VPP)",
         "dac_minimum": "DAC min",
         "dac_maximum": "DAC max",
         "preset": "Prednastavenie",
-        "frequency": "Frekvencia",
+        "frequency": {
+            "full": "Frekvencia (FREQ)",
+            "short": "Frekvencia",
+            "compact": "Frekv."
+        },
         "square_out": "Obdĺžnikový výstup",
         "awg_file": "AWG súbor",
         "shape_sine": "Sínus",
@@ -1608,12 +1615,16 @@
         "decoder_parity": "Parita",
         "decoder_stop_bits": "Stop bity",
         "decoder_bit_order": "Poradie bitov",
-        "decoder_data_format": "Formát údajov",
+        "decoder_data_format": "Formát dát",
         "decoder_format_hex": "Hex",
         "decoder_format_ascii": "ASCII",
         "decoder_dshot_bidirectional": "Obojsmerný",
         "decoder_dshot_normal": "Jednosmerný",
-        "decoder_dcf77_baseband": "Základné pásmo",
+        "decoder_dcf77_baseband": {
+            "full": "Základné pásmo",
+            "short": "Zákl.pásmo",
+            "compact": "Pásmo"
+        },
         "decoder_dcf77_am": "77.5kHz AM",
         "decoder_idle_level": "Pokojová úroveň",
         "decoder_sda_scl": "SDA / SCL",
@@ -1674,7 +1685,11 @@
         "decode_decoding_record": "Dekóduje sa záznam...",
         "decode_waiting_record": "Čakanie na záznam",
         "decode_no_events": "V tomto zázname nie sú žiadne udalosti",
-        "decode_message_cut": "Orezané: AUTO alebo dlhší čas/dielik",
+        "decode_message_cut": {
+            "full": "Orezaný záznam: AUTO alebo dlhší čas/dielik",
+            "short": "Orezané: AUTO alebo dlhší čas/dielik",
+            "compact": "Orezané: AUTO / dlhší čas/dielik"
+        },
         "decode_no_scale": "Zdroj nie je nakalibrovaný: žiadny prah",
         "decode_threshold_outside": "Prah je mimo rozsahu zdroja",
         "decode_channel_off": "Zdrojový kanál je vypnutý alebo nezaznamenaný",
