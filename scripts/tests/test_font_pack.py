@@ -157,10 +157,12 @@ class Generated(unittest.TestCase):
             "format 3": resealed(self.data[:8] + struct.pack("<I", 3) + self.data[12:]),
             "17 faces": resealed(self.data[:16] + struct.pack("<I", 17) + self.data[20:]),
             "no faces": resealed(self.data[:16] + struct.pack("<I", 0) + self.data[20:]),
-            "unused face": resealed(self.data[:24 + len(FACES) * 12] + struct.pack("<H", 12) + self.data[24 + len(FACES) * 12 + 2:]),
             "gap": resealed(self.data[:28] + struct.pack("<I", 224) + self.data[32:]),
             "empty face": resealed(self.data[:32] + struct.pack("<I", 0) + self.data[36:]),
         }
+        if len(FACES) < font_pack.MAX_FACES[2]: # A slot after the last face (none while all 16 are used).
+            broken["unused face"] = resealed(self.data[:24 + len(FACES) * 12] + struct.pack("<H", 12) +
+                                             self.data[24 + len(FACES) * 12 + 2:])
         for name, data in broken.items():
             with self.subTest(name), self.assertRaises(ValueError):
                 font_pack.check(data)
@@ -170,6 +172,18 @@ class Generated(unittest.TestCase):
             self.assertEqual(font_pack.generate(Path(again)), self.data)
             for name in (*(f"{face}.c" for face in FACES), "font_pack.hpp"):
                 self.assertEqual((Path(again) / name).read_bytes(), (self.output / name).read_bytes(), name)
+
+    def test_reads_ranges_with_holes(self):
+        # lv_font_conv writes a dense range with missing characters as FORMAT0_FULL (the Arabic subsets).
+        import build_fonts
+        source = (ROOT / "src/ui/fonts/arabic_12.c").read_text(encoding="utf-8")
+        self.assertIn("LV_FONT_FMT_TXT_CMAP_FORMAT0_FULL", source)
+        face = font_pack.parse("arabic_12", source)
+        covered, _ = build_fonts.coverage(ROOT / "src/ui/fonts/arabic_12.c")
+        self.assertEqual(sorted(face.characters[1:]), sorted(covered))
+        start, length = map(int, re.search(r"\.range_start = (\d+), \.range_length = (\d+), \.glyph_id_start = \d+,\s*"
+                                           r"\.unicode_list = NULL, \.glyph_id_ofs_list = glyph_id_ofs_list", source).groups())
+        self.assertLess(len(covered & set(range(start, start + length))), length) # The holes are not characters.
 
     def test_rejects_a_font_it_cannot_split(self):
         source = (ROOT / "src/ui/fonts/cjk_12.c").read_text(encoding="utf-8")

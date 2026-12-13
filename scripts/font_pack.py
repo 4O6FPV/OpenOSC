@@ -53,7 +53,7 @@ FORMAT_FIELD = re.compile(r"\.bitmap_format = (\d+),")
 BITMAP_FIELD = "    .glyph_bitmap = glyph_bitmap,\n"
 SIZE = re.compile(r"\* Size: (\d+) px")
 CMAP = re.compile(r"\.range_start = (\d+), \.range_length = (\d+), \.glyph_id_start = (\d+),\s*"
-                  r"\.unicode_list = (\w+), \.glyph_id_ofs_list = NULL, \.list_length = (\d+), \.type = (\w+)", re.S)
+                  r"\.unicode_list = (\w+), \.glyph_id_ofs_list = (\w+), \.list_length = (\d+), \.type = (\w+)", re.S)
 
 
 class PackError(Exception):
@@ -143,11 +143,22 @@ def parse(name, text):
     if not fmt or not size:
         raise PackError(f"{name}: no bitmap format or size")
     characters = [0] * len(offsets)
-    for start, length, first, listed, count, kind in CMAP.findall(text):
+    for start, length, first, listed, offsets_list, count, kind in CMAP.findall(text):
         start, first, count = int(start), int(first), int(count)
-        if kind == "LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY" and listed == "NULL":
+        glyphs = None # Glyph id offsets other than 0, 1, 2...: FORMAT0_FULL.
+        if kind == "LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY" and listed == "NULL" and offsets_list == "NULL":
             codes = range(start, start + int(length))
-        elif kind == "LV_FONT_FMT_TXT_CMAP_SPARSE_TINY":
+        elif kind == "LV_FONT_FMT_TXT_CMAP_FORMAT0_FULL" and listed == "NULL":
+            # A range with holes (lv_font_conv): an offset of 0 after the first character is a missing one.
+            match = re.search(rf"static const uint8_t {re.escape(offsets_list)}\[\] = \{{(.*?)\}};", text, re.S)
+            if not match:
+                raise PackError(f"{name}: missing glyph offsets {offsets_list}")
+            offsets_of = [int(x, 0) for x in re.findall(r"0x[0-9a-fA-F]+|\d+", match.group(1))]
+            if len(offsets_of) != int(length):
+                raise PackError(f"{name}: {offsets_list} has {len(offsets_of)} entries, not {length}")
+            present = [(i, o) for i, o in enumerate(offsets_of) if i == 0 or o]
+            codes, glyphs = [start + i for i, _ in present], [o for _, o in present]
+        elif kind == "LV_FONT_FMT_TXT_CMAP_SPARSE_TINY" and offsets_list == "NULL":
             match = re.search(rf"static const uint16_t {re.escape(listed)}\[\] = \{{(.*?)\}};", text, re.S)
             if not match:
                 raise PackError(f"{name}: missing sparse table {listed}")
@@ -158,9 +169,10 @@ def parse(name, text):
         else:
             raise PackError(f"{name}: unsupported character map {kind}")
         for index, code in enumerate(codes):
-            if not 0 < first + index < len(characters):
-                raise PackError(f"{name}: glyph id {first + index} outside the glyph table")
-            characters[first + index] = code
+            glyph = first + (glyphs[index] if glyphs else index)
+            if not 0 < glyph < len(characters):
+                raise PackError(f"{name}: glyph id {glyph} outside the glyph table")
+            characters[glyph] = code
     if any(c == 0 for c in characters[1:]):
         raise PackError(f"{name}: a glyph without a character")
     return Face(name, int(size.group(1)), text, bitmap, offsets, fmt.group(1) != "0", characters)

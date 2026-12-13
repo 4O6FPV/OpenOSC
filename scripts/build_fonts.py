@@ -170,6 +170,19 @@ def pin(path, line_height, base_line):
     path.write_text(LINE.sub(lambda m: f"{m.group(1)}{line_height}{m.group(3)}{base_line}", text, count=1), encoding="utf-8")
 
 
+# Bidirectional controls (the left-to-right mark of the Persian texts): lv_font_conv writes them into
+# the comments as they are, which compilers flag (-Wbidi-chars) and editors draw invisibly.
+BIDI_CONTROLS = re.compile("[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def visible(path):
+    """The generated file with its bidirectional controls written as <U+XXXX> (comments only carry them)."""
+    text = path.read_text(encoding="utf-8")
+    shown = BIDI_CONTROLS.sub(lambda m: f"<U+{ord(m.group(0)):04X}>", text)
+    if shown != text:
+        path.write_text(shown, encoding="utf-8")
+
+
 def run(command):
     subprocess.run([str(c) for c in command], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
 
@@ -189,6 +202,7 @@ def generate(m, everything):
         run([*conv, "--size", instance["size"], *packed, "--font", instance_path(source, instance).relative_to(ROOT),
              "--symbols", symbols(chars), "--lv-font-name", f"openosc_{name}",
              *(["--lv-fallback", f"openosc_{chained}"] if chained else []), "-o", out.relative_to(ROOT)])
+        visible(out)
         print(f"{name}: {len(chars)} glyphs" + (f", fallback {chained}" if chained else ""))
     for face, chars in faces.items():
         source, instance = find(m, face)
@@ -201,6 +215,7 @@ def generate(m, everything):
         run([*conv, "--size", instance["size"], *options, *font, "-r", settings["default_range"], "--symbols", symbols(chars),
              "--lv-font-name", f"openosc_{face}", "--lv-fallback", f"openosc_{localized['fallback'][face]}", "-o", out.relative_to(ROOT)])
         pin(out, *metrics(reference))
+        visible(out)
         print(f"{face}: ASCII + {len(chars)} glyphs, fallback {localized['fallback'][face]}, line {metrics(out)}")
     if everything: # The other faces exactly as the manifest defines them (digits and their symbols).
         for source in m["fonts"]:
@@ -219,15 +234,20 @@ def generate(m, everything):
 
 
 RANGE = re.compile(r"\.range_start = (\d+), \.range_length = (\d+), \.glyph_id_start = \d+,\s*"
-                   r"\.unicode_list = (\w+|NULL)", re.S)
+                   r"\.unicode_list = (\w+|NULL), \.glyph_id_ofs_list = (\w+|NULL)", re.S)
 
 
 def coverage(path):
     """The code points an lv_font_conv C file has (its cmaps: ranges and sparse lists) and its fallback."""
     text = path.read_text(encoding="utf-8")
     points = set()
-    for start, length, listed in RANGE.findall(text):
+    for start, length, listed, offsets in RANGE.findall(text):
         start, length = int(start), int(length)
+        if listed == "NULL" and offsets != "NULL": # FORMAT0_FULL: offset 0 after the first is a hole.
+            body = re.search(rf"static const uint8_t {offsets}\[\] = \{{(.*?)\}};", text, re.S).group(1)
+            values = [int(x, 0) for x in re.findall(r"0x[0-9a-fA-F]+|\d+", body)]
+            points.update(start + i for i, o in enumerate(values) if i == 0 or o)
+            continue
         if listed == "NULL":
             points.update(range(start, start + length))
             continue

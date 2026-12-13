@@ -1986,7 +1986,7 @@
             "full": "DAC سفارشی {low}-{high}"
         },
         "level_dac_label": {
-            "full": "DAC {low}-{high}، برچسب کارخانه {label}V"
+            "full": "DAC {low}-{high}، برچسب {label}V"
         },
         "level_dedicated": {
             "full": "اختصاصی"
@@ -2001,7 +2001,7 @@
             "full": "دامنه {volts} V، مطابق اسمی ماژول"
         },
         "level_pwm_label": {
-            "full": "سطح منطقی PWM، برچسب کارخانه {label}V"
+            "full": "سطح منطقی PWM، برچسب {label}V"
         },
         "locked": {
             "full": "قفل"
