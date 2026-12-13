@@ -1708,7 +1708,7 @@
             "full": "خارج از بازه صفر"
         },
         "gain_phase_percent": {
-            "full": "{phase} {percent}%"
+            "full": "{phase} \u200E{percent}%\u200E"
         },
         "gain_probe_ratio": {
             "full": "{numerator}:{denominator} (ورودی CH{channel})"
@@ -1965,7 +1965,7 @@
             "full": "{source} --"
         },
         "junction_value": {
-            "full": "{source} {value} °C"
+            "full": "{source} \u200E{value} °C\u200E"
         },
         "layout_position": {
             "full": "موقعیت {position}"
@@ -2082,7 +2082,7 @@
             "full": "توقف جلسه"
         },
         "log_summary": {
-            "full": "{mode} {setting}  {function}  {span}"
+            "full": "{mode} \u200E{setting}\u200E  {function}  \u200E{span}\u200E"
         },
         "log_too_long": {
             "full": "خیلی طولانی: حداکثر {rows} سطر"
@@ -3910,7 +3910,7 @@
             "full": "گزارش جلسه"
         },
         "session_mode_span": {
-            "full": "{mode} {span}"
+            "full": "{mode} \u200E{span}\u200E"
         },
         "session_not_a_session": {
             "full": "جلسه نیست"

@@ -86,6 +86,38 @@ void test_signal_readings_keep_their_sign() {
     TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, visual(network).find("-68 dBm"), visual(network).c_str());
 }
 
+// A negative junction temperature, a session's clock duration and band, and a progress percentage
+// beside Persian words keep their sign, unit and time groups in order, with the arguments the Meter,
+// session and gain calibration pages pass.
+void test_readings_and_durations_keep_their_order() {
+    TEST_ASSERT_TRUE(i18n::select(persian));
+    const char *live = i18n::tr(persian, TextId::JunctionLive, i18n::Variant::Full);
+    char junction[96];
+    TEST_ASSERT_TRUE(i18n::format<TextId::JunctionValue>(junction, sizeof junction, live, "-12.5"));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir(junction));
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, visual(junction).find("-12.5 °C"), visual(junction).c_str());
+    const char *span = "00:04:43"; // MeterLogProperties::clock() of 283 s.
+    const char *mode = i18n::tr(persian, TextId::LogInterval, i18n::Variant::Full); // modeName(Interval).
+    char session[96];
+    TEST_ASSERT_TRUE(i18n::format<TextId::SessionModeSpan>(session, sizeof session, mode, span));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir(session));
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, visual(session).find("00:04:43"), visual(session).c_str());
+    char summary[160];
+    TEST_ASSERT_TRUE(i18n::format<TextId::LogSummary>(summary, sizeof summary, mode, "1 s", // MeterLogProperties::span(1).
+                                                      i18n::tr(persian, TextId::FunctionResistance, i18n::Variant::Full), span));
+    TEST_ASSERT_EQUAL(LV_BASE_DIR_RTL, lv_bidi_detect_base_dir(summary));
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, visual(summary).find("00:04:43"), visual(summary).c_str());
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, visual(summary).find("1 s"), visual(summary).c_str());
+    TEST_ASSERT_TRUE(i18n::format<TextId::LogSummary>(summary, sizeof summary, i18n::tr(persian, TextId::LogEvent, i18n::Variant::Full),
+                                                      "5.0 %", i18n::tr(persian, TextId::FunctionResistance, i18n::Variant::Full), span));
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, visual(summary).find("5.0 %"), visual(summary).c_str()); // MeterLogProperties::percent(50).
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, visual(summary).find("00:04:43"), visual(summary).c_str());
+    char progress[64]; // Gain calibration progress.
+    TEST_ASSERT_TRUE(i18n::format<TextId::GainPhasePercent>(progress, sizeof progress,
+                                                           i18n::tr(persian, TextId::GainGround, i18n::Variant::Full), i18n::Integer(45)));
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, visual(progress).find("45%"), visual(progress).c_str());
+}
+
 void test_left_to_right_texts_are_unchanged() {
     for (const char *text : {"Up 00:04:43", "-12.5 mV", "CH1 10:1", "Частота 50 Hz", "简体中文 12:30", "(1/3) 25%"})
         TEST_ASSERT_EQUAL_STRING(text, visual(text).c_str());
@@ -124,6 +156,7 @@ int main() {
     RUN_TEST(test_persian_is_stored_shaped);
     RUN_TEST(test_placeholder_values_keep_their_order);
     RUN_TEST(test_signal_readings_keep_their_sign);
+    RUN_TEST(test_readings_and_durations_keep_their_order);
     RUN_TEST(test_left_to_right_texts_are_unchanged);
     RUN_TEST(test_presentation_forms_come_from_the_arabic_subsets);
     return UNITY_END();
