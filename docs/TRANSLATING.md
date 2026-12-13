@@ -12,7 +12,7 @@ before a build.
 
 | Path | Purpose |
 | --- | --- |
-| `locales/languages.json` | The languages in menu order. English is first. `complete: true` makes a missing text an error. |
+| `locales/languages.json` | The languages in menu order. English is first. `complete: true` makes a missing text an error. `default_build: false` leaves a language out of the default `pio run` image (see [Images and languages](#images-and-languages)). |
 | `locales/en.json` | Every text identifier and its English text: the reference for placeholders. |
 | `locales/<code>.json` | One language (`de`, `zh-CN`, `ru`, `es`, `uk`, `fr`, `sk`, `it`, `ko`, `nl`, `pl`, `fa`). The file name is the language code. |
 | `scripts/i18n.py` | Validates the locales and generates the firmware tables. |
@@ -101,13 +101,26 @@ interfaces or fixed-width listings:
    network access once (the sources are pinned by URL and SHA-256 and cached in `build/fonts/`),
    Python `fontTools`, and Node.js for `lv_font_conv`. Scripts beyond Latin, Cyrillic and CJK need a
    source font with those glyphs in `config/fonts.json`.
-5. Build both models and check the flash use (`pio run`). The firmware stores every language's texts.
+5. Build both models and check the flash use (`pio run`). The default image stores the texts of every
+   language without `default_build: false`.
    The glyph bitmaps a language adds beyond English go to the font pack of the `.OSC` (see
    [Fonts](#fonts)), so they count against the storage drive.
 
-`pio run` builds with all registered languages for development. The release build creates an
-English-only `.OSC` and a separate English + one language `.OSC` for each registered translation
-on both models. Each bilingual file bundles the fonts it needs.
+## Images and languages
+
+Every registered language is validated by `scripts/i18n.py`, generated into the checked-in tables,
+covered by the host tests (`native`, `native_ui`) and released as its own English + language `.OSC`.
+The STM32 application image chooses which languages it stores:
+
+| Build | Languages in the image |
+| --- | --- |
+| `pio run` | English and every language without `default_build: false`: German, Chinese, Russian, Spanish, Ukrainian, French, Slovak, Italian, Korean, Dutch and Polish. Persian is marked `default_build: false`: its shaped texts do not fit beside all the others in the ZT703S flash. |
+| `OPENOSC_RELEASE_LANGUAGE=<code> pio run` | English and that language, as in the release. `fa` gives English + Persian. |
+| `OPENOSC_LANGUAGES=pl,fa pio run` | English and the listed languages, in menu order: a development image for checking several languages in one flash. The image must still fit the flash. |
+
+Set only one of the two variables. The release build creates an English-only `.OSC` and a separate
+English + one language `.OSC` for each registered translation on both models. Each bilingual file
+bundles the fonts it needs.
 
 ## Checks
 

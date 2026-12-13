@@ -396,7 +396,8 @@ pinned in `platformio.ini` and installed automatically.
 pio run
 ```
 
-This builds both STM32 instruments with all languages. Use `python3 scripts/build_firmware.py` to
+This builds both STM32 instruments with every language except Persian, which has its own English +
+Persian image ([Images and languages](docs/TRANSLATING.md#images-and-languages)). Use `python3 scripts/build_firmware.py` to
 stage the release or pre-release assets in `build/releases/vX.Y.Z/assets/` with a `SHA256SUMS` manifest
 next to that directory. The script stages these files.
 

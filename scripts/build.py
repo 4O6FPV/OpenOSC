@@ -56,8 +56,7 @@ if image_kind == "application":
     fonts = generated / "fonts"
     catalog = root / "src/i18n"
     try:
-        language = os.environ.get("OPENOSC_RELEASE_LANGUAGE")
-        locales = i18n.release_locales(language) if language else None
+        locales = i18n.build_locales(os.environ)  # None: the committed catalog of every language.
         if locales is not None:
             catalog = generated / "i18n"
             header, source, _ = i18n.render(locales)
