@@ -152,6 +152,25 @@ class Validation(unittest.TestCase):
         refused(self, {"ru": ENGLISH, "en": ENGLISH}, "English (en) is the first language")
 
 
+def lookup(table, english, index, variant):
+    """What tr() reads for identifier `index`: ("own" or "en", the offset, the text)."""
+    def read(table, variant):
+        word, bit = table.keys[index // 32], 1 << (index % 32)
+        if variant and word & bit:
+            rank = table.ranks[index // 32] + bin(word & (bit - 1)).count("1")
+            return table.alternates[rank * 2 + variant - 1]
+        return table.full[index]
+
+    def text(table, offset):
+        return table.data[offset:table.data.index(b"\0", offset)].decode("utf-8")
+    offset = read(table, variant)
+    named = (1 << (8 * table.width)) - 1 - offset
+    if named < 3:
+        assert english is not None and english is not table, "English names no other text"
+        offset = read(english, named)
+        return "en", offset, text(english, offset)
+    return "own", offset, text(table, offset)
+
 class Generation(unittest.TestCase):
     def test_placeholders_numbered_in_the_listed_order(self):
         locales = load({"en": ENGLISH, "ru": {**ENGLISH, "between": "До {high}, от {low}"}})
@@ -173,11 +192,63 @@ class Generation(unittest.TestCase):
         english = load({"en": ENGLISH})[0]
         keys = sorted(english.entries)
         orders = {k: i18n.placeholders(english.entries[k].variants["full"], k) for k in keys}
-        data, offsets = i18n.blob(english, english, keys, orders)
-        self.assertEqual(3 * len(keys), len(offsets))
-        self.assertEqual(1, data.count(b"\0Hello\0"))  # Full = Short = Compact: stored once.
-        greeting = keys.index("greeting") * 3
-        self.assertEqual(offsets[greeting], offsets[greeting + 2])
+        table = i18n.blob(english, english, keys, orders)
+        self.assertEqual(len(keys), len(table.full))
+        self.assertEqual(1, table.data.count(b"\0Hello\0"))  # Full = Short = Compact: stored once.
+        greeting = keys.index("greeting")
+        self.assertFalse(table.keys[0] >> greeting & 1)  # No alternates: Short and Compact are the full text.
+        self.assertEqual(2 * 2, len(table.alternates))  # range and sample_rate.
+        for index, key in enumerate(keys):
+            for variant, text in enumerate(i18n.resolved(english, english, key)):
+                self.assertEqual(i18n.numbered(text, orders[key]), lookup(table, None, index, variant)[2])
+
+    def test_suffixes_share_bytes(self):
+        data, offsets = i18n.shared_suffixes(["Trigger level", "level", "Level", "Trigger level", "el"])
+        self.assertEqual(b"\0Trigger level\0Level\0", data)
+        self.assertEqual(offsets["level"], offsets["Trigger level"] + len("Trigger "))
+        for text, start in offsets.items():
+            self.assertEqual(text.encode(), data[start:data.index(b"\0", start)])
+
+    def test_texts_equal_to_english_name_its_variant(self):
+        # Russian keeps the English full text of "sample_rate" without a short one: its short text is
+        # its own full text, never English's "Rate".
+        russian = {"greeting": "Привет", "range": {"full": "Range {value}", "short": "Диап. {value}"},
+                   "sample_rate": "Sample rate", "between": "От {low} до {high}"}
+        locales = load({"en": ENGLISH, "ru": russian})
+        english, ru = locales
+        keys = sorted(english.entries)
+        orders = {k: i18n.order(english.entries[k], k) for k in keys}
+        en_table, ru_table = (i18n.blob(locale, english, keys, orders) for locale in locales)
+        self.assertNotIn(b"Sample rate", ru_table.data)
+        self.assertNotIn(b"Range {0}", ru_table.data)
+        rate = keys.index("sample_rate")
+        self.assertEqual(i18n.sentinel(2, 0), ru_table.full[rate])
+        full = lookup(ru_table, en_table, rate, 0)
+        self.assertEqual(("en", "Sample rate"), (full[0], full[2]))
+        self.assertEqual(full, lookup(ru_table, en_table, rate, 1))
+        self.assertEqual(full, lookup(ru_table, en_table, rate, 2))
+        for index, key in enumerate(keys):
+            for variant, text in enumerate(i18n.resolved(ru, english, key)):
+                self.assertEqual(i18n.numbered(text, orders[key]), lookup(ru_table, en_table, index, variant)[2])
+
+    def test_every_generated_text_is_exact(self):
+        # What src/i18n/text.cpp reads from the tables of locales/*.json: each language's resolved text,
+        # equal variants at one offset.
+        locales = i18n.load()
+        english = locales[0]
+        keys = sorted(english.entries)
+        orders = {k: i18n.order(english.entries[k], k) for k in keys}
+        en_table = i18n.blob(english, english, keys, orders)
+        for locale in [*locales, i18n.pseudo_locale(english)]:
+            table = i18n.blob(locale, english, keys, orders)
+            self.assertLess(len(table.data), 1 << (8 * table.width))
+            for index, key in enumerate(keys):
+                texts = [i18n.numbered(i18n.displayed(t), orders[key]) for t in i18n.resolved(locale, english, key)]
+                found = [lookup(table, en_table, index, v) for v in range(3)]
+                self.assertEqual(texts, [text for _, _, text in found], f"{locale.code}: {key}")
+                for shorter in (1, 2):
+                    if texts[shorter] == texts[shorter - 1]:
+                        self.assertEqual(found[shorter - 1], found[shorter], f"{locale.code}: {key}")
 
     def test_pseudo_locale_is_longer_and_multibyte(self):
         for text in ("Sample rate", "Range {value}", "Brightness"):

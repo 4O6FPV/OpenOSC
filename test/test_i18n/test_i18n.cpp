@@ -91,6 +91,36 @@ void test_missing_variants_resolve_within_the_language() {
         }
 }
 
+// The tables share bytes (scripts/i18n.py): equal variants are one pointer, a text equal to English's
+// full text is English's own, and every text lies within its blob, NUL included.
+bool within(const char *text, uint8_t language) {
+    const auto &c = i18n::Catalogs[language];
+    return text >= c.text && text + std::strlen(text) < c.text + c.textBytes;
+}
+void test_shared_texts_are_exact_and_in_their_tables() {
+    TEST_ASSERT_EQUAL_STRING("CH1 clipped", tr(i18n::English, TextId::BodeClipCh1, Variant::Full));
+    TEST_ASSERT_EQUAL_PTR(tr(i18n::English, TextId::BodeClipCh1, Variant::Full), tr(i18n::English, TextId::BodeClipCh1, Variant::Short));
+    TEST_ASSERT_EQUAL_STRING("CH1 clip", tr(i18n::English, TextId::BodeClipCh1, Variant::Compact));
+    const uint8_t ru = i18n::find("ru");
+    TEST_ASSERT_EQUAL_STRING("CH1 ограничен", tr(ru, TextId::BodeClipCh1, Variant::Short));
+    TEST_ASSERT_EQUAL_STRING("CH1 огр.", tr(ru, TextId::BodeClipCh1, Variant::Compact));
+    unsigned english = 0;
+    for (unsigned l = 0; l < i18n::languageCount(); ++l)
+        for (unsigned id = 0; id < i18n::TextCount; ++id) {
+            const char *full = tr(uint8_t(l), TextId(id), Variant::Full);
+            const char *englishFull = tr(i18n::English, TextId(id), Variant::Full);
+            if (l != i18n::English && !std::strcmp(full, englishFull)) {
+                TEST_ASSERT_EQUAL_PTR(englishFull, full);
+                ++english;
+            }
+            for (auto v : {Variant::Full, Variant::Short, Variant::Compact}) {
+                const char *text = tr(uint8_t(l), TextId(id), v);
+                TEST_ASSERT_TRUE_MESSAGE(within(text, uint8_t(l)) || within(text, i18n::English), i18n::code(uint8_t(l)));
+            }
+        }
+    TEST_ASSERT_TRUE(english > 0);
+}
+
 void test_templates_reorder_arguments() {
     char out[32];
     const char *two[] = {"A", "B"};
@@ -146,6 +176,7 @@ int main(int, char **) {
     RUN_TEST(test_language_switching_changes_texts_and_revision);
     RUN_TEST(test_every_text_of_every_language_is_valid_utf8_and_not_empty);
     RUN_TEST(test_missing_variants_resolve_within_the_language);
+    RUN_TEST(test_shared_texts_are_exact_and_in_their_tables);
     RUN_TEST(test_templates_reorder_arguments);
     RUN_TEST(test_templates_truncate_on_a_code_point);
     RUN_TEST(test_utf8_boundaries);
