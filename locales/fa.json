@@ -1040,6 +1040,9 @@
         "controls_voltage_cursors": {
             "full": "نشانگرهای ولتاژ"
         },
+        "controls_waterfall": {
+            "full": "آبشار"
+        },
         "controls_zoom": {
             "full": "بزرگ‌نمایی",
             "short": "زوم"
@@ -1217,6 +1220,9 @@
         "decode_menu_measure": {
             "full": "MENU: اندازه‌گیری"
         },
+        "decode_message_cut": {
+            "full": "رکورد بریده شد: AUTO یا time/div بیشتر"
+        },
         "decode_no_events": {
             "full": "در این رکورد پیشامدی نیست"
         },
@@ -1289,8 +1295,17 @@
         "decoder_data_bits": {
             "full": "بیت‌های داده"
         },
+        "decoder_data_format": {
+            "full": "قالب داده"
+        },
         "decoder_data_line": {
             "full": "داده"
+        },
+        "decoder_dcf77_am": {
+            "full": "77.5kHz AM"
+        },
+        "decoder_dcf77_baseband": {
+            "full": "باند پایه"
         },
         "decoder_detect_baud": {
             "full": "تشخیص باود"
@@ -1312,6 +1327,12 @@
         },
         "decoder_fd_sample_point": {
             "full": "SP داده FD"
+        },
+        "decoder_format_ascii": {
+            "full": "ASCII"
+        },
+        "decoder_format_hex": {
+            "full": "Hex"
         },
         "decoder_hysteresis": {
             "full": "هیسترزیس"
@@ -3005,7 +3026,7 @@
             "full": "اندازه‌گیری آفست اینترلیو"
         },
         "msg_measure_tone": {
-            "full": "اندازه‌گیری تُن"
+            "full": "اندازه‌گیری تون"
         },
         "msg_measurement_command_busy": {
             "full": "فرمان اندازه‌گیری مشغول است"
@@ -3139,7 +3160,7 @@
             "full": "پیش‌تریگر: در Roll پشتیبانی نمی‌شود"
         },
         "msg_profile_failed_the_tone_checks": {
-            "full": "پروفایل بررسی‌های تُن را پاس نکرد."
+            "full": "پروفایل بررسی‌های تون را پاس نکرد."
         },
         "msg_profile_file_invalid": {
             "full": "فایل پروفایل نامعتبر است"
