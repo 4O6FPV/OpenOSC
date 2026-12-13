@@ -138,6 +138,33 @@
           "compress": true
         }
       ]
+    },
+    {
+      "family": "NotoSansKR",
+      "role": "cjk",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/86aced91de05cd4f96a06838124cca45be337b2b/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf",
+      "sha256": "194018e6b2b293a7964f037b25c0249ce1418bc9ab3c971060a03aa57861e252",
+      "license": "SIL OFL 1.1",
+      "license_file": "NotoSansKR-OFL.txt",
+      "license_sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+      "instances": [
+        {
+          "name": "hangul_12",
+          "size": 12,
+          "wght": 500
+        },
+        {
+          "name": "hangul_14",
+          "size": 14,
+          "wght": 500
+        },
+        {
+          "name": "hangul_24",
+          "size": 24,
+          "wght": 400,
+          "compress": true
+        }
+      ]
     }
   ],
   "icons": {
@@ -184,7 +211,7 @@
     "default_range": "0x20-0x7e"
   },
   "localized": {
-    "note": "Faces that draw translated text: ASCII and default_symbols plus every other character of locales/*.json that the face has; ideographs and CJK punctuation come from the CJK subset as their LVGL fallback. Each face keeps the line height and baseline of its ASCII set, so English layouts do not move.",
+    "note": "Faces that draw translated text: ASCII and default_symbols plus every other character of locales/*.json that the face has; ideographs and CJK punctuation come from the CJK subset as their LVGL fallback. A CJK subset falls back in turn to the subset cjk_fallback names: a character goes to the first subset of the chain whose source has it (Hangul syllables: Noto Sans KR, as Noto Sans SC has none). Each face keeps the line height and baseline of its ASCII set, so English layouts do not move.",
     "faces": [
       "ui_11c",
       "ui_12",
@@ -206,8 +233,16 @@
     "cjk": [
       "cjk_12",
       "cjk_14",
-      "cjk_24"
+      "cjk_24",
+      "hangul_12",
+      "hangul_14",
+      "hangul_24"
     ],
+    "cjk_fallback": {
+      "cjk_12": "hangul_12",
+      "cjk_14": "hangul_14",
+      "cjk_24": "hangul_24"
+    },
     "static": {
       "arrows_12": {
         "file": "arrows_12.c",
@@ -218,6 +253,6 @@
         "note": "The menus' down arrow as drawn since the first release (hand-made, not from a source font)."
       }
     },
-    "compression_note": "4 bpp everywhere (small ideographs stay legible). RLE only for cjk_24: -35 % flash for text that themes rarely draw at 24 px; 12 and 14 px (every menu) stay uncompressed for speed (-12/-16 % only)."
+    "compression_note": "4 bpp everywhere (small ideographs stay legible). RLE only for cjk_24 and hangul_24: -35 % flash for text that themes rarely draw at 24 px; 12 and 14 px (every menu) stay uncompressed for speed (-12/-16 % only)."
   }
 }

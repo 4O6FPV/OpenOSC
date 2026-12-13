@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import font_pack  # noqa: E402
 import i18n  # noqa: E402
 
-FACES = ("cjk_12", "cjk_14", "cjk_24", "ui_11c", "ui_12", "ui_14", "ui_24", "mono_12", "mono_14", "mono_24")
+FACES = ("cjk_12", "cjk_14", "cjk_24", "hangul_12", "hangul_14", "hangul_24", "ui_11c", "ui_12", "ui_14", "ui_24", "mono_12", "mono_14", "mono_24")
 
 
 def generated_indices(text):
@@ -84,24 +84,24 @@ class Generated(unittest.TestCase):
 
     def test_resident_repertoire(self):
         english = next(locale for locale in i18n.load() if locale.code == "en")
-        for character in "AZaz09 °±µΩΔ×÷−↓Русский" "Español" "简体中文" "Français":
+        for character in "AZaz09 °±µΩΔ×÷−↓Русский" "Español" "简体中文" "Français" "한국어":
             self.assertIn(ord(character), self.resident, character)
         self.assertTrue(font_pack.used_characters(english) <= self.resident)
-        for face in self.faces[3:]: # Cyrillic and Spanish beyond the names: in the pack.
+        for face in self.faces[len(font_pack.manifest()["localized"]["cjk"]):]: # Cyrillic and Spanish beyond the names: in the pack.
             external = {face.characters[gid] for gid in face.external(self.resident)}
             for character in "ЖЩЯжщяÁÚáéíóú¿«»":
                 self.assertIn(ord(character), external, f"{face.name} {character}")
 
     def test_header_and_names(self):
         magic, fmt, header_bytes, count, total = font_pack.HEADER.unpack_from(self.data)
-        self.assertEqual((magic, fmt, header_bytes, count, total), (b"OSCFONT1", 2, 220, 10, len(self.data)))
+        self.assertEqual((magic, fmt, header_bytes, count, total), (b"OSCFONT1", 2, 220, len(FACES), len(self.data)))
         self.assertEqual(struct.unpack_from("<I", self.data, 216)[0], zlib.crc32(self.data[:216]))
         font_pack.check(self.data)
         self.assertEqual(font_pack.file_name(self.data), f"LNG-{zlib.crc32(self.data):08X}.FNT")
         header = (self.output / "font_pack.hpp").read_text(encoding="utf-8")
         self.assertIn(f"PackCrc = 0x{zlib.crc32(self.data):08X}U;", header)
         self.assertIn(f"PackBytes = {len(self.data)}U;", header)
-        self.assertEqual(re.findall(r'\{"([\w-]+)", \{', header), ["de", "zh-CN", "ru", "es", "uk", "fr", "sk", "it"]) # English needs no pack.
+        self.assertEqual(re.findall(r'\{"([\w-]+)", \{', header), ["de", "zh-CN", "ru", "es", "uk", "fr", "sk", "it", "ko"]) # English needs no pack.
 
     def test_release_packs_hold_only_the_selected_glyphs(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -157,7 +157,7 @@ class Generated(unittest.TestCase):
             "format 3": resealed(self.data[:8] + struct.pack("<I", 3) + self.data[12:]),
             "17 faces": resealed(self.data[:16] + struct.pack("<I", 17) + self.data[20:]),
             "no faces": resealed(self.data[:16] + struct.pack("<I", 0) + self.data[20:]),
-            "unused face": resealed(self.data[:24 + 10 * 12] + struct.pack("<H", 12) + self.data[24 + 10 * 12 + 2:]),
+            "unused face": resealed(self.data[:24 + len(FACES) * 12] + struct.pack("<H", 12) + self.data[24 + len(FACES) * 12 + 2:]),
             "gap": resealed(self.data[:28] + struct.pack("<I", 224) + self.data[32:]),
             "empty face": resealed(self.data[:32] + struct.pack("<I", 0) + self.data[36:]),
         }

@@ -1,7 +1,7 @@
 # Translating OpenOSC
 
 The instrument's interface is available in English (the default and the fallback), German, Simplified Chinese,
-Russian, Spanish, Ukrainian, French, Slovak and Italian. Choose the language in **Settings → Language**. The list shows each
+Russian, Spanish, Ukrainian, French, Slovak, Italian and Korean. Choose the language in **Settings → Language**. The list shows each
 language in its own name, the change applies at once without a restart, and the choice is saved with
 the other settings.
 
@@ -14,7 +14,7 @@ before a build.
 | --- | --- |
 | `locales/languages.json` | The languages in menu order. English is first. `complete: true` makes a missing text an error. |
 | `locales/en.json` | Every text identifier and its English text: the reference for placeholders. |
-| `locales/<code>.json` | One language (`de`, `zh-CN`, `ru`, `es`, `uk`, `fr`, `sk`, `it`). The file name is the language code. |
+| `locales/<code>.json` | One language (`de`, `zh-CN`, `ru`, `es`, `uk`, `fr`, `sk`, `it`, `ko`). The file name is the language code. |
 | `scripts/i18n.py` | Validates the locales and generates the firmware tables. |
 | `include/openosc/i18n/text_id.hpp`, `src/i18n/catalog.cpp` | Generated tables (checked in, never edited by hand). |
 | `config/fonts.json`, `scripts/build_fonts.py` | Font sources, the characters each font carries, and the coverage check. |
@@ -143,19 +143,20 @@ outcome. Buffers that had to shorten a formatted text are counted too.
 | `ui_11c`, `ui_12`, `ui_14`, `ui_24` (IBM Plex Sans) | Interface text | ASCII, symbols, Latin and Cyrillic letters of the locales |
 | `mono_12`, `mono_14`, `mono_24` (Noto Sans Mono) | Values and tables | The same set |
 | `cjk_12`, `cjk_14`, `cjk_24` (Noto Sans SC) | Fallback of the faces above | The ideographs and CJK punctuation of the locales |
+| `hangul_12`, `hangul_14`, `hangul_24` (Noto Sans KR) | Fallback of `cjk_*` | The Hangul syllables of the locales |
 | `arrows_12` | Menu down arrow before `cjk_12` | U+2193 |
 
 Each face keeps the line height and baseline of its ASCII set, so English layouts do not move. All
-fonts are 4 bits per pixel. `cjk_24` is RLE-compressed (`LV_USE_FONT_COMPRESSED`). The 12 and 14 px
+fonts are 4 bits per pixel. `cjk_24` and `hangul_24` are RLE-compressed (`LV_USE_FONT_COMPRESSED`). The 12 and 14 px
 subsets stay uncompressed because every menu draws them. The font licenses (SIL Open Font License 1.1)
 are next to the fonts in `src/ui/fonts/`.
 
-The firmware build splits the localized faces (`ui_*`, `mono_*` and `cjk_*`) with
+The firmware build splits the localized faces (`ui_*`, `mono_*`, `cjk_*` and `hangul_*`) with
 `scripts/font_pack.py`. The firmware keeps every glyph's metrics, the character maps and line metrics,
 and the bitmaps of ASCII, the default symbols, every character of the English texts and of each
 language's own name, so English and **Settings → Language** never depend on the pack. The other
 bitmaps, unchanged, form the font pack of the `.OSC` file. Recovery publishes it as
 `/openosc/FONTS/LNG-XXXXXXXX.FNT`, named by its CRC-32, and the firmware uses the pack it was built with.
-A refresh reads those glyphs through a small cache. German, Chinese, Russian, Spanish, Ukrainian, French and Italian need the
+A refresh reads those glyphs through a small cache. German, Chinese, Russian, Spanish, Ukrainian, French, Italian and Korean need the
 pack. While it is unavailable, the firmware uses English. The host tests (`pio test -e native_ui`)
 exercise the checked-in fonts and the glyph cache.

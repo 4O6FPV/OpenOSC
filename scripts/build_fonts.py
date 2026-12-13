@@ -9,7 +9,8 @@
 Sources are pinned by URL and SHA-256 in config/fonts.json and cached in build/fonts/. The converter is
 lv_font_conv at the manifest's version, run through npx (or $LV_FONT_CONV). A localized face carries
 ASCII, the manifest's default symbols and every other character of locales/*.json it has; the
-ideographs (and CJK punctuation) go to a Noto Sans SC subset at the face's size, its LVGL fallback.
+ideographs (and CJK punctuation) go to a Noto Sans SC subset at the face's size, its LVGL fallback,
+and the Hangul syllables to the Noto Sans KR subset that subset falls back to (cjk_fallback).
 """
 import argparse
 import hashlib
@@ -128,10 +129,13 @@ def symbols(codepoints):
 
 
 def plan(m):
-    """The characters of each localized face and of each CJK subset."""
+    """The characters of each localized face and of each CJK subset. A character no face has goes to
+    the first subset of its fallback chain (cjk_fallback) whose source font has it."""
     from fontTools.ttLib import TTFont
     used = [c for c in i18n.characters() if c > 0x7E]
     localized = m["localized"]
+    chained = localized.get("cjk_fallback", {})
+    cmaps = {name: TTFont(instance_path(*find(m, name))).getBestCmap() for name in localized["cjk"]}
     faces, cjk = {}, {name: set() for name in localized["cjk"]}
     static = {name: {int(c, 16) for c in item["codepoints"]} for name, item in localized.get("static", {}).items()}
     for face in localized["faces"]:
@@ -142,8 +146,12 @@ def plan(m):
         kept = static.get(fallback, set()) # Drawn by a static font in the chain: not generated here.
         own = sorted((set(c for c in used if c in cmap) | set(map(ord, m["converter"]["default_symbols"]))) - kept)
         faces[face] = own
-        subset = localized["static"][fallback]["fallback"] if fallback in static else fallback
-        cjk[subset].update(c for c in used if c not in cmap and c not in kept)
+        chain = [localized["static"][fallback]["fallback"] if fallback in static else fallback]
+        while chain[-1] in chained:
+            chain.append(chained[chain[-1]])
+        for c in used:
+            if c not in cmap and c not in kept:
+                cjk[next((s for s in chain if c in cmaps[s]), chain[0])].add(c)
     return faces, {k: sorted(v) for k, v in cjk.items()}
 
 
@@ -177,9 +185,11 @@ def generate(m, everything):
         source, instance = find(m, name)
         out = OUTPUT / f"{name}.c"
         packed = [o for o in options if o != "--no-compress"] if instance.get("compress") else options # RLE (LV_USE_FONT_COMPRESSED).
+        chained = localized.get("cjk_fallback", {}).get(name)
         run([*conv, "--size", instance["size"], *packed, "--font", instance_path(source, instance).relative_to(ROOT),
-             "--symbols", symbols(chars), "--lv-font-name", f"openosc_{name}", "-o", out.relative_to(ROOT)])
-        print(f"{name}: {len(chars)} glyphs")
+             "--symbols", symbols(chars), "--lv-font-name", f"openosc_{name}",
+             *(["--lv-fallback", f"openosc_{chained}"] if chained else []), "-o", out.relative_to(ROOT)])
+        print(f"{name}: {len(chars)} glyphs" + (f", fallback {chained}" if chained else ""))
     for face, chars in faces.items():
         source, instance = find(m, face)
         out = OUTPUT / f"{face}.c"
