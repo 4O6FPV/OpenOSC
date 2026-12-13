@@ -8,6 +8,7 @@
 // argv[1]: the output directory (report.tsv; with --screenshots, <code>-<screen>.bmp).
 #include "openosc/decode/protocols/types.hpp"
 #include "openosc/decode/result.hpp"
+#include "openosc/decode/table_history.hpp"
 #include "openosc/generator/waveform.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/application_view.hpp"
@@ -649,6 +650,20 @@ int main(int argc, char **argv) {
         view.properties(ui::DecoderProperties(), 0);
         shot(display);
         view.decoder(false, decoding::View::Split);
+        // The live Table with a history whose newest burst was cut by its record (GitHub #477): its line fits.
+        fresh();
+        begin("decoder-table-cut");
+        view.measurement(state);
+        view.decoder(true, decoding::View::Table);
+        decoding::TableHistory history;
+        const decoding::UartSettings uart;
+        history.observe(nullptr, sets->revision() - 1, uart);
+        history.observe(sets->published(), sets->revision(), uart); // Its events from the record's first point: a slice.
+        if (!history.cut()) { std::printf("%s %s FAILED: expected a cut burst\n", language.c_str(), screen.c_str()); return 1; }
+        table.history = &history; table.historyVersion = history.version(); table.selected = 0;
+        view.decoderResults(table, "DONE 8 ev", nullptr);
+        shot(display);
+        view.decoder(false, decoding::View::Table);
         // The DMM: digital, then the analog dial.
         fresh();
         begin("dmm");

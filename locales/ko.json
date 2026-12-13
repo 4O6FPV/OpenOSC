@@ -1435,6 +1435,7 @@
     "decode_decoding_record": "기록 디코드 중...",
     "decode_waiting_record": "기록 대기 중",
     "decode_no_events": "이 기록에 이벤트 없음",
+    "decode_message_cut": "잘림: AUTO 또는 시간/div 올리기",
     "decode_no_scale": "소스 보정 안 됨: 임계값 없음",
     "decode_threshold_outside": "임계값이 소스 범위 밖",
     "decode_channel_off": "소스 채널이 꺼짐 또는 기록 안 됨",

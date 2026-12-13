@@ -1486,6 +1486,7 @@
         "decode_decoding_record": "正在解码记录...",
         "decode_waiting_record": "等待记录",
         "decode_no_events": "此记录中无事件",
+        "decode_message_cut": "记录截断：AUTO 或增大 时间/格",
         "decode_no_scale": "信源未校准：无阈值",
         "decode_threshold_outside": "阈值超出信源范围",
         "decode_channel_off": "信源通道关闭或未记录",

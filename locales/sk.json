@@ -1674,6 +1674,7 @@
         "decode_decoding_record": "Dekóduje sa záznam...",
         "decode_waiting_record": "Čakanie na záznam",
         "decode_no_events": "V tomto zázname nie sú žiadne udalosti",
+        "decode_message_cut": "Orezané: AUTO alebo dlhší čas/dielik",
         "decode_no_scale": "Zdroj nie je nakalibrovaný: žiadny prah",
         "decode_threshold_outside": "Prah je mimo rozsahu zdroja",
         "decode_channel_off": "Zdrojový kanál je vypnutý alebo nezaznamenaný",

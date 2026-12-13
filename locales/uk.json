@@ -1752,6 +1752,7 @@
         "decode_decoding_record": "Декодування запису...",
         "decode_waiting_record": "Очікування запису",
         "decode_no_events": "У цьому записі немає подій",
+        "decode_message_cut": "Обрізано: AUTO або довший час/под",
         "decode_no_scale": "Джерело не калібровано: немає порога",
         "decode_threshold_outside": "Поріг поза діапазоном джерела",
         "decode_channel_off": "Канал джерела вимкнено або не записано",

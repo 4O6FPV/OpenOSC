@@ -713,6 +713,7 @@
     "decoder_auto_swing": "Auto ({percent} % des Hubs)",
     "decode_waiting_record": "Warte auf Aufzeichnung",
     "decode_no_events": "Keine Ereignisse in dieser Aufzeichnung",
+    "decode_message_cut": "Zu kurz: AUTO oder mehr Zeit/div",
     "decode_no_scale": "Quelle nicht kalibriert: keine Schwelle",
     "decode_threshold_outside": "Schwelle außerhalb des Quellbereichs",
     "decode_channel_off": "Quellkanal ist ausgeschaltet oder nicht aufgezeichnet",

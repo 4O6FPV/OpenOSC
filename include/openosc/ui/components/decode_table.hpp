@@ -16,7 +16,8 @@ namespace openosc::ui {
 // is still the owner's published one at the same revision (a publish or clear since show(): nothing
 // drawn until the next show, never another record's events) and keeps no text of its own but the info row. A change of the info
 // row redraws only that row; the same content draws nothing. With a history (the live RS-485 Table, GitHub #477) the rows of
-// earlier records come first, muted and never selected, then the result's rows (or why it has none): the newest stay in view.
+// earlier records come first, muted and never selected, and a line when the newest burst was cut by its record, then the
+// result's rows (or why it has none): the newest stay in view.
 class DecodeTable {
 public:
     struct Content {

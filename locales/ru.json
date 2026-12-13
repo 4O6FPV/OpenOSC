@@ -1700,6 +1700,7 @@
         "decode_decoding_record": "Декодирование записи...",
         "decode_waiting_record": "Ожидание записи",
         "decode_no_events": "В этой записи нет событий",
+        "decode_message_cut": "Обрезано: AUTO или больше времени/дел",
         "decode_no_scale": "Источник не калиброван: нет порога",
         "decode_threshold_outside": "Порог вне диапазона источника",
         "decode_channel_off": "Канал источника выключен или не записан",

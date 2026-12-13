@@ -1647,6 +1647,7 @@
         "decode_decoding_record": "Décodage de l'acquisition...",
         "decode_waiting_record": "Attente d'une acquisition",
         "decode_no_events": "Aucun événement dans cette acquis.",
+        "decode_message_cut": "Coupé : AUTO ou plus de temps/div",
         "decode_no_scale": "Source non étalonnée : aucun seuil",
         "decode_threshold_outside": "Seuil hors plage de la source",
         "decode_channel_off": "Un canal source est inactif ou non acquis",

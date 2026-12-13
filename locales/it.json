@@ -1501,6 +1501,7 @@
         "decode_decoding_record": "Decodifica del record...",
         "decode_waiting_record": "In attesa di un record",
         "decode_no_events": "Nessun evento in questo record",
+        "decode_message_cut": "Tagliato: AUTO o più tempo/div",
         "decode_no_scale": "Sorgente non calibrata: nessuna soglia",
         "decode_threshold_outside": "Soglia fuori dal range della sorgente",
         "decode_channel_off": "Un canale sorgente è spento o non registrato",

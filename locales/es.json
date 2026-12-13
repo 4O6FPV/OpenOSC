@@ -2428,6 +2428,7 @@
             "full": "Sin eventos en este registro",
             "short": "Sin eventos"
         },
+        "decode_message_cut": "Corte: AUTO o más tiempo/div",
         "decode_no_scale": {
             "full": "Fuente sin calibrar: sin umbral",
             "short": "Fuente sin calibrar"

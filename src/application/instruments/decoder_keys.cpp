@@ -378,7 +378,7 @@ void ApplicationController::showDecoder(uint32_t now) {
     const bool live = listed && settings.view == decoding::View::Table && !view_.traceDrawn() && !data_.scopeHeld();
     if (!listed) history.clear();
     else if (!live) history.pause();
-    else history.observe(results.published(), results.revision(), decoder_.settings().uart.ascii);
+    else history.observe(results.published(), results.revision(), decoder_.settings().uart);
     ui::DecodeTable::Content table;
     table.set = shown; table.sets = &results; table.revision = results.revision(); table.selected = decoderRow_;
     table.history = live ? &history : nullptr; table.historyVersion = history.version();

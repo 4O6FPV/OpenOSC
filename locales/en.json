@@ -1914,6 +1914,7 @@
         "decode_decoding_record": "Decoding the record...",
         "decode_waiting_record": "Waiting for a record",
         "decode_no_events": "No events in this record",
+        "decode_message_cut": "Cut record: AUTO or longer time/div",
         "decode_no_scale": "Source not calibrated: no threshold",
         "decode_threshold_outside": "Threshold outside the source's range",
         "decode_channel_off": "A source channel is off or not recorded",
