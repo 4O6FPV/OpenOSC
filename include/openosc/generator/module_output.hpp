@@ -41,8 +41,15 @@ public:
     void reference(bool allowed);
     // The DMM word without GeneratorControlBits may cut the module's supply: back in Scope the module
     // gets the current OFF frame again instead of its power-up square (GitHub #572).
-    void unpowered() { resend_ = true; }
-    void powered() { if (resend_ && !requested_) requestOff(); resend_ = false; }
+    static constexpr uint32_t BootMs = 200; // The module's start after its supply returns (assumed).
+    void unpowered() { resend_ = true; poweredSeen_ = false; }
+    void powered(uint32_t now) {
+        if (!resend_) return;
+        if (!poweredSeen_) { poweredSeen_ = true; poweredAt_ = now; return; }
+        if (now - poweredAt_ < BootMs) return;
+        resend_ = poweredSeen_ = false;
+        if (!requested_) requestOff();
+    }
     void service();
     bool clockBusy() const { return !link_.suspendable(); }
     bool suspendForClock();
@@ -95,6 +102,7 @@ private:
     uint32_t sentEpoch_ = 0;            // The interrupt's TC count when the frame awaiting its ACK ended.
     bool requested_ = false, running_ = false, portFailed_ = false, onWire_ = false;
     bool reference_ = false;            // OFF plays the calibration reference (reference()).
-    bool resend_ = false;               // The module may have lost power under the DMM (unpowered()).
+    bool resend_ = false, poweredSeen_ = false; // The module may have lost power under the DMM (unpowered()).
+    uint32_t poweredAt_ = 0;
 };
 } // namespace openosc::generator

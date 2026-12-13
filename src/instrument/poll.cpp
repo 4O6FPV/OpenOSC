@@ -52,7 +52,8 @@ void DataAccess::serviceStreams(uint32_t now) {
     timeUs_ += uint64_t(uint32_t(now - previousTick_)) * 1000;
     previousTick_ = now;
     StorageAdmission::service(now); // A NOR SPI stop that failed is tried again: the barrier goes once it holds.
-    if (ControlLatch::applied() & board::Current::GeneratorControlBits) generator_.powered(); // Latched again.
+    if (active_ && !stopping_ && scopeEnabled() && (ControlLatch::applied() & board::Current::GeneratorControlBits))
+        generator_.powered(now); // The Scope word is latched (a DMM chip power-off word has the bits too).
     generator_.reference(referenceAllowed()); // Let the Scope reference replace a queued boot OFF before transmission.
     followMeterGenerator(); // Before the frame starts: an ON asked under the DMM has its bits first.
     generator_.service();

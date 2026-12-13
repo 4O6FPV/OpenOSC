@@ -30,7 +30,7 @@ public:
     // (suspendForClock) keeps that.
     void reference(bool allowed);
     void unpowered() {} // ZT706S module only (ModuleOutput).
-    void powered() {}
+    void powered(uint32_t) {}
     bool referenceActive() const { return referenceOn_; }
     // After a core clock change, with the output disabled: the timer plan is computed again from
     // the new APB1 timer clock for the same settings, and the output enabled again if `enable`.
