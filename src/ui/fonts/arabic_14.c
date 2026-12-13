@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 14 px
  * Bpp: 4
- * Opts: --size 14 --bpp 4 --format lvgl --no-compress --no-kerning --lv-include lvgl.h --font build/fonts/instances/Vazirmatn-wght500-wdth100.ttf --symbols ،؛؟‎ﭖﭗﭘﭙﭺﭻﭼﭽﮊﮎﮏﮐﮑﮒﮓﮔﮕﯼﯽﯾﯿﺁﺄﺋﺍﺎﺏﺐﺑﺒﺕﺖﺗﺘﺙﺚﺛﺜﺝﺞﺟﺠﺡﺢﺣﺤﺥﺦﺧﺨﺩﺪﺫﺬﺭﺮﺯﺰﺱﺲﺳﺴﺵﺶﺷﺸﺺﺻﺼﺽﺿﻀﻁﻂﻃﻄﻆﻇﻈﻉﻊﻋﻌﻏﻐﻑﻒﻓﻔﻕﻖﻗﻘﻝﻞﻟﻠﻡﻢﻣﻤﻥﻦﻧﻨﻩﻪﻫﻬﻭﻮﻻﻼ --lv-font-name openosc_arabic_14 -o src/ui/fonts/arabic_14.c
+ * Opts: --size 14 --bpp 4 --format lvgl --no-compress --no-kerning --lv-include lvgl.h --font build/fonts/instances/Vazirmatn-wght500-wdth100.ttf --symbols ،؛؟<U+200E>ﭖﭗﭘﭙﭺﭻﭼﭽﮊﮎﮏﮐﮑﮒﮓﮔﮕﯼﯽﯾﯿﺁﺄﺋﺍﺎﺏﺐﺑﺒﺕﺖﺗﺘﺙﺚﺛﺜﺝﺞﺟﺠﺡﺢﺣﺤﺥﺦﺧﺨﺩﺪﺫﺬﺭﺮﺯﺰﺱﺲﺳﺴﺵﺶﺷﺸﺺﺻﺼﺽﺿﻀﻁﻂﻃﻄﻆﻇﻈﻉﻊﻋﻌﻏﻐﻑﻒﻓﻔﻕﻖﻗﻘﻝﻞﻟﻠﻡﻢﻣﻤﻥﻦﻧﻨﻩﻪﻫﻬﻭﻮﻻﻼ --lv-font-name openosc_arabic_14 -o src/ui/fonts/arabic_14.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE
@@ -36,7 +36,7 @@ static LV_ATTRIBUTE_LARGE_CONST const uint8_t glyph_bitmap[] = {
     0x6e, 0x0, 0x0, 0x0, 0x0, 0x0, 0x9f, 0x30,
     0x0, 0x8f, 0x30,
 
-    /* U+200E "‎" */
+    /* U+200E "<U+200E>" */
 
     /* U+FB56 "ﭖ" */
     0x1, 0x0, 0x0, 0x0, 0x0, 0x1, 0x2f, 0x30,

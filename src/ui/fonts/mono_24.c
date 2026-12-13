@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 24 px
  * Bpp: 4
- * Opts: --size 24 --bpp 4 --format lvgl --no-compress --no-kerning --lv-include lvgl.h --font build/fonts/instances/NotoSansMono-Regular.ttf -r 0x20-0x7e --symbols ª«°±µ»¿ÀÁÄÇÈÉÍÑÓÔÖ×ÚÜÝßàáäçèéêíïñòóôö÷ùúüýČčĎďĺĽľňŠšŤťŽžʼΔΩμЁЄІЇАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщыьэюяёєії‎–—“”„…№↓−≥ --lv-font-name openosc_mono_24 --lv-fallback openosc_cjk_24 -o src/ui/fonts/mono_24.c
+ * Opts: --size 24 --bpp 4 --format lvgl --no-compress --no-kerning --lv-include lvgl.h --font build/fonts/instances/NotoSansMono-Regular.ttf -r 0x20-0x7e --symbols ª«°±µ»¿ÀÁÄÇÈÉÍÑÓÔÖ×ÚÜÝßàáäçèéêíïñòóôö÷ùúüýČčĎďĺĽľňŠšŤťŽžʼΔΩμЁЄІЇАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщыьэюяёєії<U+200E>–—“”„…№↓−≥ --lv-font-name openosc_mono_24 --lv-fallback openosc_cjk_24 -o src/ui/fonts/mono_24.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE
@@ -3333,7 +3333,7 @@ static LV_ATTRIBUTE_LARGE_CONST const uint8_t glyph_bitmap[] = {
     0x8, 0x9a, 0xbe, 0xfe, 0xba, 0x97, 0x1f, 0xff,
     0xff, 0xff, 0xff, 0xff,
 
-    /* U+200E "‎" */
+    /* U+200E "<U+200E>" */
 
     /* U+2013 "–" */
     0x8e, 0xee, 0xee, 0xee, 0xee, 0x9f, 0xff, 0xff,

@@ -170,6 +170,19 @@ def pin(path, line_height, base_line):
     path.write_text(LINE.sub(lambda m: f"{m.group(1)}{line_height}{m.group(3)}{base_line}", text, count=1), encoding="utf-8")
 
 
+# Bidirectional controls (the left-to-right mark of the Persian texts): lv_font_conv writes them into
+# the comments as they are, which compilers flag (-Wbidi-chars) and editors draw invisibly.
+BIDI_CONTROLS = re.compile("[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def visible(path):
+    """The generated file with its bidirectional controls written as <U+XXXX> (comments only carry them)."""
+    text = path.read_text(encoding="utf-8")
+    shown = BIDI_CONTROLS.sub(lambda m: f"<U+{ord(m.group(0)):04X}>", text)
+    if shown != text:
+        path.write_text(shown, encoding="utf-8")
+
+
 def run(command):
     subprocess.run([str(c) for c in command], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
 
@@ -189,6 +202,7 @@ def generate(m, everything):
         run([*conv, "--size", instance["size"], *packed, "--font", instance_path(source, instance).relative_to(ROOT),
              "--symbols", symbols(chars), "--lv-font-name", f"openosc_{name}",
              *(["--lv-fallback", f"openosc_{chained}"] if chained else []), "-o", out.relative_to(ROOT)])
+        visible(out)
         print(f"{name}: {len(chars)} glyphs" + (f", fallback {chained}" if chained else ""))
     for face, chars in faces.items():
         source, instance = find(m, face)
@@ -201,6 +215,7 @@ def generate(m, everything):
         run([*conv, "--size", instance["size"], *options, *font, "-r", settings["default_range"], "--symbols", symbols(chars),
              "--lv-font-name", f"openosc_{face}", "--lv-fallback", f"openosc_{localized['fallback'][face]}", "-o", out.relative_to(ROOT)])
         pin(out, *metrics(reference))
+        visible(out)
         print(f"{face}: ASCII + {len(chars)} glyphs, fallback {localized['fallback'][face]}, line {metrics(out)}")
     if everything: # The other faces exactly as the manifest defines them (digits and their symbols).
         for source in m["fonts"]:
