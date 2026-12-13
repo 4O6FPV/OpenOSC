@@ -12,9 +12,10 @@ void setUp() { i18n::select(i18n::English); }
 void tearDown() { i18n::select(i18n::English); }
 
 void test_languages_are_registered_in_their_own_names() {
-    // locales/languages.json ships exactly these languages, in this menu order.
+    // locales/languages.json ships exactly these languages, in this menu order. Persian's name is
+    // stored shaped (scripts/arabic_script.py): "فارسی" as its presentation forms.
     const char *const codes[] = {"en", "de", "zh-CN", "ru", "es", "uk", "fr", "sk", "it", "ko", "nl", "fa"};
-    const char *const names[] = {"English", "Deutsch", "简体中文", "Русский", "Español", "Українська", "Français", "Slovenčina", "Italiano", "한국어", "Nederlands", "فارسی"};
+    const char *const names[] = {"English", "Deutsch", "简体中文", "Русский", "Español", "Українська", "Français", "Slovenčina", "Italiano", "한국어", "Nederlands", "ﻓﺎﺭﺳﯽ"};
     constexpr unsigned expected = sizeof codes / sizeof *codes;
     TEST_ASSERT_EQUAL_UINT(expected, i18n::GeneratedLanguageCount);
     TEST_ASSERT_EQUAL_UINT(i18n::LanguageCount, i18n::languageCount());

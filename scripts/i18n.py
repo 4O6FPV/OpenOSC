@@ -20,6 +20,9 @@ import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import arabic_script  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 LOCALES = ROOT / "locales"
 HEADER = ROOT / "include/openosc/i18n/text_id.hpp"
@@ -38,6 +41,14 @@ PSEUDO_PAD = "测试"
 
 class LocaleError(Exception):
     pass
+
+
+def displayed(text):
+    """A text as the firmware stores it: Arabic-script texts shaped (scripts/arabic_script.py)."""
+    try:
+        return arabic_script.displayed(text)
+    except arabic_script.ScriptError as error:
+        raise LocaleError(f"{text!r}: {error}") from None
 
 
 @dataclass
@@ -294,7 +305,7 @@ def blob(locale, english, keys, orders):
     offsets = []
     for key in keys:
         for text in resolved(locale, english, key):
-            text = numbered(text, orders[key])
+            text = numbered(displayed(text), orders[key])
             if text not in seen:
                 seen[text] = len(data)
                 data += text.encode("utf-8") + b"\0"
@@ -363,7 +374,7 @@ def render(locales):
     body += ["} // namespace", "", "const Catalog Catalogs[] = {"]
     for kind, locale in tables:
         ident = re.sub(r"[^A-Za-z0-9]", "_", locale.code)
-        line = (f"    {{\"{c_string(locale.code)}\", \"{c_string(locale.name)}\", Text_{ident}, sizeof Text_{ident}, "
+        line = (f"    {{\"{c_string(locale.code)}\", \"{c_string(displayed(locale.name))}\", Text_{ident}, sizeof Text_{ident}, "
                 f"Offsets_{ident}, sizeof Offsets_{ident}[0]}},")
         if kind:
             body += ["#if defined(OPENOSC_I18N_PSEUDO)", line, "#endif"]
@@ -384,14 +395,14 @@ def stale():
 
 
 def characters(locales=None, pseudo_too=True):
-    """Every code point the texts of all locales use (and the pseudo-locale's), as a sorted list."""
+    """Every code point the texts of all locales draw (and the pseudo-locale's), as a sorted list."""
     locales = locales or load()
     used = set()
     for locale in locales:
-        used.update(locale.name)
+        used.update(displayed(locale.name))
         for entry in locale.entries.values():
             for text in entry.variants.values():
-                used.update(ch for ch in PLACEHOLDER.sub("", text) if ch != "\n")
+                used.update(ch for ch in PLACEHOLDER.sub("", displayed(text)) if ch != "\n")
     if pseudo_too:
         used.update(PSEUDO_MAP.values())
         used.update(PSEUDO_PAD + "[]")
