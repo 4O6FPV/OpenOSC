@@ -39,6 +39,10 @@ public:
     // Policy changes replace the queued idle frame. Recovery uses the latest request and policy.
     // A confirmed reference reports the user's output as OFF.
     void reference(bool allowed);
+    // The DMM word without GeneratorControlBits may cut the module's supply: back in Scope the module
+    // gets the current OFF frame again instead of its power-up square (GitHub #572).
+    void unpowered() { resend_ = true; }
+    void powered() { if (resend_ && !requested_) requestOff(); resend_ = false; }
     void service();
     bool clockBusy() const { return !link_.suspendable(); }
     bool suspendForClock();
@@ -91,5 +95,6 @@ private:
     uint32_t sentEpoch_ = 0;            // The interrupt's TC count when the frame awaiting its ACK ended.
     bool requested_ = false, running_ = false, portFailed_ = false, onWire_ = false;
     bool reference_ = false;            // OFF plays the calibration reference (reference()).
+    bool resend_ = false;               // The module may have lost power under the DMM (unpowered()).
 };
 } // namespace openosc::generator
