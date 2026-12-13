@@ -9,6 +9,8 @@ namespace {
 // One half-period of the external shift clock. A shift stays short and uninterrupted so
 // that the register's outputs, including the power-hold bits, ripple as briefly as possible.
 volatile uint32_t settleLoops = 8;
+uint16_t appliedWord = 0;
+bool appliedValid = false;
 void settle() {
     for (volatile unsigned wait = 0; wait < settleLoops; ++wait)
         __NOP();
@@ -18,13 +20,12 @@ void ControlLatch::holdPowerAtBoot() {
     write(board::Current::BootPowerControlWord);
 }
 
+uint16_t ControlLatch::applied() { return appliedWord; }
 void ControlLatch::write(uint16_t value) {
     // Every shift disturbs the instrument's supply (see settle() above), so an
     // unchanged word is never resent.
-    static uint16_t applied = 0;
-    static bool appliedValid = false;
-    if (appliedValid && applied == value) return;
-    applied = value;
+    if (appliedValid && appliedWord == value) return;
+    appliedWord = value;
     appliedValid = true;
     usbtrace::mark(usbtrace::Tag::LatchBegin, value);
     __HAL_RCC_GPIOE_CLK_ENABLE();

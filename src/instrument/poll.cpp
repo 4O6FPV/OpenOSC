@@ -1,5 +1,6 @@
 #include "openosc/instrument/data_access.hpp"
 #include "openosc/generator/control_bits.hpp"
+#include "openosc/platform/control_latch.hpp"
 #include <algorithm>
 #include <utility>
 
@@ -51,7 +52,7 @@ void DataAccess::serviceStreams(uint32_t now) {
     timeUs_ += uint64_t(uint32_t(now - previousTick_)) * 1000;
     previousTick_ = now;
     StorageAdmission::service(now); // A NOR SPI stop that failed is tried again: the barrier goes once it holds.
-    if (active_ && !stopping_ && scopeEnabled()) generator_.powered(); // The Scope word has the module's bits.
+    if (ControlLatch::applied() & board::Current::GeneratorControlBits) generator_.powered(); // Latched again.
     generator_.reference(referenceAllowed()); // Let the Scope reference replace a queued boot OFF before transmission.
     followMeterGenerator(); // Before the frame starts: an ON asked under the DMM has its bits first.
     generator_.service();
