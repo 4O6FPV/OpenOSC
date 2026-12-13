@@ -10429,6 +10429,651 @@ constexpr uint16_t Offsets_ko[TextCount * VariantCount] = {
     31529, 31529, 31529, 31540, 31540, 31540, 31551, 31551, 31551, 31569, 31569, 31569, 31580, 31580, 31580, 5137, 5137, 5137, 31587, 31587, 31587, 31601, 31601, 31601,
     31615, 31615, 31615,
 };
+// Dutch: 31950 bytes of text.
+constexpr char Text_nl[] =
+    "\000ACQUISITIE\000{0} codes\000{0} voor RUN\000Altijd aan\000Amplitude\000"
+    "Amplitude begrensd tot limiet van de vorm\000{0} V (max {1}) nom.\000ANALOGE INDELING\000"
+    "Analoge nul\000Bode (FRA)\000Kanalen centreren\000Kleuren\000Cursors\000Decoder\000Scherm\000"
+    "Indeling\000Single opnieuw activeren\000Pan resetten\000Golfvorm opslaan als CSV.gz\000"
+    "Golfvorm opslaan als RAW.gz\000FFT-spectrum\000FFT-instellingen\000ANALYSEREN\000Trigger 50%\000"
+    "Alle elementen teruggezet naar basis\000Standaard\000Element\000"
+    "Element teruggezet naar basis\000Lettertype\000Alles resetten\000Element resetten\000Schema\000"
+    "Stijl\000DAC-codes\000AWG: de DAC-codes 0-4095 van de golfvorm\000Codes 8-bit\000"
+    "AWG: codes 0-4095 verzonden als modulebytes 0-255\000versterking\000interleave\000PWM\000nul\000"
+    "Auto\000Klassiek: lang voor setup\000Snel: kort voor setup\0000 V behouden\000"
+    "code boven 4095\000minder dan 2 codes\000minder dan 20 codes\000AWG-bestand\000{0}, {1} pt\000"
+    "bestand groter dan 64 KiB\000AWG-BESTANDEN\000Regel {0}: {1}\000regel te lang\000"
+    "{0} geladen: {1} punten\000{0} laden...\000golfvormgeheugen bezet\000meer dan 1024 codes\000"
+    "meer dan 255 codes\000Geen: MENU om te laden\000geen code 0-4095\000Niet geladen: {0}\000"
+    "geen tekstbestand\000USB-data, {0} pt\000Terug\000Volledige opname (elk punt)\000"
+    "Scherm (zichtbaar venster, snel)\000CHG\000Pictogram\000Procent\000Volt\000Knoppen\000"
+    "Wijzerplaat\000Frequentie\000Metingen\000Voorbeeld\000Meting\000Golfvorm\000boven Nyquist\000"
+    "alias\000bij {0}\000Gemiddelden\000Bandbreedte\000{0}-versterking\000f0 {0}-versterking\000"
+    "{0} {1}\000CH1 afgekapt\000CH1 afgek.\000CH2 afgekapt\000CH2 afgek.\000"
+    "FRA-CSV GEANNULEERD: AFSLUITEN\000Bode-CSV niet opgeslagen: {0}\000Bode-CSV opgeslagen: {0}\000"
+    "Eigen hoge code\000Eigen lage code\000-3 dB hoog\000-3 dB laag\000Klaar\000Stimulus\000"
+    "Stimulus {0}: sinus, DAC-codes {1}-{2}\000GEN: {0}\000Stimulus van GEN: sinus, niveau {0}\000"
+    "Stimulus: sinus, niveau {0}\000Stimulus van GEN: sinus, {0} (module nominaal)\000"
+    "{0}: {1}/{2} geldig\000{0} {1}/{2}, {3} geldig\000Fout\000te weinig perioden\000weinig per.\000"
+    "minder gemiddelden\000Van GEN\000Versterking\000Versterkingsmarge\000Verst. marge\000"
+    "verst. dB\000fase {0}\000onvolledige opname\000kort rec\000#{0} ongeldig: {1}\000laag CH2\000"
+    "Eerste punt meten\000geen opname\000geen rec\000Geen punten: F1 Start\000geen CH1-referentie\000"
+    "geen ref\000Nog geen run: F1 Start\000geen toon\000Notch\000Notchbreedte\000notch\000"
+    "deels gem\000Piek\000piek\000Fase\000Fasemarge\000Plot\000#{0}  {1}  ongeldig: {2}\000"
+    "#{0}  {1}  {2} dB  fase {3}  laag CH2\000Punten/decade\000Resultaten\000"
+    "Marges: de kleinste; -- geen geschikt\000-3 dB: doorlaatband van elke kant, vanaf de notch\000"
+    "-3 dB: dichtstbijzijnde aan elke kant van de piek\000, gem {0}\000"
+    "Run {0}-{1}, {2}/dec, insteltijd {3} ms\000Sweep starten\000CSV opslaan\000Insteltijd\000"
+    "Plot tonen\000Start\000Stop\000Sweep {0}/{1}\000Verst. dB\000Fase {0}\000ongekalibreerd\000"
+    "geen kal\000360 MHz-start niet bevestigd; 200 MHz actief\000"
+    "360 MHz-start niet bevestigd; runmodus ingesteld op 200 MHz\000"
+    "360 MHz niet gestart: boot guard niet beschikbaar; 200 MHz actief\000"
+    "Kalibratieschijf niet beschikbaar\000Ongeldige versterkings-JSON bewaren mislukt\000"
+    "Ongeldige hardware-nul-JSON bewaren mislukt\000Ongeldige interleave-JSON bewaren mislukt\000"
+    "Ongeldige nul-JSON bewaren mislukt\000Versterkings-JSON lezen mislukt\000"
+    "Hardware-nul-JSON lezen mislukt\000Interleave-JSON lezen mislukt\000"
+    "Scope-nul-JSON lezen mislukt\000Versterkings-JSON opslaan mislukt\000"
+    "Hardware-nul-JSON opslaan mislukt\000Interleave-JSON opslaan mislukt\000"
+    "Scope-nul-JSON opslaan mislukt\000Versterking geladen; bestand herstellen mislukt\000"
+    "Hardware-nul geladen; bestand herstellen mislukt\000"
+    "Interleave geladen; bestand herstellen mislukt\000Ongeldige versterkingscorrectie\000"
+    "Ongeldige hardware-nul\000Ongeldige interleave-offset\000Ongeldige nulcorrectie\000"
+    "Nul geladen; bestand herstellen mislukt\000Kalibratie-JSON gearchiveerd (*.bad):{0}\000"
+    "Kalibratie\000Annuleren\000Opgenomen\000Analyse\000Cursor\000Uitgang\000Param.\000Positie\000"
+    "Stijg/Daal\000AWG\000Ongeldig\000Pos. sinus\000Trigger\000Zoom {0}\000"
+    "CH1 is het laatste kanaal dat aanstaat\000CH2 is het laatste kanaal dat aanstaat\000Kanaal\000"
+    "CH{0} uit\000Uit, CH{0} {1} pt\000Aan, {0} pt\000CH{0} uitlezing {1}\000CH2 (ingang 1)\000"
+    "CH1 (ingang 2)\000KANAAL\000Codes 0-4095 als 8-bit\000Kleur\000Amber\000Zwart\000Blauw\000"
+    "Groen\000Rood\000Cyaan\000Grafiet\000Grijs\000Marineblauw\000Oranje\000Papier\000Zilver\000"
+    "Hemelsblauw\000Violet\000Wit\000Geel\000KLEUREN\000Toegangspunt\000IPv4-adres\000"
+    "AP-wachtwoord\000Min. client-RSSI\000BLE-pincode\000BLE RSSI\000Bluetooth LE\000Verbinden\000"
+    "Verbinden...\000Laatste wissen\000Ontwikkelmodus\000Wi-Fi-netwerken zoeken\000Wi-Fi zoeken\000"
+    "Lokale tijd\000Netwerk\000{0} {1} dBm\000Nooit\000Geen antwoord\000Offline\000Open\000"
+    "Voeding\000Beveiligd\000Redelijk\000Goed\000{0} dBm ({1})\000Zwak\000Slapen bij inactiviteit\000"
+    "Slaapstand\000Spatie\000Starten\000Station\000Stoppen\000SWD\000Tijd synchroniseren\000"
+    "Tijdzone\000Wi-Fi-zendvermogen\000Zendvermogen\000Niet gesynchroniseerd\000ESP bijwerken\000"
+    "UTC\000Wachten op opname\000Wi-Fi-modus\000Wi-Fi SCPI\000Wi-Fi RSSI\000Draadloze SWD\000"
+    "Uitschakelen\000UITSCHAKELEN?\000Recovery openen\000RECOVERY OPENEN?\000"
+    "Opslaan en herstarten\000APPARAAT HERSTARTEN?\000Hoog contrast\000Thema\000Auto (HD/Piek)\000"
+    "Gemiddelde\000CH{0} onder 5 kHz\000CH{0}-referentie vastleggen\000"
+    "Geschiedenis en referentie wissen\000Klokcorrectie\000Frequentieteller\000"
+    "Gemiddelde metingen\000Decimalen\000Teller\000Cursor A freq\000Cursor a niveau\000"
+    "Cursor A tijd\000Cursor B freq\000Cursor b niveau\000Cursor B tijd\000dBFS\000"
+    "CH{0} digitale versterking\000CH{0} digitale offset\000Omhullende\000FFT\000FFT-gemiddelden\000"
+    "FFT volledige snelheid\000FFT: DC verwijderen\000FFT-schaal\000FFT-bron\000THD\000"
+    "FFT-venster\000Frequentiecursors\000Poort\000Gloed\000Raster\000Assen\000Helderheid raster\000"
+    "Volledig\000Hoofd\000Geen\000HD-gemiddelde\000Geschiedenis\000Oneindig\000Interpolatie\000"
+    "CH{0} omkeren\000Niveaucursors\000Lineair\000MATH-koppeling\000Geen flanken geteld\000"
+    "Geen signaal\000Uit (dichtheid {0} s)\000Horizontale positie\000Piekhouden\000Persistentie\000"
+    "Punten\000DC verwijderen\000Opnameweergave\000Samples\000Sectie\000Sinc\000Spline\000"
+    "Vierkant raster\000Tijdcursors\000Getimede flanken\000Spoor\000Spoor f (~)\000Vectoren\000"
+    "Weergave\000CH{0} zichtbaar\000Spanningscursors\000Zoom\000FPS\000geen signaal\000"
+    "Samplefrequentie\000Koppeling\000DECODE-BESTANDSNAAM CONTROLEREN MISLUKT\000"
+    "FRA-BESTANDSNAAM CONTROLEREN MISLUKT\000DECODE-MAP AANMAKEN MISLUKT\000"
+    "DECODE-BESTAND AANMAKEN MISLUKT\000FRA-MAP AANMAKEN MISLUKT\000FRA-BESTAND AANMAKEN MISLUKT\000"
+    "DECODE-CSV BEZIG\000DECODE-CSV GEANNULEERD\000DECODE-CSV: SCHIJF VOL\000"
+    "DECODE-CSV AFRONDEN MISLUKT\000DECODE-CSV SYNCHRONISEREN MISLUKT\000"
+    "DECODE-CSV SCHRIJVEN MISLUKT\000LIMIET VOOR DECODE-BESTANDSNAMEN BEREIKT\000"
+    "FRA-CSV GEANNULEERD\000FRA-CSV: SCHIJF VOL\000FRA-CSV AFRONDEN MISLUKT\000"
+    "FRA-CSV: ONGELDIGE RUN\000FRA-CSV: REGEL TE LANG\000FRA-CSV: GEEN PUNTEN\000"
+    "FRA-CSV SYNCHRONISEREN MISLUKT\000FRA-CSV SCHRIJVEN MISLUKT\000"
+    "LIMIET VOOR FRA-BESTANDSNAMEN BEREIKT\000ONVOLDOENDE VRIJE RUIMTE\000OPSLAG NIET BESCHIKBAAR\000"
+    "Freq A\000Freq B\000Frequentie+Niveau\000Niveau\000Niveau a\000Niveau b\000Tijd\000Tijd A\000"
+    "Tijd B\000Tijd+Niveau\000Eigen RGB\000DAC-codes 0-4095\000DAC max\000DAC min\000"
+    "{0} {1} bd toegepast ({2} ok, {3} fout)\000Bittijd buiten bereik bij deze Fs\000geannuleerd\000"
+    "Een bronkanaal is uit of niet opgenomen\000Bron AC-gekoppeld: zet DC op CH1 en CH2\000"
+    "Gedecodeerde CSV bezig: een export loopt\000DECODE-CSV GEANNULEERD: AFSLUITEN\000decoderen\000"
+    "Opname decoderen...\000DETAIL  Up/Down scrollen  MENU/F4 terug\000{0} geb. #{1}\000"
+    "Eerst HOLD\000meten {0}%\000MENU: meten\000Opname afgekapt: AUTO of langere tijd/div\000"
+    "Geen gebeurtenissen in deze opname\000geen resultaat\000Bron niet gekalibreerd: geen drempel\000"
+    "geen zekere rate\000geen: {0}\000Geen volledige decodering om op te slaan\012{0}\000"
+    "Decoder uit: geen decodering om op te slaan\000"
+    "Gedecodeerd resultaat onleesbaar: niet opgeslagen\000CSV opslaan: {0} {1} geb., opname {2}\000"
+    "Drempel buiten het bereik van de bron\000Niet gedecodeerd door deze firmware\000Gesplitst\000"
+    "Golf+Ann\000Wachten op een opname\000Na een pauze\000Auto ({0} %, min {1} V)\000"
+    "Auto ({0} % van de uitslag)\000Baud\000Bitvolgorde\000Bitsnelheid\000Controlesom\000Klassiek\000"
+    "Databits\000Gegevensformaat\000Data\00077,5kHz AM\000Basisband\000Baud detecteren\000"
+    "Data+ CH1 - Data- CH2\000Bidirectioneel\000Unidirectioneel\000Uitgebreid\000FD-datasnelheid\000"
+    "FD-data SP\000ASCII\000Hex\000Hysterese\000Hysterese mV\000ID {0} bytes\000Lengte van ID\000"
+    "Laag (omgekeerd)\000Rustniveau\000Omgekeerd (rust laag)\000{0}-lijn\000Live\000"
+    "Live is nog niet beschikbaar: Volledig\000Live (niet beschikbaar)\000LSB eerst\000"
+    "Handmatig (mV)\000Handmatige start\000Min. puls\000MSB eerst\000Normaal (rust hoog)\000"
+    "Klassiek en ISO CAN FD via FDF; datasnelheid na BRS\000"
+    "250 kbaud 8N2; BREAK >= 88 us, MAB >= 8 us\000Decoder uit: de Scope zoals hij is\000"
+    "DC-koppeling; negatieve rust, drempel rond 0 V\000"
+    "CH1 Data+, CH2 Data-, beide DC; rust CH1 > CH2\000"
+    "SPI zonder CS: woorden vanaf pauzes of een handmatige start\000"
+    "Baud: Up/Down standaardsnelheden, Left/Right fijn\000Decodeert de getoonde opname, volledig\000"
+    "Pariteit\000Even\000Mark\000Oneven\000Space\000Pauze\000punt {0}\000Ontvanger RO op CH1/CH2\000"
+    "RXD op {0}\000Samplepunt\000SCLK / data\000SCLK CH{0}, data CH{1}\000SDA / SCL\000"
+    "SDA CH{0}, SCL CH{1}\000SPI-modus\000Startpunt\000Stopbits\000{0} drempel\000{0} drempel {1}\000"
+    "DECODER\000Bijwerken\000Golf + annotaties\000Alleen decoder\000Woordbits\000Woordstart\000"
+    "Hogere samplefrequentie\000Langere opname\000Diep geheugen\000Dichtheid\000Dichtheidskleur\000"
+    "Dichtheidsduur\000Mono\000x1000 tellingen\000DIGITALE INDELING\000Uitgeschakeld\000functie\000"
+    "groepstoets\000toets\000bereik\000Multimeter-commando ({0}) niet bevestigd\000"
+    "Fabriek: DAC <1kHz\000{0}, nu {1}\000Altijd PWM\000Duty\000Ingeschakeld\000IBM\000Segment\000"
+    "Fabriek\000Veld\000Frequentie begrensd tot maximum van de vorm\000Concept\000{0} (max {1})\000"
+    "FREQUENTIE\000Van de teller\000Capaciteit\000Doorgang\000AC-stroom\000DC-stroom\000Diode\000"
+    "Diode + pieptoon\000AC-milliampere\000DC-milliampere\000AC-millivolt\000DC-millivolt\000"
+    "Weerstand\000Thermokoppel\000AC-spanning\000DC-spanning\000Zet de referentie op de tip\000"
+    "Zet {0} op de CH{1}-tip\000Op ADC-limiet\000Versterkingskalibratie\000VERSTERKINGSKALIBRATIE\000"
+    "Cel\000VERBIND CH{0}-TIP MET GND\000Correctie\000mislukt: tipniveau buiten nulbereik\000"
+    "mislukt: correctie buiten 0.8..1.25\000mislukt: referentiespan niet 40..110 codes\000"
+    "mislukt: ingang op de ADC-limiet\000mislukt: referentie met verkeerd teken\000"
+    "mislukt: span onder 40 codes\000mislukt: ingang niet stabiel\000Aarde\000Ingang\000"
+    "Houd de probetip op GND\000Houd de referentie op de tip\000KANAALVERSTERKING GELIJKTREKKEN\000"
+    "Gemeten span\000Geen fabrieksschaal\000geen\000{0} (nu {1})\000Buiten nulbereik\000{0} {1}%\000"
+    "{0}:{1} (ingang CH{2})\000Referentie aangesloten\000Referentiespanning\000"
+    "Koppel het signaal los en raak GND aan met de tip\000Aarde opnieuw\000"
+    "Sla het resultaat op of annuleer\000{0} codes (boven 110)\000{0} codes (onder 40)\000Stap\000"
+    "CH{0} aarde\000CH{0} referentie\000CH{0} aarde opnieuw\000CH{0} controle\000"
+    "CH{0} wacht op referentie\000Onstabiel\000Toegepast {0}\000Toegepast {0}, {1} pt bij {2}\000"
+    "Generator uit: frequentie boven de DAC-limiet van deze klok\000"
+    "Generator gestopt: DMA-overdrachtsfout\000Generator gestopt: DAC-underrun\000Vast\000"
+    "GENERATOR-INDELING\000GEEN ACK\000GEN {0}\000GEN {0} {1}, ADC max /2\000GEN {0} {1}\000"
+    "GEN aan\000UITGANGSFOUT\000{0} pt\000VOORBEELD\000HERHALINGSFREQUENTIE\000VERZENDEN\000"
+    "FREQUENTIE INSTELLEN\000Hardware-nul\000Houd beide Scope-ingangen geaard\000HARDWARE-NUL\000"
+    "Nul: ingangen aarden. Versterking: DC-referentie\000Volt op de probetip, verhouding eenmalig\000"
+    "HIGH ADC-offset, nieuwe CH1-opnames\000USB-data alleen bij 200 MHz, geen herstart\000"
+    "USB / actieve uitgang voorkomt automatisch uitschakelen\000"
+    "AUTO en F2/F4 lang indrukken op het Scope-scherm\000Vertraging\000Vertraagd\000{0} cijfers\000"
+    "Min. metingen\000Auto-HOLD slaat bijna-nul V/A/F over\000"
+    "HOLD: aftellen, dan \303\251\303\251n meting\000HOLD: de meting op het moment van de toets\000"
+    "HOLD: wacht op \303\251\303\251n stabiele meting\000Drempel voor heractivering\000"
+    "Heractiveringsdrempel\000Hold\000Stabiel\000Stabiele band\000Stabiele tijd\000HOLD\000"
+    "Nuldrempel\000AFBEELDING\000{0}, actief\000{0}, actief ongekal.\000Auto: CH1, 10/25 ns\000"
+    "Auto: fabrieksregels\000Interleave-offset geannuleerd\000Interleave-offset opslaan mislukt\000"
+    "Ingang op de ADC-limiet: aard CH1, niet opgeslagen\000"
+    "Interleave-offset onderbroken: niet opgeslagen\000"
+    "Geen opnames: interleave-offset niet opgeslagen\000Ingang niet rustig ({0} codes): aard CH1\000"
+    "Interleave-offset {0} opgeslagen ({1} MHz)\000Aan: alleen CH1\000"
+    "Interleave-offset buiten bereik: niet opgeslagen\000CH2 aan\000GEN DAC\000Roll\000runmodus\000"
+    "proef\000{0}, wacht: {1}\000Omkeren\000MCU live\000MCU bij opstarten\000Stel \302\260C in\000"
+    "Opstarten\000{0} --\000{0} {1} \302\260C\000Positie {0}\000INDELING\000Eigen\000"
+    "Eigen DAC {0}-{1}\000DAC {0}-{1}, fabrieksaanduiding {2}V\000Specifiek\000Hoog\000Laag\000"
+    "Amplitude {0} V, module nominaal\000PWM-logisch niveau, fabrieksaanduiding {0}V\000"
+    "Vergrendeld\000{0} fout\000Duur\000duur\000fout\000handmatig\000moduswissel\000afgerond\000"
+    "afsluiten\000opslag vol\000Schatting\000Gebeurtenis\000Gebeurtenisband\000Interval\000"
+    "Een registratie telkens de meting de band verlaat\000Een rij per interval: min, max, gem\000"
+    "Registratie: wijzigingen gelden voor de volgende sessie\000REC {0}\000{0} reg\000"
+    "{0} rijen, {1} KB\000Opgeslagen sessies\000Sessie opslaan\000Opslaan {0}\000Start sessie\000"
+    "Stop sessie\000{0} {1}  {2}  {3}\000Te lang: max {0} rijen\000onvoltooid\000Tot {0} KB\000"
+    "Handmatig\000Beide tips op \303\251\303\251n stabiele blokgolf\000Corrigeren\000"
+    "Flankverschil CH1/CH2\000Eerste ronde\000Fit {0}/{1}\000"
+    "Plateaus niet vlak: compenseer de probes\000Correctie buiten 0.8..1.25: controleer de probes\000"
+    "Houd beide tips op de bron\000Meten\000Opnieuw meten\000"
+    "Een blokgolf met volledige plateaus op het scherm is nodig\000Geen verse opname: RUN\000"
+    "Ronde {0} {1}%\000Probes CH1/CH2\000Probes verschillen\000Probes gewisseld\000"
+    "Probeverhouding gescheiden\000Referentie\000Referentiefrequentie\000Resolutie\000"
+    "Ingang op de ADC-limiet: verhoog V/div\000Sla op, of wissel de probes ter compensatie\000"
+    "Instellingen gewijzigd: meet opnieuw\000Sinusfout / limiet\000Onder 60 codes: verlaag V/div\000"
+    "Span CH1/CH2\000Probes wisselen\000Wisselen vereist gelijke probeverhoudingen\000"
+    "Wissel de probes, beide op de bron\000CH{0} naar CH{1}\000AC RMS\000Amplitude (Top - Bodem)\000"
+    "Bodem (robuust laag)\000Hardwarefrequentie / FCNT\000Maximum\000Minimum\000Meten over\000"
+    "Piek-tot-piek\000Periode\000Pulsen (stijgende flanken)\000RMS\000Top (robuust hoog)\000"
+    "METING\000METINGEN\000Meten...\000Vrij\000GUI-heap\000Heap\000"
+    "Piek {0}, grootste vrije blok {1}\000Piek {0}, grootste blok {1}\000Piek {0}, blok {1}\000"
+    "{0} vrij is stackruimte; de GUI-heap zit in {1}\000{0} vrij: stack; GUI-heap in {1}\000"
+    "Grootte\000Statisch, KiB\000KiB\000Gebruikt\000Analoog\000Staafgrafiek\000"
+    "Eenheid staafschaal\000Basiskleuren\000Basiscijfers\000CSV-logging\000Diodetonen\000ONGELDIG\000"
+    "Junctiebron\000LIVE\000Handmatige junctie\000GEEN WAARDE\000OVERBELAST\000Primair\000"
+    "Bereik {0}\000Bereik\000Bereik niet beschikbaar\000Relatief\000REL ref: controller\000"
+    "REL ref {0}\000Statistiek resetten\000Serieel 115200\000Sessielog\000VEROUDERD\000Statistiek\000"
+    "Temp.-eenheid\000Thermokoppeltype\000Trend\000Wachten\000Triggerniveau en pretrigger 50%\000"
+    "50% heeft een voltooide kanaalopname nodig\000Pretrigger 50%; niveau heeft een opname nodig\000"
+    "{0} min (oud)\000Modus\000Meer \342\206\223\000"
+    "360 MHz niet gestart: boot guard niet beschikbaar\000Een bestand is geopend via USB\000Alles\000"
+    "Alle vier de profielplaatsen zijn in gebruik\000Elke DC op een ingang telt als offset\000"
+    "Zet de gevraagde sinus op CH1\000Auto geannuleerd\000Auto: acquisitie toepassen mislukt\000"
+    "Auto heeft fabriekskalibratie nodig\000Auto: geen signaal\000"
+    "Auto: geen stabiele opname / time-out\000Auto-setup...\000Auto-setup voltooid\000"
+    "Auto: signaal buiten bereik\000AWG-geheugen in gebruik via USB\000"
+    "Foute instellingen gearchiveerd; reservekopie hersteld\000"
+    "Foute instellingen gearchiveerd; standaardwaarden geschreven\000"
+    "Fout thema gearchiveerd; standaardwaarden hersteld\000"
+    "Fout thema gearchiveerd; vorige kopie hersteld\000Bode\000Bode: er wordt een CSV opgeslagen\000"
+    "Bode: starten niet mogelijk\000Bode gesloten: GEN wordt hersteld\000"
+    "Bode gesloten, Scope hersteld\000BODE (FRA)\000Bode: GEN-amplitude is 0 V\000"
+    "Bode: GEN bevestigde het herstel niet: controleer GEN\000Bode: instrument bezig, herstellen\000"
+    "Schakel CH1 en CH2 in voor Bode\000Zet Interleave CH1 uit voor Bode\000"
+    "Druk eerst op RUN: Bode heeft een lopende opname nodig\000"
+    "Bode heeft de Scope nodig (niet Remote)\000Bode: geen CSV tijdens het afsluiten\000"
+    "Bode: niets voltooid om op te slaan\000Bode: herstel geweigerd: controleer GEN en de Scope\000"
+    "Bode: CSV opslaan...\000Bode: CSV wordt opgeslagen, daarna de volgende sweep\000"
+    "Bode: Stop moet boven Start liggen\000Bode gestopt: opname geweigerd\000"
+    "Bode gestopt: generator bevestigde de frequentie niet\000"
+    "Bode gestopt: generator weigerde de frequentie\000Bode gestopt: USB Remote\000"
+    "Bode gestopt: herhaalde DAC-underrun\000Bode gestopt: de opname is overgenomen\000"
+    "Bode: de stimuluscodes zijn ongeldig\000Bode: het herstel van de laatste sweep is nog bezig\000"
+    "Beide kanalen aan, zelfde V/div, DC\000Kalibreer eerst de Interleave-offset\000"
+    "Kalibratie mislukt\000Kalibratie-JSON hersteld\000Kalibratie geladen voor nieuwe opnames\000"
+    "Single-opname kan niet worden voorbereid\000Interleave nu niet te wijzigen\000"
+    "NAAM SCHERMAFBEELDING CONTROLEREN MISLUKT\000Afbeelding sluiten mislukt\000"
+    "STANDAARD THEMA-JSON AANMAKEN MISLUKT\000/openosc/AWG aanmaken mislukt\000"
+    "BESTAND VOOR SCHERMAFBEELDING AANMAKEN MISLUKT\000SCHERMAFBEELDINGENMAP AANMAKEN MISLUKT\000"
+    "Sessie verwijderen mislukt\000Uitgang inschakelen mislukt\000Kalibratie-JSON laden mislukt\000"
+    "Bestand openen mislukt\000Afbeelding openen mislukt\000Sessie openen mislukt\000"
+    "Sessiebestand openen mislukt\000ONGELDIGE INSTELLINGEN BEWAREN MISLUKT\000"
+    "ONGELDIG THEMA BEWAREN MISLUKT\000/openosc/AWG lezen mislukt\000"
+    "INSTELLINGEN-JSON LEZEN MISLUKT\000LOGS-map lezen mislukt\000THEMA-JSON LEZEN MISLUKT\000"
+    "THEMABRONNEN LEZEN MISLUKT\000HOLD-frame behouden mislukt: laat USB-golfvorm los\000"
+    "Starten niet mogelijk: de opname is in gebruik\000SCHERM-JSON OPSLAAN MISLUKT\000"
+    "Profiel opslaan mislukt. Probeer opnieuw.\000INSTELLINGEN-JSON OPSLAAN MISLUKT\000"
+    "Nulkeuze opslaan mislukt; ongewijzigd\000CSV-logging starten mislukt\000"
+    "Sessie starten mislukt\000Opslaan van golfvorm starten mislukt\000Generator stoppen mislukt\000"
+    "Meethardware omschakelen mislukt\000Opnamesnelheid\000"
+    "Opname-instellingen gewijzigd. Begin opnieuw.\000Trigger centreren heeft Y-T nodig\000"
+    "CH1: DUT-ingang, CH2: DUT-uitgang\000CH1-referentie vastgelegd\000CH2-referentie vastgelegd\000"
+    "Controleer de generatorfrequentie.\000Controleer sinusniveau en -frequentie.\000"
+    "Controleert CH1/CH2 over alle bereiken\000SCHERMAFBEELDINGEN WISSEN?\000GOLFVORMEN WISSEN?\000"
+    "Klok vergrendelde niet; terugval naar 200 MHz\000"
+    "Klok vergrendelde niet; vorige modus hersteld\000Klokfout: draait op HSI, herstart\000"
+    "Companion slaapt\000Companion slaapt na inactiviteit\000"
+    "Kies Wi-Fi-netwerken zoeken om Station in te stellen\000Companion-commando niet beschikbaar\000"
+    "Companion-DMA-fout\000Loslaten van de Companion-verbinding onbevestigd\000"
+    "Companion-verbinding time-out\000Companion uit\000Companion-pinnen of klok niet beschikbaar\000"
+    "Draadloze module weigerde het verzoek\000Draadloze module bevestigde slaap niet\000"
+    "CSV-logging mislukt\000Cursors hebben een Y-T- of FFT-weergave nodig\000Verwijderen\000"
+    "Alle schermafbeeldingen verwijderen\000Alle golfvormen verwijderen\000"
+    "Gekozen afbeelding verwijderen\000Gekozen sessie verwijderen\000Gekozen golfvorm verwijderen\000"
+    "DEZE AFBEELDING VERWIJDEREN?\000DEZE SESSIE VERWIJDEREN?\000DEZE GOLFVORM VERWIJDEREN?\000"
+    "Geen baudrate: bits te kort om te samplen\012Verhoog de samplefrequentie, dan HOLD en MENU\000"
+    "Baud detecteren kan niet meten\012{0}\000Baud detecteren: controleer bron en schaal\000"
+    "Baud detecteren: decoder bezig\012Wacht tot hij klaar is, druk dan opnieuw op MENU\000"
+    "Geen baudrate: te weinig zuivere flanken\012Vang meer tekens op of controleer de drempel\000"
+    "Baud detecteren heeft een vastgehouden opname nodig\012Vang enkele tekens op, druk op HOLD en dan op MENU\000"
+    "Geen baudrate decodeert foutloos\012Controleer databits, pariteit en stopbits, of vang meer tekens op\000"
+    "Twee baudrates passen bij deze opname\012Vang andere tekens op of stel Baud handmatig in\000"
+    "Ontwikkelmodus houdt de voeding aan\000Hardware + software uitschakelen\000"
+    "Gebruikersversterking uitschakelen\000SCOPE-INGANGEN LOSKOPPELEN?\000"
+    "Koppel de SWD-debugger los voor het inschakelen\000Haal de tip van het signaal\000"
+    "DMM-functie kiezen mislukt\000DMM reageerde niet meer: herstart\000Tekenen...\000"
+    "Schakel RUN in en rond andere bewerkingen af\000"
+    "Schakel RUN in en stop GEN / andere bewerkingen\000Schakel eerst de USB-controller in\000"
+    "Sluiten\000Verwachte span moet 40..110 codes zijn\000Fabriekskalibratie vereist\000"
+    "Fabriekskalibratie niet beschikbaar\000"
+    "Fabriekskalibratie niet beschikbaar\012Scope-metingen gebruiken benaderde standaardwaarden\000"
+    "Fabrieksversterking geldt voor nieuwe opnames\000"
+    "Fabrieksversterking gekozen: opgeslagen cellen komen terug\000"
+    "Interleave-fabrieksoffset opgeslagen\000Fabrieksnul geldt voor nieuwe opnames\000"
+    "Bestand groter dan 64 KiB\000Bestand lezen mislukt\000Rond eerst actieve bewerkingen af\000"
+    "Rond eerst de gegevensoverdracht af\000Rond eerst HOLD, kalibratie of opname af\000"
+    "Rond eerst de lopende bewerking af\000Rond eerst de schermafbeelding af\000"
+    "Rond eerst de kalibratie af\000Rond eerst het opslaan van de golfvorm af\000"
+    "Bestanden afronden...\000Passend\000Fit overschrijdt de kalibratiegrenzen.\000"
+    "Versterkingskalibratie niet beschikbaar / bezig\000"
+    "Versterkings-JSON niet opgeslagen; ongewijzigd\000"
+    "Versterkings-JSON ongelezen of schijf niet beschikbaar\000"
+    "Versterkings-JSON ongelezen of niet opgeslagen; ongewijzigd\000"
+    "Versterking gelijktrekken geannuleerd\000Versterking opgeslagen; geldt voor nieuwe opnames\000"
+    "GEN op DAC: max. samplefrequentie van de Scope /2 zolang hij draait\000"
+    "Generator bezig: probeer opnieuw als GEN is ingesteld\000"
+    "Generatorklok onbekend: zet GEN aan en uit\000Generatorfout: schakel hem uit en weer aan\000"
+    "Generator in gebruik\000Generatorstatus onbevestigd: stel de uitgang in via GEN\000"
+    "BEIDE SCOPE-INGANGEN AARDEN?\000CH1 AARDEN?\000Lijnen worden aan SWD overgedragen\000"
+    "Hardware stoppen mislukt; herstart nodig\000"
+    "Hardware-nul van kracht: gebruik eerst fabrieksnul\000High niet beschikbaar; Normal actief\000"
+    "Geschiedenis en referentie gewist\000Houd ingedrukt voor auto-setup\000"
+    "Houd ingedrukt voor Zoom & Pan\000HOLD heeft een geldige meting nodig\000"
+    "HOLD heeft de DMM nodig\000Alleen HOLD\000Houd ingedrukt om uit te schakelen\000"
+    "Uitschakelen wegens inactiviteit over 20 seconden\000Afbeelding lezen mislukt\000"
+    "Afbeelding: USB-schermoverdracht bezig\000In\000Ingang overstuurd; druk opnieuw\000"
+    "Interleave auto\000Interleave-kalibratie geannuleerd\000"
+    "Interleave-JSON niet opgeslagen; ongewijzigd\000Interleave uit\000"
+    "Interleave-offset opgeslagen\000Interleave aan: alleen CH1\000ONGELDIGE SCHERMOPTIES\000"
+    "PNG ongeldig of beschadigd\000Spring\000"
+    "Taallettertypen niet gevonden; installeer de firmware-.OSC in Recovery\000Lijst\000Laden\000"
+    "Afbeelding laden...\000Batterij bijna leeg: uitschakelen over 20 seconden\000Maximale zoom\000"
+    "Interleave-offset meten\000Toon meten\000Metingscommando bezig\000Interleave-offset meten...\000"
+    "Meter meldde geen handmatig bereik\000Minimale zoom\000"
+    "Een zuivere sinus is nodig. Controleer het signaal.\000"
+    "Vereist alleen CH1 bij 10/25 ns, geen Roll/GEN\000Vereist actieve Interleave en trigger Auto\000"
+    "Geen AWG op deze generator\000Geen AWG-golfvorm geladen\000Geen CSV-bestanden\000"
+    "Geen DMM-sessies\000Geen bestand geopend\000Geen bestand gekozen\000"
+    "Geen verse opname. Probeer opnieuw.\000Geen afbeelding gekozen\000"
+    "Geen interleave-offset op dit model\000Geen interleave-opname op dit model\000"
+    "Nog geen markers in deze sweep\000Geen opname om te verschuiven\000"
+    "Geen opname om in te zoomen\000Geen opnames\000Geen opslag: instellingen worden niet bewaard\000"
+    "Geen golfvorm gekozen\000Geen golfvormen\000Geen sessiebestand\000Niet toegepast\000"
+    "Niet toegepast: uitgangsfrequentie niet ondersteund\000"
+    "Niet toegepast: samplefrequentie niet ondersteund\000"
+    "Niet toegepast: golfvorm/frequentie/duty niet ondersteund\000"
+    "Onvoldoende vrije ruimte voor deze sessie\000Onvoldoende geheugen voor de bestandslijst\000"
+    "Onvoldoende geheugen voor de sessielijst\000Onvoldoende geheugen voor de golfvormlijst\000"
+    "Niet geladen: golfvormgeheugen of -frequentie niet beschikbaar\000"
+    "Offset van kracht voor nieuwe opnames (niet opgeslagen)\000Offset buiten +-16 codes\000"
+    "Openen\000Andere bestanden in CAPTURES blijven bewaard\000Uit\000PNG-CODERING MISLUKT\000"
+    "Pretrigger: niet in Roll\000Profiel faalde de toonchecks.\000Profielbestand ongeldig\000"
+    "Profiel opgeslagen. Herstart om toe te passen.\000Protocol\000Bereikcommando bezig\000"
+    "RAW NIET BESCHIKBAAR: Spring heeft de vastgehouden gedecodeerde opname nodig\000"
+    "Opname geannuleerd; Recovery wordt geopend\000Opname geannuleerd; uitschakelen\000"
+    "Verlaag het sinusniveau of wijzig de CH1-schaal\000Referentie heeft een voltooid frame nodig\000"
+    "Referentie heeft een zichtbaar Y-T-kanaal nodig\000"
+    "REL heeft een geldige huidige meting nodig\000Laat HOLD los om de functie te wijzigen\000"
+    "Laat USB-golfvorm los om te herstellen\000Herstart na opslaan om toe te passen\000"
+    "Herstart geweigerd; 360 MHz-guard niet beschikbaar: 200 MHz actief\000"
+    "Herstart geweigerd; klokfout: draait op HSI, herstart\000"
+    "Herstart geweigerd: instellingen niet opgeslagen; schakel uit of gebruik Recovery\000"
+    "Herstart geweigerd: opslag niet afgerond; schakel uit of gebruik Recovery\000"
+    "Herstellen en herstarten\000INSTELLINGEN HERSTELLEN?\000Runmodus is al actief\000"
+    "Runmodus toegepast\000Runmodus toegepast; start de acquisitie opnieuw\000"
+    "Runmodus bezig: rond de huidige bewerking af\000Runmodus niet gewijzigd; acquisitie gestopt\000"
+    "Profiel opslaan\000Opgeslagen bij uitschakelen\000"
+    "Opgeslagen DMM-bereik kon niet worden toegepast\000"
+    "Opgeslagen versterkingswaarden blijven bewaard\000Opgeslagen interleave-offset van kracht\000"
+    "Opgeslagen nulwaarden blijven bewaard\000Sessie opslaan...\000Golfvorm opslaan...\000"
+    "Opnieuw zoeken\000Zoeken...\000Schermafbeelding: acquisitie bezig\000"
+    "SCHERMAFBEELDING GEANNULEERD\000SCHERMAFBEELDING AFRONDEN MISLUKT\000"
+    "LIMIET VOOR NAMEN SCHERMAFBEELDINGEN BEREIKT\000"
+    "Schermafbeelding niet afgerond; Recovery wordt geopend\000"
+    "Schermafbeelding niet afgerond; uitschakelen\000SCHERMAFBEELDING SYNCHRONISEREN MISLUKT\000"
+    "Schermafbeelding: USB-schermoverdracht bezig\000Werkruimte voor schermafbeelding bezig\000"
+    "WERKRUIMTE VOOR SCHERMAFBEELDING BEZIG\000SCHERMAFBEELDING SCHRIJVEN MISLUKT\000"
+    "Kies een netwerk\000Kies Scope voor de kalibratie\000Kies eerst Scope\000"
+    "Serieel: uitvoer bezig; zet GEN uit\000Serieel: uitvoer mislukt\000"
+    "Sessiebestand lezen mislukt\000Positioneren in sessiebestand mislukt\000"
+    "Sessie heeft eerst een DMM-meting nodig\000INSTELLINGENSCHIJF NIET BESCHIKBAAR\000"
+    "Instellingen niet opgeslagen; Recovery wordt geopend\000"
+    "Instellingen niet opgeslagen; uitschakelen\000Instellingen hersteld uit een reservekopie\000"
+    "Setup\000Software-nul uit; hardware-nul behouden\000Stabiele ingang; alleen deze klok\000"
+    "Stop GEN / kalibreren\000Stop GEN / meten\000Stop GEN / stel offset-PWM in\000"
+    "Opslagfout: instellingen worden mogelijk niet bewaard\000"
+    "Opslag vol: instellingen worden niet bewaard\000Opslag niet beschikbaar\000"
+    "Opslag niet afgerond; Recovery wordt geopend\000Opslag niet afgerond; uitschakelen\000"
+    "SWD actief op Wi-Fi / Bluetooth\000SWD-overdracht time-out\000Sweep\000Tabel\000"
+    "De laatste sessie wordt nog opgeslagen\000Thema geladen\000"
+    "Thema geladen; plotwijzigingen verworpen\000THEMA HERSTELD; THEMA-JSON SCHRIJVEN MISLUKT\000"
+    "Thema hersteld uit vorige kopie\000Thermokoppel: stel Handmatige junctie in via MENU\000"
+    "Te veel rijen: langer interval of kortere duur\000Langste trendvenster\000"
+    "Kortste trendvenster\000Trigger gecentreerd\000Zet eerst Interleave CH1 aan (Prestaties)\000"
+    "Zet eerst de uitgang uit of kies AWG\000Type {0}: junctie {1}..{2} \302\260C\000Eenheid\000"
+    "BMP niet ondersteund of beschadigd\000PNG niet ondersteund of beschadigd\000"
+    "Uitgangsfrequentie niet ondersteund\000Uitgangsinstellingen niet ondersteund\000"
+    "Samplefrequentie niet ondersteund\000Golfvorm/frequentie/duty niet ondersteund\000"
+    "USB Auto: geen computer gevonden\000USB-controller Auto\000USB-controller ingeschakeld\000"
+    "USB-controller uit\000USB Remote: houd MENU ingedrukt om te sluiten\000USB Remote uit\000"
+    "Gebruik minstens 8 tekens\000Gebruik CH1 Interleave, Auto en 10/25 ns\000"
+    "FABRIEKSVERSTERKING GEBRUIKEN?\000FABRIEKSNUL GEBRUIKEN?\000UTC gesynchroniseerd\000"
+    "Wachten op netwerk- of browsertijd\000Companion wordt gewekt\000Golfvorm verwijderd\000"
+    "WI-FI-NETWERKEN\000WI-FI-WACHTWOORD\000DRAADLOZE MODULE\000"
+    "XY heeft CH1 + CH2 nodig, ingeschakeld en zichtbaar\000XY heeft CH1 + CH2 nodig; Y-T actief\000"
+    "Nulkalibratie niet beschikbaar / bezig\000Nul-JSON ongelezen: herlaad eerst de nul-JSON\000"
+    "Nulkeuze niet beschikbaar / bezig\000Zoom & Pan heeft een Y-T-opname nodig\000"
+    "Zoom & Pan: niet in Roll\000Zoom en pan gereset\000Volgende {0}\000Geen voltooide opname\000"
+    "GEEN DATA\000Geen data\000Geen schermafbeeldingen\000Niet beschikbaar\000Niet gemeten\000Aan\000"
+    "mislukt\000opslaan mislukt; vorige bewaard\000opgeslagen\000time-out\000UIT\000AAN\000INFO\000"
+    "UITERLIJK\000APPARAAT\000SCHERM\000BESTANDEN & USB\000VERSTERKING\000INTERLEAVE-OFFSET\000"
+    "INTERLEAVE-OFFS.\000GEHEUGEN\000PRESTATIES\000VOEDING\000SCOPE-KALIBRATIE\000SCOPE-KAL.\000"
+    "SCOPE-SNELTOETSEN\000SNELTOETSEN\000INSTELLINGEN\000OPSLAG\000TOOLTIPS\000Donker\000"
+    "Weergave verschuiven\000Golfvorm verschuiven\000PARAMETERS\000FFT-BRON NIET BESCHIKBAAR\000"
+    "FFT NIET BESCHIKBAAR\000MATH N.V.T.\000XY VEREIST CH1 + CH2\000"
+    "Modus {0}; Scope {1}; GEN {2}; DMM {3}\000Voorinstelling\000Hybride\000Referentie 1kHz\000"
+    "Pretrigger op 100%\000Pretrigger op 0%\000Pretrigger {0} voor RUN\000Pretrigger {0}\000Probe\000"
+    "AUTO\000HANDMATIG\000ONBEKEND\000Groot\000Normaal\000Gereed\000EINDE VAN OPNAME\000EINDE\000"
+    "BUITEN OPNAME\000BUITEN\000BEGIN VAN OPNAME\000BEGIN\000geweigerd\000Op afstand\000"
+    "Beginweergave\000Zoom & pan resetten\000Laatste herstellen\000Laatste herstellen ({0})\000"
+    "FOUT\000n.v.t.\000OK\000in behandeling\000GEM-waarde\000Achtergrond\000Balk / trend\000"
+    "Kaartkader\000Kaartsymbool verlicht\000Kaartsymbolen\000Kaarttekst\000CH1\000CH2\000"
+    "Wijzerplaatboog\000Streepjes wijzerplaat\000Functiesymbool\000Infolijn\000Math\000MAX-waarde\000"
+    "MIN-waarde\000Naald\000Panelen\000Bereik / REL\000AUTO / HANDMATIG\000Uitlezingen\000"
+    "Schaalcijfers\000Secundair\000Secundaire tekst\000Selectie\000Statistieknamen\000Labeltekst\000"
+    "Tekst\000Rollend\000{0} MHz toegepast (boven specificatie)\000{0}: {1} MHz\000"
+    "HSI (opgeslagen {0})\000CPU {0} MHz  ADC {1}\000{0} MHz (opgeslagen {1})\000SAMPLEFREQUENTIE\000"
+    "Schaal {0}\000Schaal / div\000Huidig\000Daglicht\000SCOPE-INDELING\000"
+    "Afbeelding opgeslagen als {0}\000Schermafbeelding opslaan: {0}%\000"
+    "Schermafbeeldingen gewist: {0}/{1}\000Afbeeldingen verwijderen: {0}/{1}\000"
+    "SCHERMAFBEELDINGEN\000Leeg\000Sessielog mislukt: {0}\000Sessie vol, opgeslagen {0}\000"
+    "SESSIELOG\000Geen sessie\000Lezen {0}%\000Opname {0}\000Sessie opgeslagen: {0}\000opslagfout\000"
+    "{0} onvoltooid\000DMM-SESSIES\000Info\000Actie niet beschikbaar\000Pop-ups bij aanpassen\000"
+    "Pop-ups\000Waarschuwingen\000Uiterlijk\000AUTO-toets\000AUTO verticale offset\000"
+    "Automatisch uitschakelen\000Auto uit\000Time-out achtergrondverlichting\000"
+    "Verlichting time-out\000Batterij\000Batterijversterking\000Batterij-offset\000Helderheid\000"
+    "Schermafbeeldingen wissen\000Golfvormen wissen\000Klokaanduiding\000Voltooiingen\000"
+    "Kritieke meldingen\000Apparaat\000DMM: functie onthouden\000DMM: functie bewaren\000"
+    "Verwachte span\000F2 lang indrukken\000F4 lang indrukken\000Fabrieksversterking\000"
+    "Bestanden & USB\000Versterking van kracht\000Generator bij opstarten\000Generator-indeling\000"
+    "1 kHz-referentie\000Hardware-nul (PWM)\000Verlichting bij inactiviteit\000"
+    "Verl. bij inactiviteit\000Van kracht\000Interleave CH1\000Interleave-versterking & timing\000"
+    "Interleave versterk./timing\000Interleave-offset\000Schaaltoetsen omkeren\000"
+    "Schaaltoetsen omk.\000Zoom behouden\000Taal\000Linkertoets in menu's\000"
+    "Gelijktrekken met ander kanaal\000Geheugen\000Menucontrast\000Offset\000Pan-richting\000"
+    "Instellingen\000Prestaties\000Uitschakelen: indrukduur\000Uitschakelen: duur\000Voortgang\000"
+    "Grootte meetcijfers\000Opnamegeheugen\000Recovery / USB-bestanden\000Referentie op de tip\000"
+    "Referentiestap\000Kalibratie-JSON herladen\000Instellingen-JSON herladen\000"
+    "Thema-JSON herladen\000Fabrieksinstelling\000Apparaat herstarten\000Instellingen herstellen\000"
+    "Runmodus\000Opslaan\000Opgeslagen\000Opgeslagen: {0}\000Scope-kalibratie\000"
+    "Scope-sneltoetsen\000Schermafbeeldingen\000Software-nul\000Meting starten\000Opslag\000"
+    "CH1/CH2 wisselen\000Tooltips\000Teller bovenbalk\000Gebruikstips\000USB-controller\000"
+    "USB Remote\000Ingebouwd thema gebruiken\000Fabrieksversterking gebruiken\000"
+    "Fabrieksnul gebruiken\000V/div\000Wakker bij meting\000Golfvormen\000Draadloze module\000"
+    "Willekeurig\000Halve sinus\000Positieve sinus\000Zaagtand\000Sinus\000Blok\000Driehoek\000"
+    "Kort venster f/T\000Acquisitie\000Cursor-instellingen\000"
+    "Houd beide Scope-ingangen losgekoppeld\000SOFTWARE-NUL\000Blokuitgang\000GEM\000MAX\000MIN\000"
+    "AUTO-SETUP\000KALIBREREN\000KALIBRATIEFOUT\000OPNAMEFOUT\000OPNAME OVERLOOP\000"
+    "OPNAME TIME-OUT\000OPNAMECONFIGURATIEFOUT\000ROLL / HIAAT\000WACHTEN OP DATA\000"
+    "FAT: gekoppeld\000Vrij: {0} KiB\000Vrije ruimte lezen mislukt ({0})\000Opslag vol\000"
+    "Mappen voorbereiden mislukt ({0})\000FAT koppelen mislukt ({0})\000Externe NOR: {0} MiB\000"
+    "Externe NOR niet beschikbaar\000Vet\000Dun\000Temperatuur\000Thema: ingebouwd\000"
+    "Thema: eigen JSON\000Tijd / div\000{0} punten totaal\000Helderheid van het spoor\000"
+    "{0} .. {1} / AUTO SCHAAL\000{0}  gem {1}\000{0}  gem {1}  OL\000min {0}  max {1}\000"
+    "geen data\000Nog geen geldige metingen\000geen waarde\000Nu\0001 meting / sessiegeschiedenis\000"
+    "REL-referentie: controller\000REL-referentie {0}\000{0} metingen / sessiegeschiedenis\000Elk\000"
+    "{0} (max)\000{0} (min)\000Tussen\000Trigger centreren\000{0} cnt\000Flank\000Daal\000Dalend\000"
+    "Hoog niveau\000Kleiner dan\000Laag niveau\000Ondergrens\000Groter dan\000Negatief\000"
+    "Ruisonderdrukking\000Buiten\000Polariteit\000Positief\000Pretrigger\000Pulsbreedte\000"
+    "{0} (ruw)\000Stijg\000Stijgend\000Runt\000Single\000Helling\000Bron\000TRIGGER\000"
+    "Stijg-/daaltijd\000Type\000Bovengrens\000Video\000Elk veld\000Elke lijn\000Sync op\000Veld 1\000"
+    "Veld 2\000Lijn\000NTSC\000PAL/SECAM\000Onbekend\000"
+    "Niet-opgeslagen wijzigingen verworpen. {0}\000Draait {0}\000{0}\000Auto (alleen {0} MHz)\000"
+    "Ingeschakeld (alleen {0} MHz)\000{0}, uit bij {1}\000{0}, uit op HSI\000AC-drempel\000"
+    "Meetkleur\000DC-drempel\000Gevarensymbool bij of boven een drempel\000Spanningswaarschuwing\000"
+    "SPANNINGSWAARSCHUWING\000Beide\000DMM\000Scope\000Golf\000"
+    "Golfvorm {0} heeft {1} KiB nodig, {2} KiB vrij\012Probeer CSV.gz of RAW.gz.\000"
+    "Golfvorm {0} heeft {1} KiB nodig, {2} KiB vrij\012Probeer een kortere opname.\000"
+    "Onvoldoende vrije ruimte voor deze golfvorm\000"
+    "Onvoldoende vrije ruimte voor {0}\012Probeer RAW.gz of een kortere opname.\000"
+    "Onvoldoende vrije ruimte voor {0}\012Probeer een kortere opname.\000"
+    "Golfvorm opslaan mislukt / geen voltooide opname\000Golfvorm opslaan mislukt: opslagfout\000"
+    "GOLFVORM\000Werkruimte voor golfvorm {0} bezig\000"
+    "Opruimen golfvormen gestopt: {0}/{1} verwijderd\000Golfvormen gewist: {0}/{1}\000"
+    "Golfvormen verwijderen: {0}/{1}\000GOLFVORMEN\000X-Y heeft CH1 en CH2 aan nodig\000Toepassen\000"
+    "mislukt: fabriekskalibratie niet beschikbaar\000"
+    "mislukt: ingang niet stabiel / offset te groot\000Nieuwe opname\000"
+    "klaar; opname herstellen mislukt: RUN of herstart\000Herstellen\000RUN hervatten\000Samplen\000"
+    "Stabiliseren\000Status\000alles\000eerder/later\000later/eerder\000"
+    "ZOOM {0}  Up/Dn zoom  L/R {1}\000";
+constexpr uint16_t Offsets_nl[TextCount * VariantCount] = {
+    1, 1, 1, 12, 12, 12, 22, 22, 22, 35, 35, 35, 46, 46, 46, 56, 56, 56, 98, 98, 98, 119, 119, 119,
+    136, 136, 136, 148, 148, 148, 159, 159, 159, 177, 177, 177, 185, 185, 185, 193, 193, 193, 201, 201, 201, 208, 208, 208,
+    217, 217, 217, 242, 242, 242, 255, 255, 255, 283, 283, 283, 311, 311, 311, 324, 324, 324, 341, 341, 341, 352, 352, 352,
+    364, 364, 364, 401, 401, 401, 411, 411, 411, 419, 419, 419, 449, 449, 449, 460, 460, 460, 475, 475, 475, 492, 492, 492,
+    499, 499, 499, 505, 505, 505, 515, 515, 515, 556, 556, 556, 568, 568, 568, 618, 618, 618, 630, 630, 630, 641, 641, 641,
+    645, 645, 645, 649, 649, 649, 654, 654, 654, 680, 680, 680, 702, 702, 702, 715, 715, 715, 731, 731, 731, 750, 750, 750,
+    770, 770, 770, 782, 782, 782, 794, 794, 794, 820, 820, 820, 834, 834, 834, 849, 849, 849, 863, 863, 863, 887, 887, 887,
+    900, 900, 900, 923, 923, 923, 943, 943, 943, 962, 962, 962, 985, 985, 985, 1002, 1002, 1002, 1020, 1020, 1020, 1038, 1038, 1038,
+    1055, 1055, 1055, 1061, 1061, 1061, 1089, 1089, 1089, 1122, 1122, 1122, 1126, 1126, 1126, 1136, 1136, 1136, 1144, 1144, 1144, 1149, 1149, 1149,
+    1157, 1157, 1157, 1169, 1169, 1169, 1180, 1180, 1180, 1189, 1189, 1189, 1199, 1199, 1199, 1206, 1206, 1206, 1215, 1215, 1229, 1235, 1235, 1235,
+    1243, 1243, 1243, 1255, 1255, 1255, 1267, 1267, 1267, 1283, 1283, 1283, 1302, 1302, 1302, 1310, 1310, 1323, 1334, 1334, 1347, 1358, 1358, 1358,
+    1389, 1389, 1389, 1419, 1419, 1419, 1444, 1444, 1444, 1460, 1460, 1460, 1476, 1476, 1476, 1487, 1487, 1487, 1498, 1498, 1498, 1504, 1504, 1504,
+    1513, 1513, 1513, 1552, 1552, 1552, 1561, 1561, 1561, 1597, 1597, 1597, 1625, 1625, 1625, 1672, 1672, 1672, 1692, 1692, 1692, 1716, 1716, 1716,
+    1721, 1721, 1740, 1752, 1752, 1752, 1771, 1771, 1771, 1779, 1779, 1779, 1791, 1809, 1809, 1822, 1822, 1822, 1832, 1832, 1832, 1841, 1841, 1860,
+    1869, 1869, 1869, 1888, 1888, 1888, 1897, 1897, 1897, 1915, 1915, 1927, 1936, 1936, 1936, 1958, 1958, 1978, 1987, 1987, 1987, 2010, 2010, 2010,
+    2020, 2020, 2020, 2026, 2026, 2026, 2039, 2039, 2039, 2045, 2045, 2045, 2055, 2055, 2055, 2060, 2060, 2060, 2065, 2065, 2065, 2070, 2070, 2070,
+    2080, 2080, 2080, 2085, 2085, 2085, 2110, 2110, 2110, 2148, 2148, 2148, 2162, 2162, 2162, 2173, 2173, 2173, 2211, 2211, 2211, 2261, 2261, 2261,
+    2311, 2311, 2311, 2321, 2321, 2321, 2361, 2361, 2361, 2375, 2375, 2375, 2387, 2387, 2387, 2398, 2398, 2398, 2409, 2409, 2409, 2415, 2415, 2415,
+    2415, 2415, 2415, 2420, 2420, 2420, 2434, 2434, 2434, 2444, 2444, 2444, 2453, 2453, 2468, 2477, 2477, 2477, 2522, 2522, 2522, 2582, 2582, 2582,
+    2648, 2648, 2648, 2682, 2682, 2682, 2726, 2726, 2726, 2770, 2770, 2770, 2812, 2812, 2812, 2847, 2847, 2847, 2879, 2879, 2879, 2911, 2911, 2911,
+    2941, 2941, 2941, 2970, 2970, 2970, 3004, 3004, 3004, 3038, 3038, 3038, 3070, 3070, 3070, 3101, 3101, 3101, 3149, 3149, 3149, 3198, 3198, 3198,
+    3245, 3245, 3245, 3277, 3277, 3277, 3300, 3300, 3300, 3328, 3328, 3328, 3351, 3351, 3351, 3391, 3391, 3391, 3432, 3432, 3432, 1302, 1302, 1302,
+    3443, 3443, 3443, 3453, 3453, 3453, 3463, 3463, 3463, 3471, 3471, 3471, 3478, 3478, 3478, 3486, 3486, 3486, 3493, 3493, 3493, 3501, 3501, 3501,
+    3512, 3512, 3512, 3516, 3516, 3516, 3525, 3525, 3525, 3536, 3536, 3536, 3544, 3544, 3544, 3553, 3553, 3553, 3592, 3592, 3592, 3631, 3631, 3631,
+    3638, 3638, 3638, 3648, 3648, 3648, 3666, 3666, 3666, 3678, 3678, 3678, 3698, 3698, 3698, 3713, 3713, 3713, 3728, 3728, 3728, 3735, 3735, 3735,
+    3758, 3758, 3758, 3764, 3764, 3764, 3770, 3770, 3770, 3776, 3776, 3776, 3776, 3776, 3776, 3782, 3782, 3782, 3788, 3788, 3788, 3793, 3793, 3793,
+    3799, 3799, 3799, 3807, 3807, 3807, 3782, 3782, 3782, 3813, 3813, 3813, 3825, 3825, 3825, 3832, 3832, 3832, 3788, 3788, 3788, 3839, 3839, 3839,
+    3846, 3846, 3846, 3858, 3858, 3858, 3865, 3865, 3865, 3869, 3869, 3869, 3874, 3874, 3874, 3882, 3882, 3882, 3895, 3895, 3895, 3906, 3906, 3906,
+    3920, 3920, 3920, 3937, 3937, 3937, 3949, 3949, 3949, 3958, 3958, 3958, 3971, 3971, 3971, 3981, 3981, 3981, 3994, 3994, 3994, 4009, 4009, 4009,
+    4024, 4047, 4047, 4060, 4060, 4060, 4072, 4072, 4072, 4080, 4080, 4080, 4092, 4092, 4092, 4098, 4098, 4098, 4112, 4112, 4112, 4120, 4120, 4120,
+    4125, 4125, 4125, 4133, 4133, 4133, 4143, 4143, 4143, 4152, 4152, 4152, 4157, 4157, 4157, 4171, 4171, 4171, 4176, 4200, 4200, 4211, 4211, 4211,
+    4218, 4218, 4218, 4226, 4226, 4226, 4234, 4234, 4234, 4242, 4242, 4242, 4246, 4246, 4246, 4266, 4266, 4266, 4275, 4294, 4294, 4307, 4307, 4307,
+    4329, 4329, 4329, 4343, 4343, 4343, 4347, 4347, 4347, 4365, 4365, 4365, 4377, 4377, 4377, 4388, 4388, 4388, 4399, 4399, 4399, 4413, 4413, 4413,
+    4426, 4426, 4426, 4440, 4440, 4440, 4456, 4456, 4456, 4473, 4473, 4473, 4495, 4495, 4495, 4516, 4516, 4516, 4530, 4530, 4530, 4536, 4536, 4536,
+    4551, 4551, 4551, 4562, 4562, 4562, 4580, 4580, 4580, 4608, 4608, 4608, 4642, 4642, 4642, 4656, 4656, 4656, 4673, 4673, 4673, 4693, 4693, 4693,
+    4703, 4703, 4703, 4710, 4710, 4710, 4724, 4724, 4724, 4740, 4740, 4740, 4754, 4754, 4754, 4768, 4768, 4768, 4784, 4784, 4784, 4798, 4798, 4798,
+    4803, 4803, 4803, 4830, 4830, 4830, 4852, 4852, 4852, 4863, 4863, 4863, 4867, 4867, 4867, 4883, 4883, 4883, 4906, 4906, 4906, 4926, 4926, 4926,
+    4937, 4937, 4937, 4946, 4946, 4946, 4950, 4950, 4950, 4962, 4962, 4962, 4980, 4980, 4980, 4986, 4986, 4986, 4992, 4992, 4992, 4999, 4999, 4999,
+    5005, 5005, 5005, 5023, 5023, 5023, 5032, 5032, 5032, 5038, 5038, 5038, 5043, 5043, 5043, 5057, 5057, 5057, 5070, 5070, 5070, 5079, 5079, 5079,
+    5092, 5092, 5092, 5106, 5106, 5106, 5120, 5120, 5120, 5128, 5128, 5128, 5143, 5143, 5143, 5163, 5163, 5163, 5176, 5176, 5176, 5198, 5198, 5198,
+    2055, 2055, 2055, 5218, 5218, 5218, 5229, 5229, 5229, 5242, 5242, 5242, 5249, 5249, 5249, 5264, 5264, 5264, 5279, 5279, 5279, 5287, 5287, 5287,
+    5294, 5294, 5294, 5299, 5299, 5299, 5306, 5306, 5306, 5322, 5322, 5322, 5334, 5334, 5334, 5351, 5351, 5351, 5357, 5357, 5357, 5369, 5369, 5369,
+    5378, 5378, 5378, 5387, 5387, 5387, 5403, 5403, 5403, 5420, 5420, 5420, 5425, 5425, 5425, 5429, 5429, 5429, 5442, 5442, 5442, 5459, 5459, 5459,
+    5469, 5469, 5469, 5509, 5509, 5509, 5546, 5546, 5546, 5574, 5574, 5574, 5606, 5606, 5606, 5631, 5631, 5631, 5660, 5660, 5660, 5677, 5677, 5677,
+    5700, 5700, 5700, 5723, 5723, 5723, 5751, 5751, 5751, 5785, 5785, 5785, 5814, 5814, 5814, 5855, 5855, 5855, 5875, 5875, 5875, 5895, 5895, 5895,
+    5920, 5920, 5920, 5943, 5943, 5943, 5966, 5966, 5966, 5987, 5987, 5987, 6018, 6018, 6018, 6044, 6044, 6044, 6082, 6082, 6082, 6107, 6107, 6107,
+    1169, 1169, 1169, 6131, 6131, 6131, 6138, 6138, 6138, 6145, 6145, 6145, 6163, 6163, 6163, 6170, 6170, 6170, 6179, 6179, 6179, 6188, 6188, 6188,
+    6193, 6193, 6193, 6200, 6200, 6200, 6207, 6207, 6207, 6219, 6219, 6219, 6229, 6229, 6229, 6246, 6246, 6246, 6254, 6254, 6254, 6262, 6262, 6262,
+    6302, 6302, 6302, 6336, 6336, 6336, 6348, 6348, 6348, 6388, 6388, 6388, 6428, 6428, 6428, 6469, 6469, 6469, 6503, 6503, 6503, 6513, 6513, 6513,
+    6533, 6533, 6533, 6573, 6573, 6573, 6587, 6587, 6587, 6598, 6598, 6598, 6609, 6609, 6609, 6621, 6621, 6621, 6663, 6663, 6663, 6698, 6698, 6698,
+    6713, 6713, 6713, 6750, 6750, 6750, 6767, 6767, 6767, 6777, 6777, 6777, 6822, 6822, 6822, 6866, 6866, 6866, 6916, 6916, 6916, 6954, 6954, 6954,
+    6992, 6992, 6992, 7028, 7028, 7028, 7038, 7038, 7038, 7047, 7047, 7047, 7069, 7069, 7069, 7082, 7082, 7082, 7106, 7106, 7106, 7134, 7134, 7134,
+    7139, 7139, 7139, 7151, 7151, 7151, 7163, 7163, 7163, 7175, 7175, 7175, 5023, 5023, 5023, 7184, 7184, 7184, 7193, 7193, 7193, 7209, 7209, 7209,
+    7214, 7214, 7214, 7225, 7225, 7225, 7235, 7235, 7235, 7251, 7251, 7251, 7273, 7273, 7273, 7288, 7288, 7288, 7304, 7304, 7304, 7315, 7315, 7315,
+    7331, 7331, 7331, 7342, 7342, 7342, 7348, 7348, 7348, 7352, 7352, 7352, 7362, 7362, 7362, 7375, 7375, 7375, 7388, 7388, 7388, 7402, 7402, 7402,
+    7419, 7419, 7419, 7430, 7430, 7430, 7452, 7452, 7452, 7461, 7461, 7461, 7466, 7466, 7466, 7505, 7505, 7505, 7529, 7529, 7529, 7539, 7539, 7539,
+    7554, 7554, 7554, 7571, 7571, 7571, 7581, 7581, 7581, 7591, 7591, 7591, 7611, 7611, 7611, 7663, 7663, 7663, 7706, 7706, 7706, 7741, 7741, 7741,
+    7788, 7788, 7788, 7835, 7835, 7835, 7895, 7895, 7895, 7945, 7945, 7945, 7984, 7984, 7984, 7993, 7993, 7993, 7998, 7998, 7998, 5038, 5038, 5038,
+    8003, 8003, 8003, 8010, 8010, 8010, 8016, 8016, 8016, 8022, 8022, 8022, 8031, 8031, 8031, 8055, 8055, 8055, 8066, 8066, 8066, 8077, 8077, 8077,
+    8089, 8089, 8089, 8112, 8112, 8112, 8122, 8122, 8122, 8143, 8143, 8143, 8153, 8153, 8153, 8163, 8163, 8163, 8172, 8172, 8172, 8184, 8184, 8184,
+    8200, 8200, 8200, 8208, 8208, 8208, 8218, 8218, 8218, 8236, 8236, 8236, 8251, 8251, 8251, 8261, 8261, 8261, 8272, 8272, 8272, 8296, 8296, 8296,
+    8311, 8311, 8311, 8325, 8325, 8325, 8335, 8335, 8335, 177, 177, 177, 8351, 8351, 8351, 8366, 8366, 8366, 8371, 8371, 8371, 8387, 8387, 8387,
+    8405, 8405, 8405, 8419, 8419, 8419, 8427, 8427, 8427, 8439, 8439, 8439, 8445, 8445, 8445, 8452, 8452, 8452, 8493, 8493, 8493, 8512, 8512, 8512,
+    641, 641, 641, 8524, 8524, 8524, 8535, 8535, 8535, 8540, 8540, 8540, 8553, 8553, 8553, 8366, 8366, 8366, 8557, 8557, 8557, 8565, 8565, 8565,
+    8573, 8573, 8573, 1169, 1169, 1169, 8578, 8578, 8578, 8622, 8622, 8622, 8630, 8630, 8630, 8644, 8644, 8644, 8655, 8655, 8655, 8669, 8669, 8669,
+    8680, 8680, 8680, 8689, 8689, 8689, 8699, 8699, 8699, 8709, 8709, 8709, 8715, 8715, 8715, 8732, 8732, 8732, 8747, 8747, 8747, 8762, 8762, 8762,
+    8775, 8775, 8775, 8788, 8788, 8788, 8798, 8798, 8798, 8811, 8811, 8811, 8823, 8823, 8823, 8835, 8835, 8835, 8863, 8863, 8863, 8887, 8887, 8887,
+    8901, 8901, 8901, 8924, 8924, 8924, 8947, 8947, 8947, 8951, 8951, 8951, 8977, 8977, 8977, 8987, 8987, 8987, 9023, 9023, 9023, 9059, 9059, 9059,
+    9102, 9102, 9102, 9135, 9135, 9135, 9174, 9174, 9174, 9203, 9203, 9203, 9232, 9232, 9232, 9238, 9238, 9238, 9245, 9245, 9245, 9269, 9269, 9269,
+    9298, 9298, 9298, 9330, 9330, 9330, 9343, 9343, 9343, 9363, 9363, 9363, 9368, 9368, 9368, 9381, 9381, 9381, 9398, 9398, 9398, 9407, 9407, 9407,
+    9430, 9430, 9430, 9453, 9453, 9453, 9472, 9472, 9472, 9522, 9522, 9522, 9536, 9536, 9536, 9569, 9569, 9569, 9591, 9591, 9591, 9612, 9612, 9612,
+    9617, 9617, 9617, 9629, 9629, 9629, 9646, 9646, 9646, 9666, 9666, 9666, 9681, 9681, 9681, 9707, 9707, 9707, 9717, 9717, 9717, 9731, 9731, 9731,
+    9761, 9761, 9761, 9821, 9821, 9821, 9860, 9860, 9860, 9892, 9892, 9892, 9897, 9897, 9897, 9916, 9916, 9916, 9925, 9925, 9925, 9933, 9933, 9933,
+    9957, 9957, 9957, 9969, 9969, 9969, 9977, 9977, 9977, 9990, 9990, 9990, 9997, 9997, 9997, 10007, 10007, 10007, 10028, 10028, 10028, 10038, 10038, 10038,
+    10059, 10059, 10059, 10072, 10072, 10072, 10105, 10105, 10105, 10118, 10118, 10118, 10167, 10167, 10167, 10208, 10208, 10208, 10244, 10244, 10244, 10287, 10287, 10287,
+    10343, 10343, 10343, 10392, 10392, 10392, 10403, 10403, 10403, 10413, 10413, 10413, 10425, 10425, 10425, 10439, 10439, 10439, 10476, 10476, 10476, 10509, 10509, 10509,
+    10552, 10552, 10552, 10589, 10616, 10616, 10638, 10638, 10638, 10643, 10643, 10643, 10651, 10651, 10651, 10665, 10665, 10665, 10679, 10679, 10679, 10684, 10684, 10684,
+    10695, 10695, 10695, 10706, 10706, 10706, 10718, 10718, 10718, 10739, 10739, 10739, 10759, 10759, 10759, 10780, 10780, 10780, 10810, 10810, 10810, 10844, 10844, 10844,
+    10895, 10895, 10895, 10942, 10942, 10942, 10990, 10990, 10990, 11031, 11031, 11031, 11074, 11074, 11074, 11090, 11090, 11090, 11139, 11139, 11139, 11147, 11147, 11147,
+    11155, 11155, 11155, 11160, 11160, 11160, 11169, 11169, 11169, 11175, 11175, 11175, 11191, 11191, 11191, 7461, 7461, 7461, 11199, 11199, 11199, 11208, 11208, 11208,
+    11226, 11226, 11226, 11238, 11238, 11238, 11248, 11248, 11248, 11255, 11255, 11255, 11267, 11267, 11267, 11279, 11279, 11279, 9612, 9612, 9612, 6163, 6163, 6163,
+    11288, 11288, 11288, 11294, 11294, 11294, 11312, 11312, 11312, 11349, 11349, 11349, 11359, 11359, 11359, 11364, 11364, 11364, 11369, 11369, 11369, 11402, 11402, 11402,
+    11446, 11446, 11446, 11458, 11458, 11458, 11467, 11467, 11467, 11472, 11472, 11472, 11477, 11477, 11477, 11482, 11482, 11482, 11492, 11492, 11492, 11504, 11504, 11504,
+    11513, 11513, 11513, 11523, 11523, 11523, 11534, 11534, 11534, 11544, 11544, 11544, 11556, 11556, 11556, 11572, 11572, 11572, 11572, 11572, 11572, 11581, 11581, 11581,
+    11631, 11631, 11631, 11667, 11667, 11667, 11723, 11723, 11723, 11731, 11731, 11731, 11739, 11739, 11739, 11757, 11757, 11757, 11776, 11776, 11776, 11791, 11791, 11791,
+    11803, 11803, 11803, 11816, 11816, 11816, 11828, 11828, 11828, 11846, 11846, 11846, 11869, 11869, 11869, 11880, 11880, 11880, 11891, 11891, 11891, 11901, 11901, 11901,
+    11939, 11939, 11939, 11950, 11950, 11950, 11972, 11972, 11972, 11985, 11985, 11985, 11997, 11997, 11997, 12038, 12038, 12038, 12087, 12087, 12087, 12114, 12114, 12114,
+    12120, 12120, 12120, 12134, 12134, 12134, 12193, 12193, 12193, 12216, 12216, 12216, 12231, 12231, 12231, 12246, 12246, 12246, 12265, 12265, 12265, 12282, 12282, 12282,
+    12309, 12309, 12309, 12320, 12320, 12320, 12341, 12341, 12341, 12351, 12351, 12351, 12390, 12390, 12390, 12434, 12434, 12434, 12471, 12471, 12471, 12490, 12490, 12490,
+    12520, 12520, 12520, 12533, 12533, 12533, 12549, 12549, 12549, 12592, 12592, 12592, 12627, 12627, 12627, 12644, 12644, 12644, 12651, 12651, 12651, 12675, 12675, 12675,
+    12696, 12696, 12696, 8535, 8535, 8535, 1169, 1169, 1169, 12722, 12722, 12722, 4551, 4551, 4551, 12730, 12730, 12730, 12738, 12738, 12738, 12749, 12749, 12749,
+    12763, 12763, 12763, 12771, 12771, 12771, 12798, 12798, 12798, 12802, 12802, 12802, 12821, 12821, 12821, 12828, 12828, 12828, 12837, 12837, 12837, 12846, 12846, 12846,
+    12851, 12860, 12860, 12865, 12899, 12927, 12946, 12994, 12994, 13027, 13027, 13027, 13035, 13049, 13049, 13053, 13053, 13053, 13062, 13062, 13062, 13070, 13070, 13070,
+    13083, 13083, 13083, 13103, 13103, 13103, 13116, 13116, 13116, 13129, 13129, 13129, 13141, 13141, 13141, 13152, 13152, 13152, 13161, 13161, 13161, 13173, 13173, 13173,
+    13178, 13178, 13178, 1199, 1199, 1199, 13197, 13197, 13197, 13209, 13209, 13209, 13220, 13220, 13220, 13228, 13228, 13228, 13239, 13239, 13239, 13246, 13246, 13246,
+    13270, 13270, 13270, 13279, 13279, 13279, 13299, 13299, 13299, 13311, 13311, 13311, 13331, 13331, 13331, 13346, 13346, 13346, 13356, 13356, 13356, 13366, 13366, 13366,
+    13377, 13377, 13377, 13391, 13391, 13391, 13408, 13408, 13408, 13414, 13414, 13414, 13422, 13422, 13422, 13454, 13454, 13454, 13497, 13497, 13497, 13543, 13543, 13543,
+    13557, 13557, 13557, 13563, 13563, 13563, 13572, 13572, 13572, 13622, 13622, 13622, 13653, 13653, 13653, 13659, 13659, 13659, 13704, 13704, 13704, 13742, 13742, 13742,
+    13772, 13772, 13772, 13789, 13789, 13789, 13824, 13824, 13824, 13860, 13860, 13860, 13879, 13879, 13879, 13917, 13917, 13917, 13931, 13931, 13931, 13951, 13951, 13951,
+    13979, 13979, 13979, 14011, 14011, 14011, 14066, 14066, 14066, 14127, 14127, 14127, 14178, 14178, 14178, 14225, 14225, 14225, 14230, 14230, 14230, 14264, 14264, 14264,
+    14292, 14292, 14292, 14326, 14326, 14326, 14356, 14356, 14356, 14367, 14367, 14367, 14394, 14394, 14394, 14448, 14448, 14448, 14483, 14483, 14483, 14515, 14515, 14515,
+    14548, 14548, 14548, 14603, 14603, 14603, 14643, 14643, 14643, 14680, 14680, 14680, 14716, 14716, 14716, 14768, 14768, 14768, 14789, 14789, 14789, 14842, 14842, 14842,
+    14877, 14877, 14877, 14908, 14908, 14908, 14962, 14962, 14962, 15009, 15009, 15009, 15034, 15034, 15034, 15071, 15071, 15071, 15110, 15110, 15110, 15147, 15147, 15147,
+    15199, 15199, 15199, 15235, 15235, 15235, 2648, 2648, 2648, 15272, 15272, 15272, 15291, 15291, 15291, 15316, 15316, 15316, 15355, 15355, 15355, 15396, 15396, 15396,
+    15427, 15427, 15427, 15469, 15469, 15469, 15496, 15496, 15496, 15534, 15534, 15534, 15564, 15564, 15564, 15611, 15611, 15611, 15650, 15650, 15650, 15677, 15677, 15677,
+    15705, 15705, 15705, 15735, 15735, 15735, 15758, 15758, 15758, 15784, 15784, 15784, 15806, 15806, 15806, 15835, 15835, 15835, 15874, 15874, 15874, 15905, 15905, 15905,
+    15932, 15932, 15932, 15964, 15964, 15964, 15987, 15987, 15987, 16012, 16012, 16012, 16039, 16039, 16039, 16090, 16090, 16090, 16137, 16137, 16137, 16165, 16165, 16165,
+    16207, 16207, 16207, 16241, 16241, 16241, 16279, 16279, 16279, 16307, 16307, 16307, 16330, 16330, 16330, 16367, 16367, 16367, 16393, 16393, 16393, 16426, 16426, 16426,
+    16441, 16441, 16441, 16487, 16487, 16487, 16521, 16521, 16521, 16555, 16555, 16555, 16581, 16581, 16581, 16607, 16607, 16607, 16642, 16642, 16642, 16681, 16681, 16681,
+    16720, 16720, 16720, 16747, 16747, 16747, 16766, 16766, 16766, 16812, 16812, 16812, 16858, 16858, 16858, 16892, 16892, 16892, 16909, 16909, 16909, 16942, 16942, 16942,
+    16995, 16995, 16995, 17031, 17031, 17031, 17050, 17050, 17050, 17099, 17099, 17099, 17129, 17129, 17129, 17143, 17143, 17143, 17185, 17185, 17185, 17223, 17223, 17223,
+    17262, 17262, 17262, 17282, 17282, 17282, 17328, 17328, 17328, 17340, 17340, 17340, 17376, 17376, 17376, 17404, 17404, 17404, 17435, 17435, 17435, 17462, 17462, 17462,
+    17491, 17491, 17491, 17520, 17520, 17520, 17545, 17545, 17545, 17572, 17572, 17572, 17660, 17660, 17660, 17695, 17695, 17695, 17738, 17738, 17738, 17818, 17818, 17818,
+    17904, 17904, 17904, 18007, 18007, 18007, 18106, 18106, 18106, 18192, 18192, 18192, 18228, 18228, 18228, 18261, 18261, 18261, 18296, 18296, 18296, 18324, 18324, 18324,
+    18372, 18372, 18372, 18400, 18400, 18400, 18427, 18427, 18427, 18461, 18461, 18461, 18472, 18472, 18472, 18517, 18517, 18517, 18565, 18565, 18565, 18600, 18600, 18600,
+    18608, 18608, 18608, 18647, 18647, 18647, 18674, 18674, 18674, 18710, 18710, 18710, 18798, 18798, 18798, 18844, 18844, 18844, 18903, 18903, 18903, 18940, 18940, 18940,
+    18978, 18978, 18978, 19004, 19004, 19004, 19026, 19026, 19026, 19060, 19060, 19060, 19096, 19096, 19096, 19137, 19137, 19137, 19172, 19172, 19172, 19206, 19206, 19206,
+    19234, 19234, 19234, 19276, 19276, 19276, 19298, 19298, 19298, 19306, 19306, 19306, 5023, 5023, 5023, 19345, 19345, 19345, 19393, 19393, 19393, 19440, 19440, 19440,
+    19495, 19495, 19495, 19555, 19555, 19555, 19593, 19593, 19593, 19643, 19643, 19643, 19711, 19711, 19711, 19765, 19765, 19765, 19808, 19808, 19808, 19851, 19851, 19851,
+    19872, 19872, 19872, 19928, 19928, 19928, 19957, 19957, 19957, 19969, 19969, 19969, 20004, 20004, 20004, 20045, 20045, 20045, 20096, 20096, 20096, 20133, 20133, 20133,
+    20167, 20167, 20167, 20198, 20198, 20198, 20229, 20229, 20229, 20265, 20265, 20265, 20289, 20289, 20289, 20301, 20301, 20301, 20336, 20336, 20336, 20386, 20386, 20386,
+    20411, 20411, 20411, 20450, 20450, 20450, 20453, 20453, 20453, 20485, 20485, 20485, 20501, 20501, 20501, 20535, 20535, 20535, 20580, 20580, 20580, 20595, 20595, 20595,
+    20624, 20624, 20624, 20651, 20651, 20651, 20674, 20674, 20674, 20701, 20701, 20701, 20708, 20708, 20708, 20779, 20779, 20779, 20785, 20785, 20785, 20791, 20791, 20791,
+    15964, 15964, 15964, 20811, 20811, 20811, 5032, 5032, 5032, 20862, 20862, 20862, 20876, 20876, 20876, 20900, 20900, 20900, 20911, 20911, 20911, 20933, 20933, 20933,
+    20960, 20960, 20960, 20995, 20995, 20995, 21009, 21009, 21009, 21061, 21061, 21061, 21108, 21108, 21108, 21151, 21151, 21151, 21178, 21178, 21178, 21204, 21204, 21204,
+    21223, 21223, 21223, 21240, 21240, 21240, 21261, 21261, 21261, 21282, 21282, 21282, 21318, 21318, 21318, 21342, 21342, 21342, 21378, 21378, 21378, 21414, 21414, 21414,
+    21445, 21445, 21445, 21475, 21475, 21475, 21503, 21503, 21503, 21516, 21516, 21516, 21562, 21562, 21562, 21584, 21584, 21584, 21600, 21600, 21600, 21619, 21619, 21619,
+    21634, 21634, 21634, 21686, 21686, 21686, 21736, 21736, 21736, 21794, 21794, 21794, 21836, 21836, 21836, 21879, 21879, 21879, 21920, 21920, 21920, 21963, 21963, 21963,
+    22026, 22026, 22026, 22082, 22082, 22082, 22107, 22107, 22107, 22114, 22114, 22114, 22159, 22159, 22159, 22163, 22163, 22163, 22184, 22184, 22184, 22209, 22209, 22209,
+    22239, 22239, 22239, 22263, 22263, 22263, 22310, 22310, 22310, 22319, 22319, 22319, 22340, 22340, 22340, 22417, 22417, 22417, 22460, 22460, 22460, 22493, 22493, 22493,
+    22541, 22541, 22541, 22583, 22583, 22583, 22631, 22631, 22631, 22674, 22674, 22674, 22714, 22714, 22714, 22753, 22753, 22753, 22790, 22790, 22790, 22857, 22857, 22857,
+    22911, 22911, 22911, 22993, 22993, 22993, 23067, 23067, 23067, 23092, 23092, 23092, 2409, 2409, 2409, 23117, 23117, 23117, 23139, 23139, 23139, 23158, 23158, 23158,
+    23206, 23206, 23206, 23251, 23251, 23251, 23295, 23295, 23295, 23311, 23311, 23311, 23339, 23339, 23339, 23387, 23387, 23387, 23434, 23434, 23434, 23474, 23474, 23474,
+    23512, 23512, 23512, 23530, 23530, 23530, 23550, 23550, 23550, 23565, 23565, 23565, 23575, 23575, 23575, 23610, 23610, 23610, 23639, 23639, 23639, 23673, 23673, 23673,
+    23718, 23718, 23718, 23773, 23773, 23773, 23818, 23818, 23818, 23858, 23858, 23858, 23903, 23903, 23903, 23942, 23942, 23942, 23981, 23981, 23981, 24016, 24016, 24016,
+    24033, 24033, 24033, 24063, 24063, 24063, 24080, 24080, 24080, 24116, 24116, 24116, 24141, 24141, 24141, 24169, 24169, 24169, 24207, 24207, 24207, 24247, 24247, 24247,
+    24283, 24283, 24283, 24336, 24336, 24336, 24379, 24379, 24379, 24422, 24422, 24422, 24428, 24428, 24428, 24468, 24468, 24468, 2415, 2415, 2415, 24502, 24502, 24502,
+    24524, 24524, 24524, 24541, 24541, 24541, 24571, 24571, 24571, 24625, 24625, 24625, 24670, 24670, 24670, 24694, 24694, 24694, 24739, 24739, 24739, 24774, 24774, 24774,
+    24806, 24806, 24806, 24830, 24830, 24830, 24836, 24836, 24836, 24842, 24842, 24842, 24881, 24881, 24881, 24895, 24895, 24895, 24936, 24936, 24936, 24981, 24981, 24981,
+    25013, 25013, 25013, 25063, 25063, 25063, 25110, 25110, 25110, 25131, 25131, 25131, 25152, 25152, 25152, 25172, 25172, 25172, 25214, 25214, 25214, 25251, 25251, 25251,
+    25282, 25282, 25282, 25290, 25290, 25290, 25325, 25325, 25325, 25360, 25360, 25360, 25396, 25396, 25396, 25434, 25434, 25434, 25468, 25468, 25468, 25510, 25510, 25510,
+    25543, 25543, 25543, 25563, 25563, 25563, 25591, 25591, 25591, 25610, 25610, 25610, 25656, 25656, 25656, 25671, 25671, 25671, 25697, 25697, 25697, 25738, 25738, 25738,
+    25769, 25769, 25769, 25792, 25792, 25792, 5378, 5378, 5378, 25813, 25813, 25813, 25848, 25848, 25848, 1206, 1206, 1206, 25871, 25871, 25871, 25891, 25891, 25891,
+    25907, 25907, 25907, 25924, 25924, 25924, 25941, 25941, 25941, 25993, 25993, 25993, 26030, 26030, 26030, 26069, 26069, 26069, 26115, 26115, 26115, 5420, 5420, 5420,
+    26149, 26149, 26149, 26187, 26187, 26187, 26212, 26212, 26212, 26232, 26232, 26232, 26245, 26245, 26245, 26267, 26267, 26267, 26277, 26277, 26277, 26287, 26287, 26287,
+    5038, 5038, 5038, 26311, 26311, 26311, 26328, 26328, 26328, 22159, 22159, 22159, 26341, 26341, 26341, 6336, 6336, 6336, 26345, 26345, 26345, 26353, 26353, 26353,
+    26385, 26385, 26385, 26396, 26396, 26396, 26405, 26405, 26405, 26409, 26409, 26409, 26413, 26413, 26413, 26418, 26418, 26418, 26428, 26428, 26428, 26437, 26437, 26437,
+    26444, 26444, 26444, 26460, 26460, 26460, 26472, 26490, 26490, 26507, 26507, 26507, 26516, 26516, 26516, 26527, 26527, 26527, 26535, 26552, 26552, 26563, 26581, 26581,
+    26593, 26593, 26593, 26606, 26606, 26606, 26613, 26613, 26613, 3764, 3764, 3764, 26622, 26622, 26622, 3832, 3832, 3832, 26629, 26629, 26629, 26650, 26650, 26650,
+    26671, 26671, 26671, 26682, 26708, 26708, 26729, 26729, 26729, 26741, 26741, 26741, 26762, 26762, 26762, 26801, 26801, 26801, 26816, 26816, 26816, 26824, 26824, 26824,
+    26840, 26840, 26840, 26859, 26859, 26859, 26876, 26876, 26876, 26900, 26900, 26900, 26915, 26915, 26915, 26921, 26921, 26921, 26926, 26926, 26926, 26936, 26936, 26936,
+    26945, 26945, 26945, 26951, 26951, 26951, 26959, 26959, 26959, 26966, 26983, 26983, 26989, 27003, 27003, 27010, 27027, 27027, 27033, 27033, 27033, 27043, 27043, 27043,
+    27054, 27054, 27054, 27068, 27068, 27068, 27088, 27088, 27088, 27107, 27107, 27107, 27132, 27132, 27132, 27137, 27137, 27137, 27144, 27144, 27144, 27147, 27147, 27147,
+    27162, 27162, 27162, 27173, 27173, 27173, 27185, 27185, 27185, 27198, 27198, 27198, 27209, 27209, 27209, 27231, 27231, 27231, 27245, 27245, 27245, 27256, 27256, 27256,
+    27260, 27260, 27260, 27264, 27264, 27264, 27280, 27280, 27280, 27302, 27302, 27302, 27317, 27317, 27317, 27326, 27326, 27326, 27331, 27331, 27331, 27342, 27342, 27342,
+    27353, 27353, 27353, 27359, 27359, 27359, 27367, 27367, 27367, 27380, 27380, 27380, 27397, 27397, 27397, 27409, 27409, 27409, 27423, 27423, 27423, 27433, 27433, 27433,
+    27450, 27450, 27450, 27459, 27459, 27459, 27475, 27475, 27475, 27486, 27486, 27486, 25282, 25282, 25282, 27492, 27492, 27492, 27500, 27500, 27500, 27539, 27539, 27539,
+    27552, 27552, 27552, 27573, 27573, 27573, 27594, 27594, 27594, 27619, 27619, 27619, 27636, 27636, 27636, 27647, 27647, 27647, 27660, 27660, 27660, 27667, 27667, 27667,
+    27676, 27676, 27676, 27691, 27691, 27691, 27721, 27721, 27721, 27752, 27752, 27752, 27787, 27787, 27787, 27821, 27821, 27821, 27840, 27840, 27840, 27845, 27845, 27845,
+    27868, 27868, 27868, 27895, 27895, 27895, 1302, 1302, 1302, 27905, 27905, 27905, 27917, 27917, 27917, 27928, 27928, 27928, 27939, 27939, 27939, 27962, 27962, 27962,
+    11523, 11523, 11523, 27973, 27973, 27973, 27988, 27988, 27988, 28000, 28000, 28000, 28005, 28005, 28005, 28028, 28050, 28050, 28058, 28058, 28058, 28073, 28073, 28073,
+    28083, 28083, 28083, 28094, 28094, 28094, 28116, 28141, 28141, 28150, 28182, 28182, 28203, 28203, 28203, 28212, 28212, 28212, 28232, 28232, 28232, 28248, 28248, 28248,
+    3631, 3631, 3631, 28259, 28259, 28259, 28285, 28285, 28285, 28303, 28303, 28303, 28318, 28318, 28318, 28331, 28331, 28331, 28350, 28350, 28350, 201, 201, 201,
+    28359, 28382, 28382, 28403, 28403, 28403, 28418, 28418, 28418, 28436, 28436, 28436, 28454, 28454, 28454, 28474, 28474, 28474, 1779, 1779, 1779, 28490, 28490, 28490,
+    28513, 28513, 28513, 28537, 28537, 28537, 28556, 28556, 28556, 28573, 28573, 28573, 28592, 28621, 28621, 28644, 28644, 28644, 28655, 28655, 28655, 28670, 28702, 28702,
+    28730, 28730, 28730, 28748, 28770, 28770, 28789, 28789, 28789, 28803, 28803, 28803, 28808, 28808, 28808, 28830, 28830, 28830, 28861, 28861, 28861, 28870, 28870, 28870,
+    28883, 28883, 28883, 28890, 28890, 28890, 28903, 28903, 28903, 28916, 28916, 28916, 4125, 4125, 4125, 28927, 28952, 28952, 26915, 26915, 26915, 28971, 28971, 28971,
+    28981, 28981, 28981, 29001, 29001, 29001, 29016, 29016, 29016, 29041, 29041, 29041, 29062, 29062, 29062, 29077, 29077, 29077, 29102, 29102, 29102, 29129, 29129, 29129,
+    29149, 29149, 29149, 29168, 29168, 29168, 29188, 29188, 29188, 29212, 29212, 29212, 29221, 29221, 29221, 29229, 29229, 29229, 29240, 29240, 29240, 29256, 29256, 29256,
+    29273, 29273, 29273, 29291, 29291, 29291, 29310, 29310, 29310, 29323, 29323, 29323, 29338, 29338, 29338, 29345, 29345, 29345, 29362, 29362, 29362, 29371, 29371, 29371,
+    29388, 29388, 29388, 29401, 29401, 29401, 29416, 29416, 29416, 29427, 29427, 29427, 29453, 29453, 29453, 29483, 29483, 29483, 29505, 29505, 29505, 29511, 29511, 29511,
+    29529, 29529, 29529, 29540, 29540, 29540, 29557, 29557, 29557, 29569, 29569, 29569, 29581, 29581, 29581, 29597, 29597, 29597, 29606, 29606, 29606, 29612, 29612, 29612,
+    29617, 29617, 29617, 29626, 29626, 29626, 29643, 29643, 29643, 29654, 29654, 29654, 1180, 1180, 1180, 29674, 29674, 29674, 29713, 29713, 29713, 29726, 29726, 29726,
+    29738, 29738, 29738, 29742, 29742, 29742, 29746, 29746, 29746, 29750, 29750, 29750, 29761, 29761, 29761, 29772, 29772, 29772, 29787, 29787, 29787, 29798, 29798, 29798,
+    29814, 29814, 29814, 29830, 29830, 29830, 29853, 29853, 29853, 29866, 29866, 29866, 29882, 29882, 29882, 29897, 29897, 29897, 29911, 29911, 29911, 29944, 29944, 29944,
+    29955, 29955, 29955, 29989, 29989, 29989, 30016, 30016, 30016, 30037, 30037, 30037, 30066, 30066, 30066, 30070, 30070, 30070, 30074, 30074, 30074, 30086, 30086, 30086,
+    30103, 30103, 30103, 30121, 30121, 30121, 30132, 30132, 30132, 30150, 30150, 30150, 30175, 30175, 30175, 30200, 30200, 30200, 30213, 30213, 30213, 30230, 30230, 30230,
+    30247, 30247, 30247, 30257, 30257, 30257, 30283, 30283, 30283, 30295, 30295, 30295, 30298, 30298, 30298, 30328, 30328, 30328, 30355, 30355, 30355, 30374, 30374, 30374,
+    30408, 30408, 30408, 30412, 30412, 30412, 30422, 30422, 30422, 30432, 30432, 30432, 30439, 30439, 30439, 30457, 30457, 30457, 30465, 30465, 30465, 30471, 30471, 30471,
+    30476, 30476, 30476, 30483, 30483, 30483, 30495, 30495, 30495, 30507, 30507, 30507, 30519, 30519, 30519, 30530, 30530, 30530, 30541, 30541, 30541, 30550, 30550, 30550,
+    26951, 26951, 26951, 30568, 30568, 30568, 30575, 30575, 30575, 30586, 30586, 30586, 30595, 30595, 30595, 30606, 30606, 30606, 30618, 30618, 30618, 30628, 30628, 30628,
+    30634, 30634, 30634, 30643, 30643, 30643, 30648, 30648, 30648, 30655, 30655, 30655, 30663, 30663, 30663, 6188, 6188, 6188, 30668, 30668, 30668, 30676, 30676, 30676,
+    30692, 30692, 30692, 30697, 30697, 30697, 30708, 30708, 30708, 30714, 30714, 30714, 30723, 30723, 30723, 30733, 30733, 30733, 30741, 30741, 30741, 30748, 30748, 30748,
+    30755, 30755, 30755, 30760, 30760, 30760, 30765, 30765, 30765, 401, 401, 401, 30775, 30775, 30775, 30784, 30784, 30784, 30827, 30827, 30838, 30842, 30842, 30842,
+    30864, 30864, 30864, 30894, 30894, 30894, 30911, 30911, 30911, 30927, 30927, 30927, 30938, 30938, 30938, 30948, 30948, 30948, 30959, 30959, 30959, 30999, 30999, 30999,
+    31021, 31021, 31021, 31043, 31043, 31043, 31049, 31049, 31049, 31053, 31053, 31053, 31059, 31059, 31059, 31064, 31064, 31064, 31137, 31137, 31137, 31212, 31212, 31212,
+    31256, 31256, 31256, 31328, 31328, 31328, 31390, 31390, 31390, 31439, 31439, 31439, 31476, 31476, 31476, 31485, 31485, 31485, 31520, 31520, 31520, 31568, 31568, 31568,
+    31595, 31595, 31595, 31627, 31627, 31627, 31638, 31638, 31638, 31669, 31669, 31669, 31679, 31679, 31679, 31724, 31724, 31724, 31771, 31771, 31771, 31785, 31785, 31785,
+    31835, 31835, 31835, 31846, 31846, 31846, 31860, 31860, 31860, 31868, 31868, 31868, 31881, 31881, 31881, 31888, 31888, 31888, 31894, 31894, 31894, 31907, 31907, 31907,
+    31920, 31920, 31920,
+};
 #if defined(OPENOSC_I18N_PSEUDO)
 // Pseudo-localization: 69082 bytes of text.
 constexpr char Text_en_XA[] =
@@ -12096,6 +12741,7 @@ const Catalog Catalogs[] = {
     {"sk", "Sloven\304\215ina", Text_sk, sizeof Text_sk, Offsets_sk, sizeof Offsets_sk[0]},
     {"it", "Italiano", Text_it, sizeof Text_it, Offsets_it, sizeof Offsets_it[0]},
     {"ko", "\355\225\234\352\265\255\354\226\264", Text_ko, sizeof Text_ko, Offsets_ko, sizeof Offsets_ko[0]},
+    {"nl", "Nederlands", Text_nl, sizeof Text_nl, Offsets_nl, sizeof Offsets_nl[0]},
 #if defined(OPENOSC_I18N_PSEUDO)
     {"en-XA", "Pseudo", Text_en_XA, sizeof Text_en_XA, Offsets_en_XA, sizeof Offsets_en_XA[0]},
 #endif

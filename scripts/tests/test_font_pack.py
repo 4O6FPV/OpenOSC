@@ -101,7 +101,7 @@ class Generated(unittest.TestCase):
         header = (self.output / "font_pack.hpp").read_text(encoding="utf-8")
         self.assertIn(f"PackCrc = 0x{zlib.crc32(self.data):08X}U;", header)
         self.assertIn(f"PackBytes = {len(self.data)}U;", header)
-        self.assertEqual(re.findall(r'\{"([\w-]+)", \{', header), ["de", "zh-CN", "ru", "es", "uk", "fr", "sk", "it", "ko"]) # English needs no pack.
+        self.assertEqual(re.findall(r'\{"([\w-]+)", \{', header), ["de", "zh-CN", "ru", "es", "uk", "fr", "sk", "it", "ko", "nl"]) # English needs no pack.
 
     def test_release_packs_hold_only_the_selected_glyphs(self):
         with tempfile.TemporaryDirectory() as folder:
