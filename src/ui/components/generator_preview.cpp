@@ -1,4 +1,5 @@
 #include "openosc/ui/components/generator_preview.hpp"
+#include "openosc/ui/text_direction.hpp"
 #include "openosc/ui/components/text_fit.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/components/elements.hpp"
@@ -46,7 +47,7 @@ void GeneratorPreview::draw(lv_event_t *event) {
     const int width = lv_area_get_width(&area), height = lv_area_get_height(&area);
     if (height < 24 || width < 2) return;
     lv_draw_label_dsc_t label;
-    lv_draw_label_dsc_init(&label);
+    ui::TextDirection::init(label);
     label.text = tr(TextId::GeneratorPreview);
     label.font = Elements::font(12);
     label.color = lv_color_hex(self.color_);

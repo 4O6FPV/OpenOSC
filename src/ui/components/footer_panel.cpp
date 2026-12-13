@@ -1,4 +1,5 @@
 #include "openosc/ui/components/footer_panel.hpp"
+#include "openosc/ui/text_direction.hpp"
 #include "openosc/ui/components/elements.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -74,7 +75,7 @@ void FooterPanel::draw(lv_event_t *event) {
     for (unsigned i = 0; i < state.count; ++i) {
         const auto &text = panel.drawn_[i];
         lv_draw_label_dsc_t label;
-        lv_draw_label_dsc_init(&label);
+        ui::TextDirection::init(label);
         label.font = Elements::font(text.size); // The font ReadoutText measured it in.
         const int line = lv_font_get_line_height(label.font), top = area.y1 - Layout::PanelY + (Layout::Height - line) / 2;
         label.color = lv_color_hex(text.color);

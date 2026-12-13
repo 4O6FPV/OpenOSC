@@ -1,4 +1,5 @@
 #include "openosc/ui/components/bode_view.hpp"
+#include "openosc/ui/text_direction.hpp"
 #include "openosc/ui/components/text_fit.hpp"
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/i18n/text.hpp"
@@ -34,7 +35,7 @@ using Point = scope::BodePoint;
 using Markers = scope::BodeMarkers;
 void text(lv_layer_t *layer, const char *s, int x, int y, int width, uint32_t color, lv_text_align_t align = LV_TEXT_ALIGN_LEFT) {
     lv_draw_label_dsc_t d;
-    lv_draw_label_dsc_init(&d);
+    ui::TextDirection::init(d);
     d.font = Elements::font(12);
     d.color = lv_color_hex(color);
     d.text = s; d.text_local = 1; d.align = align;

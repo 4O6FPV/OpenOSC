@@ -1,4 +1,5 @@
 #include "openosc/ui/components/function_symbols.hpp"
+#include "openosc/ui/text_direction.hpp"
 #include "openosc/ui/components/elements.hpp"
 #include "openosc/ui/fonts.hpp"
 #include <algorithm>
@@ -116,7 +117,7 @@ void FunctionSymbols::draw(lv_layer_t *layer, Symbol s, int x, int y, int height
     const auto text = [&](const char *value) {
         const bool temperature = s == S::Temperature;
         lv_draw_label_dsc_t d;
-        lv_draw_label_dsc_init(&d);
+        ui::TextDirection::init(d);
         d.font = temperature ? temperatureFont(height) : Elements::font(fontSize(height));
         d.color = color; d.text = value; d.text_local = 1;
         const int line = lv_font_get_line_height(d.font);

@@ -1,4 +1,5 @@
 #include "openosc/ui/components/analog_dial.hpp"
+#include "openosc/ui/text_direction.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/ui/components/elements.hpp"
@@ -436,7 +437,7 @@ void AnalogDial::paint(lv_layer_t *layer) const {
     lv_draw_line_dsc_init(&tick);
     tick.color = part(MeterRole::Ticks);
     lv_draw_label_dsc_t number;
-    lv_draw_label_dsc_init(&number);
+    ui::TextDirection::init(number);
     number.font = look_.text(MeterRole::ScaleNumbers, 12); number.color = scale; number.align = LV_TEXT_ALIGN_CENTER;
     // A needle frame redraws a thin strip: what lies outside it is not even queued.
     const lv_area_t &clip = layer->_clip_area;
@@ -463,7 +464,7 @@ void AnalogDial::paint(lv_layer_t *layer) const {
     }
     // The unit of the numbers, under the top of the arc.
     lv_draw_label_dsc_t unit;
-    lv_draw_label_dsc_init(&unit);
+    ui::TextDirection::init(unit);
     unit.font = look_.text(MeterRole::ScaleNumbers, 14); unit.color = scale; unit.align = LV_TEXT_ALIGN_CENTER;
     unit.text = legend_; unit.text_local = 1;
     const int centre = int(std::lround(g.px)), below = int(std::lround(g.py - g.radius)) + 14;
@@ -483,7 +484,7 @@ void AnalogDial::paint(lv_layer_t *layer) const {
         const int top = area.y1 + RangeTop;
         int x = centre - total / 2;
         lv_draw_label_dsc_t text;
-        lv_draw_label_dsc_init(&text);
+        ui::TextDirection::init(text);
         text.text_local = 1;
         if (modeWidth) {
             text.font = modeFont; text.color = live ? lv_color_hex(modeColor_) : lv_color_hex(look_.palette.muted); text.text = mode_;
@@ -506,7 +507,7 @@ void AnalogDial::paint(lv_layer_t *layer) const {
     // Bottom left, in reading order: the polarity, then the state (OL, HOLD...) after it.
     const char *caption = this->caption();
     lv_draw_label_dsc_t text;
-    lv_draw_label_dsc_init(&text);
+    ui::TextDirection::init(text);
     const int signLeft = area.x1 + SignX;
     if (negative_) {
         text.font = Elements::font(24); text.text = "\xe2\x88\x92"; text.color = lv_color_hex(look_.color(MeterRole::Needle)); // − U+2212
@@ -539,7 +540,7 @@ void AnalogDial::paint(lv_layer_t *layer) const {
                 lv_draw_rect(layer, &face, &ink); // Keep the readouts legible as the needle crosses them.
             }
             lv_draw_label_dsc_t label;
-            lv_draw_label_dsc_init(&label);
+            ui::TextDirection::init(label);
             label.font = row.font; label.color = lv_color_hex(markingColor_);
             label.align = align; label.text = value; label.text_local = 1;
             lv_draw_label(layer, &label, &box);

@@ -7,6 +7,7 @@
 #include "openosc/ui/scope/tag_digits.hpp"
 #include "openosc/ui/components/status_bar_layout.hpp"
 #include "openosc/ui/components/status_icons.hpp"
+#include "openosc/ui/text_direction.hpp"
 #include <algorithm>
 
 namespace openosc {
@@ -48,6 +49,8 @@ void ApplicationView::build(const Theme &theme) {
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     lv_obj_set_style_text_color(screen, lv_color_hex(theme.foreground), 0);
     lv_obj_set_scrollable(screen, false);
+    ui::TextDirection::follow(screen);
+    ui::TextDirection::follow(lv_layer_top()); // The power-off overlay.
     host_.build(screen, theme);
     applyScopeTheme(false); // The next measurement() activates with it.
     menu_ = lv_obj_create(screen);

@@ -1,4 +1,5 @@
 #include "openosc/ui/components/decode_table.hpp"
+#include "openosc/ui/text_direction.hpp"
 #include "openosc/ui/components/text_fit.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/fonts.hpp"
@@ -12,7 +13,7 @@ using decoding::TableText;
 constexpr int Row = ScreenLayout::DecoderRow;
 void text(lv_layer_t *layer, const char *value, uint32_t color, int x, int y, int right) {
     lv_draw_label_dsc_t label;
-    lv_draw_label_dsc_init(&label);
+    ui::TextDirection::init(label);
     label.font = &openosc_mono_12;
     label.color = lv_color_hex(color);
     label.text = value;
