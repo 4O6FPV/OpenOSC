@@ -151,7 +151,7 @@ void BodeView::header(lv_layer_t *layer) const {
     int x = Margin;
     text(layer, "CH2/CH1", x, y, 60, muted_); x += width("CH2/CH1") + 8;
     const bool plot = !d.results && !d.cursor.table; // The plot names only the graphs it shows.
-    if (!plot || showsGain(d.graphs)) { text(layer, tr(TextId::BodeHeaderGain), x, y, 60, gain_); x += width(tr(TextId::BodeHeaderGain)) + 8; }
+    if (!plot || showsGain(d.graphs)) { const char *gain = fitting(TextId::BodeHeaderGain, 60); text(layer, gain, x, y, 60, gain_); x += width(gain) + 8; }
     char phase[32]; i18n::format<TextId::BodeHeaderPhase>(phase, sizeof phase, Degree);
     if (!plot || showsPhase(d.graphs)) text(layer, phase, x, y, 60, phase_);
     text(layer, d.status, Width - Margin - 130, y, 130, accent_, LV_TEXT_ALIGN_RIGHT);
@@ -489,7 +489,7 @@ void BodeView::table(lv_layer_t *layer) const {
     const auto cell = [&](const Column &c, const char *s, int y, uint32_t color) { text(layer, s, c.x, y, c.width, color, c.align); };
     char a[24], b[32];
     const int head = y0 + RowB;
-    cell(Index, "#", head, muted_); cell(Frequency, tr(TextId::Frequency), head, muted_); cell(Gain, tr(TextId::BodeTableGain), head, muted_);
+    cell(Index, "#", head, muted_); cell(Frequency, fitting(TextId::Frequency, Frequency.width), head, muted_); cell(Gain, fitting(TextId::BodeTableGain, Gain.width), head, muted_);
     i18n::format<TextId::BodeTablePhase>(a, sizeof a, Degree); cell(Phase, a, head, muted_);
     const unsigned pages = (d.measured + PageRows - 1) / PageRows, first = d.cursor.firstRow();
     if (pages > 1) {
