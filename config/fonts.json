@@ -165,6 +165,33 @@
           "compress": true
         }
       ]
+    },
+    {
+      "family": "Vazirmatn",
+      "role": "arabic",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/86aced91de05cd4f96a06838124cca45be337b2b/ofl/vazirmatn/Vazirmatn%5Bwght%5D.ttf",
+      "sha256": "696249a2c74b39ffdef55de4df2809c5b639d3ff80d618d8160a095d2fd49dca",
+      "license": "SIL OFL 1.1",
+      "license_file": "Vazirmatn-OFL.txt",
+      "license_sha256": "17e355067c8284f47743a1ee3b1ef7ff684ff0601eda357f9353b10b3016ab31",
+      "instances": [
+        {
+          "name": "arabic_12",
+          "size": 12,
+          "wght": 500
+        },
+        {
+          "name": "arabic_14",
+          "size": 14,
+          "wght": 500
+        },
+        {
+          "name": "arabic_24",
+          "size": 24,
+          "wght": 400,
+          "compress": true
+        }
+      ]
     }
   ],
   "icons": {
@@ -211,7 +238,7 @@
     "default_range": "0x20-0x7e"
   },
   "localized": {
-    "note": "Faces that draw translated text: ASCII and default_symbols plus every other character of locales/*.json that the face has; ideographs and CJK punctuation come from the CJK subset as their LVGL fallback. A CJK subset falls back in turn to the subset cjk_fallback names: a character goes to the first subset of the chain whose source has it (Hangul syllables: Noto Sans KR, as Noto Sans SC has none). Each face keeps the line height and baseline of its ASCII set, so English layouts do not move.",
+    "note": "Faces that draw translated text: ASCII and default_symbols plus every other character of locales/*.json that the face has; ideographs and CJK punctuation come from the CJK subset as their LVGL fallback. A CJK subset falls back in turn to the subset cjk_fallback names: a character goes to the first subset of the chain whose source has it (Hangul syllables: Noto Sans KR, as Noto Sans SC has none; the Arabic presentation forms of the shaped Persian texts: Vazirmatn). Each face keeps the line height and baseline of its ASCII set, so English layouts do not move.",
     "faces": [
       "ui_11c",
       "ui_12",
@@ -236,12 +263,18 @@
       "cjk_24",
       "hangul_12",
       "hangul_14",
-      "hangul_24"
+      "hangul_24",
+      "arabic_12",
+      "arabic_14",
+      "arabic_24"
     ],
     "cjk_fallback": {
       "cjk_12": "hangul_12",
       "cjk_14": "hangul_14",
-      "cjk_24": "hangul_24"
+      "cjk_24": "hangul_24",
+      "hangul_12": "arabic_12",
+      "hangul_14": "arabic_14",
+      "hangul_24": "arabic_24"
     },
     "static": {
       "arrows_12": {
@@ -253,6 +286,6 @@
         "note": "The menus' down arrow as drawn since the first release (hand-made, not from a source font)."
       }
     },
-    "compression_note": "4 bpp everywhere (small ideographs stay legible). RLE only for cjk_24 and hangul_24: -35 % flash for text that themes rarely draw at 24 px; 12 and 14 px (every menu) stay uncompressed for speed (-12/-16 % only)."
+    "compression_note": "4 bpp everywhere (small ideographs stay legible). RLE only for cjk_24, hangul_24 and arabic_24: -35 % flash for text that themes rarely draw at 24 px; 12 and 14 px (every menu) stay uncompressed for speed (-12/-16 % only)."
   }
 }

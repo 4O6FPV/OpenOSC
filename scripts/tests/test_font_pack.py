@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import font_pack  # noqa: E402
 import i18n  # noqa: E402
 
-FACES = ("cjk_12", "cjk_14", "cjk_24", "hangul_12", "hangul_14", "hangul_24", "ui_11c", "ui_12", "ui_14", "ui_24", "mono_12", "mono_14", "mono_24")
+FACES = ("cjk_12", "cjk_14", "cjk_24", "hangul_12", "hangul_14", "hangul_24", "arabic_12", "arabic_14", "arabic_24", "ui_11c", "ui_12", "ui_14", "ui_24", "mono_12", "mono_14", "mono_24")
 
 
 def generated_indices(text):
@@ -84,7 +84,7 @@ class Generated(unittest.TestCase):
 
     def test_resident_repertoire(self):
         english = next(locale for locale in i18n.load() if locale.code == "en")
-        for character in "AZaz09 °±µΩΔ×÷−↓Русский" "Español" "简体中文" "Français" "한국어":
+        for character in "AZaz09 °±µΩΔ×÷−↓Русский" "Español" "简体中文" "Français" "한국어" + i18n.displayed("فارسی"):
             self.assertIn(ord(character), self.resident, character)
         self.assertTrue(font_pack.used_characters(english) <= self.resident)
         for face in self.faces[len(font_pack.manifest()["localized"]["cjk"]):]: # Cyrillic and Spanish beyond the names: in the pack.
@@ -101,7 +101,7 @@ class Generated(unittest.TestCase):
         header = (self.output / "font_pack.hpp").read_text(encoding="utf-8")
         self.assertIn(f"PackCrc = 0x{zlib.crc32(self.data):08X}U;", header)
         self.assertIn(f"PackBytes = {len(self.data)}U;", header)
-        self.assertEqual(re.findall(r'\{"([\w-]+)", \{', header), ["de", "zh-CN", "ru", "es", "uk", "fr", "sk", "it", "ko", "nl"]) # English needs no pack.
+        self.assertEqual(re.findall(r'\{"([\w-]+)", \{', header), ["de", "zh-CN", "ru", "es", "uk", "fr", "sk", "it", "ko", "nl", "fa"]) # English needs no pack.
 
     def test_release_packs_hold_only_the_selected_glyphs(self):
         with tempfile.TemporaryDirectory() as folder:

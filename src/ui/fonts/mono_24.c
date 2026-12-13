@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 24 px
  * Bpp: 4
- * Opts: --size 24 --bpp 4 --format lvgl --no-compress --no-kerning --lv-include lvgl.h --font build/fonts/instances/NotoSansMono-Regular.ttf -r 0x20-0x7e --symbols ª«°±µ»¿ÀÁÄÇÈÉÍÑÓÔÖ×ÚÜÝßàáäçèéêíïñòóôö÷ùúüýČčĎďĺĽľňŠšŤťŽžʼΔΩμЁЄІЇАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщыьэюяёєії–—“”„…№↓−≥ --lv-font-name openosc_mono_24 --lv-fallback openosc_cjk_24 -o src/ui/fonts/mono_24.c
+ * Opts: --size 24 --bpp 4 --format lvgl --no-compress --no-kerning --lv-include lvgl.h --font build/fonts/instances/NotoSansMono-Regular.ttf -r 0x20-0x7e --symbols ª«°±µ»¿ÀÁÄÇÈÉÍÑÓÔÖ×ÚÜÝßàáäçèéêíïñòóôö÷ùúüýČčĎďĺĽľňŠšŤťŽžʼΔΩμЁЄІЇАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщыьэюяёєії‎–—“”„…№↓−≥ --lv-font-name openosc_mono_24 --lv-fallback openosc_cjk_24 -o src/ui/fonts/mono_24.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE
@@ -3333,6 +3333,8 @@ static LV_ATTRIBUTE_LARGE_CONST const uint8_t glyph_bitmap[] = {
     0x8, 0x9a, 0xbe, 0xfe, 0xba, 0x97, 0x1f, 0xff,
     0xff, 0xff, 0xff, 0xff,
 
+    /* U+200E "‎" */
+
     /* U+2013 "–" */
     0x8e, 0xee, 0xee, 0xee, 0xee, 0x9f, 0xff, 0xff,
     0xff, 0xff,
@@ -3643,6 +3645,7 @@ static const lv_font_fmt_txt_glyph_dsc_t glyph_dsc[] = {
     {.bitmap_index = 22002, .adv_w = 230, .box_w = 11, .box_h = 13, .ofs_x = 2, .ofs_y = 0},
     {.bitmap_index = 22074, .adv_w = 230, .box_w = 12, .box_h = 19, .ofs_x = 1, .ofs_y = 0},
     {.bitmap_index = 22188, .adv_w = 230, .box_w = 12, .box_h = 18, .ofs_x = 1, .ofs_y = 0},
+    {.bitmap_index = 22296, .adv_w = 0, .box_w = 0, .box_h = 0, .ofs_x = 0, .ofs_y = 0},
     {.bitmap_index = 22296, .adv_w = 230, .box_w = 10, .box_h = 2, .ofs_x = 2, .ofs_y = 5},
     {.bitmap_index = 22306, .adv_w = 230, .box_w = 15, .box_h = 2, .ofs_x = 0, .ofs_y = 5},
     {.bitmap_index = 22321, .adv_w = 230, .box_w = 9, .box_h = 6, .ofs_x = 3, .ofs_y = 11},
@@ -3672,8 +3675,8 @@ static const uint16_t unicode_list_1[] = {
 
 static const uint16_t unicode_list_4[] = {
     0x0, 0x1, 0x2, 0x3, 0x4, 0x6, 0x9, 0xb,
-    0xc, 0x1bc8, 0x1bc9, 0x1bd1, 0x1bd2, 0x1bd3, 0x1bdb, 0x1ccb,
-    0x1d48, 0x1dc7, 0x1e1a
+    0xc, 0x1bc3, 0x1bc8, 0x1bc9, 0x1bd1, 0x1bd2, 0x1bd3, 0x1bdb,
+    0x1ccb, 0x1d48, 0x1dc7, 0x1e1a
 };
 
 /*Collect the unicode lists and glyph_id offsets*/
@@ -3697,7 +3700,7 @@ static const lv_font_fmt_txt_cmap_t cmaps[] =
     },
     {
         .range_start = 1099, .range_length = 7707, .glyph_id_start = 217,
-        .unicode_list = unicode_list_4, .glyph_id_ofs_list = NULL, .list_length = 19, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY
+        .unicode_list = unicode_list_4, .glyph_id_ofs_list = NULL, .list_length = 20, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY
     }
 };
 

@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 12 px
  * Bpp: 4
- * Opts: --size 12 --bpp 4 --format lvgl --no-compress --no-kerning --lv-include lvgl.h --font build/fonts/instances/NotoSansKR-wght500-wdth100.ttf --symbols 가각간갈감값강같개갱거건검게격결경계고공과관구국굵규균그극근글금기긴길김까깨꺼꾸꿀꿔뀜끄끊끗끝나날남낮내너널넘네노높누눈눌뉴는늘능니님다단닫달답당대더데델도동되된됨두둘뒤듀듈드득든들디딥때또라랑래러럭런럼레려력령로록롤롯료룹류르른를름리린림립링마막만말맞매먼멀멈메면명모목못무문미밀밍및바밖반발밝방배백버번범벡벤벨변보복본부분불브블비빠빨사삭삼상새색샘생샷서석선설섬성세셀셋션소속손송수순숫스슬승시식신실싱쓰쓸아안않알암압액앨앰야약양어언얼업없에엔여역연열영예오온올옴와완외왼요용우운울움워원웨위윈윕윙유율으은을음응의이인일읽임입있자작잔잘장재저적전절점접정제조족존종좋주준줄중즈지직진짐집짝짧쪽차참찾채처첫청체초최추축출춤충취측치침칭카커컨컴케켜켤코콘콜퀴크클큼키타탄태택터턴털테텍텝토톤톱통트튼티팁팅파패퍼펄펌페펙평포폭폰폴표퓨프플피핀필핑하한할함합항해행향험현형호혼홀화확환황회효후흰히힘힙 --lv-font-name openosc_hangul_12 -o src/ui/fonts/hangul_12.c
+ * Opts: --size 12 --bpp 4 --format lvgl --no-compress --no-kerning --lv-include lvgl.h --font build/fonts/instances/NotoSansKR-wght500-wdth100.ttf --symbols 가각간갈감값강같개갱거건검게격결경계고공과관구국굵규균그극근글금기긴길김까깨꺼꾸꿀꿔뀜끄끊끗끝나날남낮내너널넘네노높누눈눌뉴는늘능니님다단닫달답당대더데델도동되된됨두둘뒤듀듈드득든들디딥때또라랑래러럭런럼레려력령로록롤롯료룹류르른를름리린림립링마막만말맞매먼멀멈메면명모목못무문미밀밍및바밖반발밝방배백버번범벡벤벨변보복본부분불브블비빠빨사삭삼상새색샘생샷서석선설섬성세셀셋션소속손송수순숫스슬승시식신실싱쓰쓸아안않알암압액앨앰야약양어언얼업없에엔여역연열영예오온올옴와완외왼요용우운울움워원웨위윈윕윙유율으은을음응의이인일읽임입있자작잔잘장재저적전절점접정제조족존종좋주준줄중즈지직진짐집짝짧쪽차참찾채처첫청체초최추축출춤충취측치침칭카커컨컴케켜켤코콘콜퀴크클큼키타탄태택터턴털테텍텝토톤톱통트튼티팁팅파패퍼펄펌페펙평포폭폰폴표퓨프플피핀필핑하한할함합항해행향험현형호혼홀화확환황회효후흰히힘힙 --lv-font-name openosc_hangul_12 --lv-fallback openosc_arabic_12 -o src/ui/fonts/hangul_12.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE
@@ -4327,6 +4327,7 @@ static lv_font_fmt_txt_dsc_t font_dsc = {
 #endif
 };
 
+extern const lv_font_t openosc_arabic_12;
 
 
 /*-----------------
@@ -4352,7 +4353,7 @@ lv_font_t openosc_hangul_12 = {
 #endif
     .dsc = &font_dsc,          /*The custom font data. Will be accessed by `get_glyph_bitmap/dsc` */
 #if LV_VERSION_CHECK(8, 2, 0) || LVGL_VERSION_MAJOR >= 9
-    .fallback = NULL,
+    .fallback = &openosc_arabic_12,
 #endif
     .user_data = NULL,
 };
