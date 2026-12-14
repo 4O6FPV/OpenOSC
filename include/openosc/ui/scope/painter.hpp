@@ -8,7 +8,7 @@
 #include "openosc/settings/color_value.hpp"
 
 namespace openosc::plot {
-// The plot's colours. trigger: FollowSource draws the trigger marks in the source channel's colour;
+// The plot's colours. FollowSource uses the channel colour for the level and cursor ink for the time marker.
 // tagText: Contrast writes on a coloured tag (zero tags, the active cursor's) in the ink that
 // contrasts with that tag (ColorContrast); readout: neutral texts on the plot (scales, record-edge
 // and spectrum labels). The Scope appearance's Trigger, TagText and Readout roles (ScopeLook).

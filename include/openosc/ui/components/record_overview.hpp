@@ -42,7 +42,7 @@ public:
     static constexpr int Height = 12, Inside = Layout::OverviewMap.width - 2, InsideHeight = Height - 2;
     // Spectrum views: the FFT's span is a bracket below; the overlay's time window keeps the rows above it.
     static constexpr int SplitWindow = 5, AnalyzedTop = 6, AnalyzedRows = 3;
-    static constexpr int Top = 2, MapTop = 2; // The T head rises above the strip, in the bar's top rows.
+    static constexpr int Top = 0, MapTop = 2; // The T head rises above the strip, in the bar's top rows.
     enum Part : unsigned { Window, Analyzed, TriggerStem, TriggerHead, Before, After, Parts };
     void clear();
     void create(lv_obj_t *parent, const Theme &theme);

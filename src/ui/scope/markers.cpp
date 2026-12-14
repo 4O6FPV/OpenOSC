@@ -7,7 +7,7 @@ namespace {
 // The triangle rasterizer centers a tip between columns. This alpha mask centers it on the guide's pixel.
 constexpr int PositionHalfWidth = 4;
 constexpr int PositionWidth = 2 * PositionHalfWidth + 1;
-constexpr int PositionHeight = PlotFrame::Top - 1; // Leave one pixel between the tip and the plot.
+constexpr int PositionHeight = 7;
 constexpr uint8_t PositionAlpha[] = {
     128, 255, 255, 255, 255, 255, 255, 255, 128,
       0, 232, 255, 255, 255, 255, 255, 232,   0,
@@ -30,9 +30,8 @@ constexpr auto PositionImage = [] {
 }();
 } // namespace
 
-// Position markers sit in the PlotFrame margins (x < 0, x > w, y < 0 in plot coordinates), never
-// on the signal; only their dashed guides cross the plot. A level outside the plot shows as an
-// arrow at the margin's end instead of a pointer.
+// Channel and level markers stay in the side margins. A level outside the plot shows
+// as an arrow at the margin's end.
 void Painter::markers() {
     const auto &o = model_.options();
     const int w = model_.viewport().width - 1, h = model_.viewport().height - 1;
@@ -96,22 +95,23 @@ void Painter::markers() {
         triangle({int16_t(outer), int16_t(y - half)}, {int16_t(right), int16_t(y)}, {int16_t(outer), int16_t(y + half)}, color);
     }
     if (trigger_.limit) limitBadge(std::clamp(y, 0, h), trigger_.limit, h, color);
-    // Trigger position: top margin, pointing down at the plot edge. An untriggered record (Auto's
-    // newest points, an edge Noise reject refused) marks its configured pretrigger point (#65).
+    // The time marker overlays the trace. Give it the cursor colour unless the user
+    // chose a specific trigger colour. An untriggered record marks its pretrigger point.
     if (!model_.triggerPlaced()) return;
-    const int x = model_.triggerX(), top = -PlotFrame::Top, edge = -1;
-    if (x < 0) triangle({6, int16_t(top)}, {6, int16_t(edge)}, {0, int16_t((top + edge) / 2)}, color);
-    else if (x > w) triangle({int16_t(w - 6), int16_t(top)}, {int16_t(w - 6), int16_t(edge)}, {int16_t(w), int16_t((top + edge) / 2)}, color);
+    const uint32_t markerColor = palette_.trigger == Palette::FollowSource ? palette_.cursor : color;
+    const int x = model_.triggerX();
+    if (x < 0) triangle({6, 0}, {6, PositionHeight}, {0, PositionHeight / 2}, markerColor);
+    else if (x > w) triangle({int16_t(w - 6), 0}, {int16_t(w - 6), PositionHeight}, {int16_t(w), PositionHeight / 2}, markerColor);
     else {
         line(x, 0, x, h, color, 55, true);
         lv_draw_image_dsc_t marker;
         lv_draw_image_dsc_init(&marker);
         marker.src = &PositionImage;
-        marker.recolor = lv_color_hex(color);
+        marker.recolor = lv_color_hex(markerColor);
         marker.recolor_opa = LV_OPA_COVER;
         const int column = area_.x1 + x;
-        const lv_area_t bounds{column - PositionHalfWidth, area_.y1 + top,
-                               column + PositionHalfWidth, area_.y1 + top + PositionHeight - 1};
+        const lv_area_t bounds{column - PositionHalfWidth, area_.y1,
+                               column + PositionHalfWidth, area_.y1 + PositionHeight - 1};
         lv_draw_image(layer_, &marker, &bounds);
     }
 }

@@ -2,18 +2,18 @@
 #include "openosc/ui/components/status_bar_layout.hpp"
 
 namespace openosc::ui {
-// The Scope footer: one row as high as the status bar, at the bottom of the panel, with the
-// status bar's margins. Two panels, each a thin frame round two readouts in fixed cells: CH1 left
+// The Scope readout row uses the status bar's horizontal margins. Two panels,
+// each a thin frame round two readouts in fixed cells: CH1 left
 // and CH2 right, or both for the one channel on; the page dots stand in the gap between them. Texts are IBM Plex Sans 12 (14-pixel
 // line), centred on the row like the status pill's. The panel's bottom frame row is the Full
 // basis rail (ScopeFooter: lit as the pass covers the record).
 struct ScopeFooterLayout {
     using Column = StatusColumn;
     using Bar = StatusBarLayout;
-    static constexpr int Height = Bar::Height, Y = 240 - Height;
-    static constexpr int Line = 14, TextY = (Height - Line) / 2;
+    static constexpr int Height = 18;
     static constexpr int Panels = 2, PerChannel = 2, Cells = Panels * PerChannel; // PerChannel: readouts per panel.
-    static constexpr int PanelGap = 4, PanelY = 1, PanelHeight = Height - 2 * PanelY, Border = 1;
+    static constexpr int PanelGap = 4, PanelY = 0, PanelHeight = Height - 1, Border = 1;
+    static constexpr int Line = 14, TextY = PanelY + (PanelHeight - Line) / 2;
     static constexpr int PanelWidth = (Bar::Width - 2 * Bar::Margin - PanelGap) / Panels; // 156
     static constexpr Column panel(int channel) { return {Bar::Margin + channel * (PanelWidth + PanelGap), PanelWidth}; }
     // The text inside a panel: a frame pixel and one of padding on each side.
@@ -26,13 +26,10 @@ struct ScopeFooterLayout {
     static constexpr Column rail(int channel) { return {panel(channel).x + Border, PanelWidth - 2 * Border}; }
     static constexpr int PageDot = 2, PageDotStep = 4, MaximumPages = 4;
     static constexpr Column Pager{Bar::Margin + PanelWidth + (PanelGap - PageDot) / 2, PageDot}; // Centred in the gap.
-    // The first row past the waveform: one free row above the footer, as under the parameter cards.
-    static constexpr int PlotEnd = Y - 1;
 };
 namespace scope_footer_checks {
 using F = ScopeFooterLayout;
-static_assert(F::Height == StatusBarLayout::Height, "The footer is exactly as high as the status bar");
-static_assert(F::Y + F::Height == 240, "The footer ends at the panel's bottom");
+static_assert(F::PanelY + F::PanelHeight <= F::Height, "The panels fit the readout row");
 static_assert(F::panel(1).right() + StatusBarLayout::Margin == StatusBarLayout::Width, "The panels keep the status bar's margins");
 static_assert(F::text(0).width - F::PerChannel * F::CellWidth < F::PerChannel, "The cells share a panel's text");
 static_assert(F::Pager.x >= F::panel(0).right() && F::Pager.right() <= F::panel(1).x, "The page dots touch neither panel");

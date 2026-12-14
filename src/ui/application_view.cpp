@@ -78,13 +78,13 @@ void ApplicationView::build(const Theme &theme) {
     lv_obj_set_hidden(wifiIndicator_,true); wireless_ = companion::Wireless::Hidden;
     overview_.create(screen, theme);
     edge_ = lv_line_create(screen);
-    lv_obj_set_pos(edge_,Layout::edge(Layout::Trigger).x,5);
+    lv_obj_set_pos(edge_,Layout::edge(Layout::Trigger).x,5 - Layout::ScopeLift);
     lv_obj_set_style_line_color(edge_,lv_color_hex(theme.muted),0);
     lv_obj_set_style_line_width(edge_,1,0);
     channelTag_ = lv_obj_create(screen);
     lv_obj_remove_style_all(channelTag_);
     lv_obj_set_size(channelTag_,plot::PlotFrame::TagWidth,plot::PlotFrame::TagHeight);
-    lv_obj_set_pos(channelTag_,Layout::level(Layout::Trigger).x,5);
+    lv_obj_set_pos(channelTag_,Layout::level(Layout::Trigger).x,5 - Layout::ScopeLift);
     lv_obj_add_event_cb(channelTag_,drawChannelTag,LV_EVENT_DRAW_MAIN,this);
     lv_obj_set_hidden(channelTag_,true);
     clock_ = lv_obj_create(screen); // Nothing of its own but the glyph: no background, no border.
@@ -94,7 +94,7 @@ void ApplicationView::build(const Theme &theme) {
     lv_obj_add_event_cb(clock_, drawClock, LV_EVENT_DRAW_MAIN, this);
     lv_obj_set_hidden(clock_, true);
     bode_.create(screen, theme); // Over the plot, under the toast (raised when shown).
-    trigger_ = label(screen,"",Layout::level(Layout::Trigger).x+plot::PlotFrame::TagWidth+1,4);
+    trigger_ = label(screen,"",Layout::level(Layout::Trigger).x+plot::PlotFrame::TagWidth+1,4 - Layout::ScopeLift);
     lv_obj_set_size(trigger_,Layout::LevelWidth-plot::PlotFrame::TagWidth-1,14);
     lv_obj_set_style_text_font(trigger_,ui::Elements::font(12),0);
     fps_ = label(screen,"",Layout::Fps.x,4);
@@ -146,13 +146,21 @@ void ApplicationView::raiseStatusIndicator(lv_obj_t *indicator) {
 void ApplicationView::placeClock() {
     if (!clock_ || !usbIndicator_ || !generatorIndicator_ || !overview_.root()) return;
     using Layout = ui::StatusBarLayout;
-    const bool on = clockEnabled_ && mode_ == MeasurementMode::Oscilloscope;
+    const bool scope = mode_ == MeasurementMode::Oscilloscope;
+    const bool on = clockEnabled_ && scope;
     const bool textBattery = battery_.text();
     const bool dense2 = overviewShown() && textBattery && wirelessShown();
     const bool dense1 = overviewShown() && textBattery && !wirelessShown() && on;
-    const uint8_t layout = (textBattery ? 1 : 0) | (on ? 2 : 0) | (dense1 ? 4 : 0) | (dense2 ? 8 : 0);
+    const uint8_t layout = (textBattery ? 1 : 0) | (on ? 2 : 0) | (dense1 ? 4 : 0) | (dense2 ? 8 : 0) | (scope ? 16 : 0);
     if (layout != clockLayout_) {
         clockLayout_ = layout;
+        const int height = scope ? Layout::ScopeHeight : Layout::Height;
+        battery_.centerIn(height);
+        const int iconY = (height - ui::StatusIcons::Height) / 2;
+        lv_obj_set_y(usbIndicator_, iconY);
+        lv_obj_set_y(generatorIndicator_, iconY);
+        if (wifiIndicator_) lv_obj_set_y(wifiIndicator_, iconY);
+        if (fps_) lv_obj_set_y(fps_, scope ? 4 - Layout::ScopeLift : 4);
         // The chain clears the leftmost glyph on the right: the wireless glyph sits left of the clock
         // glyph, which sits left of the battery. Only a text battery needs the room; the widest icon
         // glyph (285) still clears the overview's usual right edge (282), so it never closes up.

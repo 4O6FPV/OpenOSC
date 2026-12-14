@@ -15,9 +15,11 @@ void ZeroTags::place(const int (&zero)[2], const bool (&shown)[2], int plotHeigh
     // An arrow beyond a tag keeps its room at that end.
     const int low = top + (zero[upper] < 0 ? PlotFrame::ArrowHeight : 0);
     const int high = bottom - (zero[lower] >= plotHeight ? PlotFrame::ArrowHeight : 0);
-    int first = (centre[0] + centre[1]) / 2 - spacing / 2;
-    first = std::clamp(first, low, high - spacing);
-    centre[upper] = first; centre[lower] = first + spacing;
+    // On very short custom plots the tags can share rows. Keep both arrows inside.
+    const int separation = std::min(spacing, high - low);
+    const int first = (centre[0] + centre[1]) / 2 - separation / 2;
+    centre[upper] = std::clamp(first, low, high - separation);
+    centre[lower] = centre[upper] + separation;
 }
 int ZeroTags::mathCentre(int zero, int plotHeight, const bool (&shown)[2], const int (&centre)[2]) {
     constexpr int half = PlotFrame::TagHeight / 2, spacing = PlotFrame::TagHeight + PlotFrame::TagGap;

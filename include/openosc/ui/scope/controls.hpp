@@ -46,7 +46,7 @@ public:
         GridBrightness,
         CounterEstimate, // No edges counted: No signal, Trace f (~) (GitHub #172).
         CounterTimed,    // CH1 below 5 kHz: Gate, Timed edges (GitHub #173).
-        SquareGrid,      // GitHub #223: 10 x 5 square divisions instead of 10 x 8.
+        SquareGrid,      // 10 x 6 square divisions or the standard 10 x 8 grid.
         CounterDecimals, // GitHub #229: Auto, or 2 to 6 digits after the decimal point.
         FftAverages,     // GitHub #335: Off, 4, 16 or 64 frames in the FFT's power mean.
         FftThd,

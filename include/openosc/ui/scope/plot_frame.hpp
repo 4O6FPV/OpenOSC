@@ -1,22 +1,19 @@
 #pragma once
 
 namespace openosc::plot {
-// The waveform object is the plot plus narrow margins that hold its position markers, so no
-// marker covers the signal: left, the CH1/CH2 zero tags; right, the trigger level; top, the
-// trigger position. The model projects onto the plot only (its Viewport is the plot's size);
-// the theme places the object, so the stock layouts keep a 300-column plot.
+// Channel zero tags and the trigger level use the side margins. The time marker overlays
+// the top of the plot so all its rows are available to the waveform (#520).
 struct PlotFrame {
-    static constexpr int Left = 11, Right = 7, Top = 8, Bottom = 0;
+    static constexpr int Left = 11, Right = 7, Top = 0, Bottom = 0;
     static constexpr int PlotX = 12, PlotWidth = 300; // The stock plot columns on the 320-pixel panel.
     static constexpr int ObjectX = PlotX - Left, ObjectWidth = Left + PlotWidth + Right;
-    static constexpr int objectY(int plotY) { return plotY - Top; }
     // Never negative: a custom object smaller than its margins has an empty plot.
     static constexpr int plotWidth(int objectWidth) { return objectWidth > Left + Right ? objectWidth - Left - Right : 0; }
     static constexpr int plotHeight(int objectHeight) {
         const int inset = Top + Bottom;
         return objectHeight > inset ? objectHeight - inset : 0;
     }
-    static constexpr int HorizontalDivisions = 10, DefaultVerticalDivisions = 8, SquareVerticalDivisions = 5;
+    static constexpr int HorizontalDivisions = 10, DefaultVerticalDivisions = 8, SquareVerticalDivisions = 6;
     static constexpr int verticalDivisions(bool square) { return square ? SquareVerticalDivisions : DefaultVerticalDivisions; }
     struct Area { int x, y, width, height; }; // Relative to the space inside the marker margins.
     static constexpr Area fit(int width, int height, bool square) {

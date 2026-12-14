@@ -10,6 +10,7 @@ public:
     void create(lv_obj_t *parent);
     void update(const power::BatteryState &state);
     void display(uint32_t mode); // 0 icon, 1 volts, 2 percent.
+    void centerIn(int height) { if (root_) lv_obj_set_y(root_, (height - 14) / 2); }
     void colors(uint32_t outline = DefaultOutline, uint32_t fill = DefaultFill, uint32_t alert = DefaultAlert);
     bool text() const { return mode_ != 0; } // Volts or percent: the wider column (StatusBarLayout::BatteryText).
 private:

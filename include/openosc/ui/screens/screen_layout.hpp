@@ -38,9 +38,10 @@ public:
     // every screen order; the menu between the status bar and it (y 22..203).
     static constexpr int MenuKeysY = Bottom - ButtonsHeight, MenuTop = Top + 2, MenuGap = 4;
     static constexpr int MenuHeight = MenuKeysY - MenuGap - MenuTop;
-    // Scope: the readouts row (ScopeFooter, as high as the status bar) and the waveform object:
-    // its marker margin above the 156-row plot (PlotFrame::Top), nothing below it.
-    static constexpr int Readouts = ScopeFooterLayout::Height, PlotHeight = 156, Waveform = plot::PlotFrame::Top + PlotHeight;
+    // Only Scope uses the compact header and two 14-pixel key labels with one row of padding each side.
+    static constexpr int ScopeTop = StatusBarLayout::ScopeHeight, ScopeButtons = 30, Readouts = ScopeFooterLayout::Height;
+    static constexpr int Waveform = Bottom - ScopeTop - Readouts - ScopeButtons;
+    static constexpr int PlotHeight = plot::PlotFrame::plotHeight(Waveform);
     // The DMM's blocks. Digital: the reading block is the function sign row (sign, jacks, unit
     // badge, the meta group) over the 64 px digits; the measurements block is MIN/MAX/AVG and the bar
     // (without the statistics only the bar). Analog: the dial block is the sign
@@ -62,17 +63,17 @@ public:
     static constexpr int GeneratorFrequency = 110, GeneratorPreview = 68;
     // The protocol decoder's own Scope layout (plan §4.2), not an order: the work area from the
     // status bar down, the keys at MenuKeysY. Decoder only: the table's info row, header and 12 rows.
-    // Split: the waveform's marker margin and a 92-row plot over the header and 5 rows; no info row
-    // there (the plan's 5 rows in the same 78 px; the status bar keeps RUN/HOLD). Wave + annotations
+    // Split: the waveform over the header and 5 rows with no info row (the status bar keeps RUN/HOLD).
+    // Wave + annotations
     // keeps the user's order: its strip covers the plot's bottom rows.
     static constexpr int DecoderRow = DecoderTableRows::Row, DecoderRows = 12, SplitRows = 5;
-    static constexpr int SplitWaveform = plot::PlotFrame::Top + 92, AnnotationStrip = 14;
     static constexpr DecoderTableRows DecoderOnlyTable{true, DecoderRows}, SplitTable{false, SplitRows};
+    static constexpr int SplitWaveform = MenuKeysY - Top - SplitTable.height(), AnnotationStrip = 14;
     // Decoder only's height for `rows` event rows (its info row and header included).
     static constexpr int decoderTable(int rows) { return DecoderTableRows{true, unsigned(rows)}.height(); }
     template<class Block>
     static void stack(const BlockOrder<Block> &order, const int (&heights)[BlockOrder<Block>::Size],
-                      BlockSpan (&spans)[BlockOrder<Block>::Size]) {
+                      BlockSpan (&spans)[BlockOrder<Block>::Size], int top = Top) {
         constexpr unsigned N = BlockOrder<Block>::Size;
         unsigned shown = 0;
         int used = 0;
@@ -80,8 +81,8 @@ public:
             spans[i] = {};
             if (heights[i] > 0) { ++shown; used += heights[i]; }
         }
-        const int free = Body - used, gaps = shown > 1 ? int(shown) - 1 : 1;
-        int y = Top, gap = 0;
+        const int free = Bottom - top - used, gaps = shown > 1 ? int(shown) - 1 : 1;
+        int y = top, gap = 0;
         for (unsigned slot = 0; slot < N; ++slot) {
             const unsigned block = unsigned(order.at(slot));
             if (heights[block] <= 0) continue;
@@ -94,8 +95,8 @@ public:
     // Scope: [Measurements, Waveform, Buttons] spans by ScopeBlock; `readouts` false: no readouts row
     // (it takes no rows).
     static void scope(const ScopeArrangement &order, bool readouts, BlockSpan (&spans)[ScopeArrangement::Size]) {
-        const int heights[] = {readouts ? Readouts : 0, Waveform, ButtonsHeight};
-        stack(order, heights, spans);
+        const int heights[] = {readouts ? Readouts : 0, Waveform, ScopeButtons};
+        stack(order, heights, spans, ScopeTop);
     }
     // The meta and statistics rows sit on the keys; the reading takes every spare line.
     static void digital(const DigitalArrangement &order, bool statistics, bool bar, BlockSpan (&spans)[DigitalArrangement::Size]) {
@@ -124,7 +125,8 @@ static_assert(ScreenLayout::Top + ScreenLayout::DecoderOnlyTable.height() <= Scr
 static_assert(ScreenLayout::Top + ScreenLayout::SplitWaveform + ScreenLayout::SplitTable.height() <= ScreenLayout::MenuKeysY,
               "Split: the plot, the header and 5 rows above the keys");
 static_assert(ScreenLayout::MenuKeysY == 208 && ScreenLayout::MenuTop + ScreenLayout::MenuHeight <= 204, "A menu ends above its keys");
-static_assert(ScreenLayout::Readouts + ScreenLayout::Waveform + ScreenLayout::ButtonsHeight <= ScreenLayout::Body, "the Scope fits");
+static_assert(plot::PlotFrame::fit(plot::PlotFrame::PlotWidth, ScreenLayout::PlotHeight, true).width == 291,
+              "The Scope fits ten 29-pixel square divisions at full width");
 static_assert(ScreenLayout::GeneratorFrequency + ScreenLayout::GeneratorPreview + ScreenLayout::ButtonsHeight <= ScreenLayout::Body, "the generator fits");
 static_assert(ScreenLayout::DigitalReading + ScreenLayout::DigitalMeasurements + ScreenLayout::ButtonsHeight <= ScreenLayout::Body, "digital fits");
 static_assert(ScreenLayout::DigitalReadingLarge + ScreenLayout::DigitalMeterMetaOnly + ScreenLayout::ButtonsHeight <= ScreenLayout::Body,

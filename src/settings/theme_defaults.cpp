@@ -1,5 +1,5 @@
 #include "openosc/settings/theme.hpp"
-#include "openosc/ui/components/scope_footer_layout.hpp"
+#include "openosc/ui/components/status_bar_layout.hpp"
 #include "openosc/ui/scope/plot_frame.hpp"
 
 namespace openosc {
@@ -13,7 +13,9 @@ constexpr Theme makeTheme(LayoutPreset preset) {
         element(ElementId::Status) = {10, 8, 300, 20, theme.foreground, 12, true, {}};
         // The waveform object is its plot (300 columns at x 12) plus the marker margins (PlotFrame).
         using Frame = plot::PlotFrame;
-        element(ElementId::Waveform) = {Frame::ObjectX, Frame::objectY(38), Frame::ObjectWidth, 152 + Frame::Top,
+        // Keep the saved preset boxes stable for ThemeMigration. ScreenLayout places the
+        // Scope blocks at runtime and uses the theme's horizontal waveform geometry.
+        element(ElementId::Waveform) = {Frame::ObjectX, 30, Frame::ObjectWidth, 160,
                                         theme.foreground, 12, mode == 0, {}};
         element(ElementId::Measurements) = {10, int16_t(mode ? 55 : 198), 300, 18, theme.foreground, 12, true, {}};
         element(ElementId::Reading) = {25, 87, 230, 48, theme.foreground, 32, mode != 0, {}};
@@ -26,12 +28,11 @@ constexpr Theme makeTheme(LayoutPreset preset) {
         if (preset != LayoutPreset::Legacy) {
             element(ElementId::Status) = {6, 2, 160, 16, theme.foreground, 12, true, {}};
             element(ElementId::Parameters).visible = true;
-            // Scope: the plot reaches the one-row footer (ui::ScopeFooterLayout), as high as the status bar.
-            using Footer = ui::ScopeFooterLayout;
+            constexpr int FooterY = 220, PlotEnd = FooterY - 1;
             // From the row after the parameter cards (y 22..53) down to the footer.
-            element(ElementId::Waveform) = {Frame::ObjectX, 55, Frame::ObjectWidth, Footer::PlotEnd - 55, theme.foreground, 12, mode == 0, {}};
+            element(ElementId::Waveform) = {Frame::ObjectX, 55, Frame::ObjectWidth, PlotEnd - 55, theme.foreground, 12, mode == 0, {}};
             element(ElementId::Measurements) = mode ? ElementStyle{8, 209, 304, 29, theme.foreground, 12, true, {}}
-                                                    : ElementStyle{0, Footer::Y, ui::StatusBarLayout::Width, Footer::Height, theme.foreground, 12, true, {}};
+                                                    : ElementStyle{0, FooterY, ui::StatusBarLayout::Width, 240 - FooterY, theme.foreground, 12, true, {}};
             element(ElementId::Reading) = {12, 84, 240, 57, theme.foreground, 40, mode != 0, {}};
             element(ElementId::Unit) = {252, 103, 60, 32, theme.accent, 24, mode != 0, {}};
             element(ElementId::Details).visible = mode != 0;
@@ -49,7 +50,7 @@ constexpr Theme makeTheme(LayoutPreset preset) {
                 element(ElementId::Parameters).visible = false;
                 element(ElementId::Details) = {10, 24, 300, 16, theme.foreground, 12, true, {}};
                 element(ElementId::Waveform).y = 42; // Below the details line (y 24..39).
-                element(ElementId::Waveform).height = Footer::PlotEnd - 42;
+                element(ElementId::Waveform).height = PlotEnd - 42;
             }
         }
         if (mode == 1) { // The DMM body, the same in every preset (Legacy differs in the shell only).

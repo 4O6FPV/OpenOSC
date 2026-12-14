@@ -127,7 +127,7 @@ struct Options {
     // held view shows what RUN will use. 0: the record's own. View only, never the record's metadata.
     uint64_t heldTimebaseNs = 0;
     bool centerHeldTrigger = false; // View-only override of a held record's original pretrigger.
-    // Square divisions, 10 x 5 at whole pixels (centred in the plot). False keeps the 10 x 8 grid.
+    // Square divisions, 10 x 6 at whole pixels (centred in the plot). False keeps the 10 x 8 grid.
     bool squareGrid = false;
     CounterOptions counter;
     MathView mathView;

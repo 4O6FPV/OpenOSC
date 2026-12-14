@@ -29,13 +29,8 @@ void Painter::grid() {
             path.vertex(x, h);
             path.gap();
         }
-        const int first = square ? -rows / 2 : 0;
-        const int last = square ? rows / 2 : rows;
-        // The frame cuts off the outer half divisions of the square grid.
-        if (square && rowY(first, rows) > 0) horizontal(0);
-        for (int i = first; i <= last; ++i)
-            horizontal(rowY(i, rows));
-        if (square && rowY(last, rows) < h) horizontal(h);
+        for (int i = 0; i <= rows; ++i)
+            horizontal(i * h / rows);
     } else {
         horizontal(midY);
         path.vertex(w / 2, 0);
@@ -51,11 +46,9 @@ void Painter::grid() {
                 path.gap();
             }
         const int steps = rows * ticks;
-        const int first = square ? -steps / 2 : 1;
-        const int last = square ? steps / 2 : steps - 1;
-        for (int i = first; i <= last; ++i)
+        for (int i = 1; i < steps; ++i)
             if (i % ticks) {
-                const int y = rowY(i, steps);
+                const int y = rowY(square ? i - steps / 2 : i, steps);
                 path.vertex(w / 2 - 2, y);
                 path.vertex(w / 2 + 2, y);
                 path.gap();

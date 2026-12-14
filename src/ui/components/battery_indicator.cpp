@@ -9,6 +9,7 @@ void BatteryIndicator::create(lv_obj_t *parent) {
     clear();
     root_=lv_obj_create(parent);
     lv_obj_remove_style_all(root_);
+    centerIn(StatusBarLayout::Height);
     lv_obj_set_size(root_,StatusBarLayout::BatteryIcon.width,14);
     lv_obj_set_scrollable(root_,false);
     lv_obj_add_event_cb(root_,[](lv_event_t *event) {
@@ -41,7 +42,7 @@ void BatteryIndicator::applyMode() {
     if (!root_) return;
     const bool icon=mode_==0;
     const auto column=StatusBarLayout::battery(!icon);
-    lv_obj_set_pos(root_,column.x,3); lv_obj_set_size(root_,column.width,14);
+    lv_obj_set_x(root_,column.x); lv_obj_set_size(root_,column.width,14);
     lv_obj_set_hidden(bar_,!icon); lv_obj_set_hidden(cap_,!icon);
     lv_obj_set_hidden(symbol_,!icon); lv_obj_set_hidden(text_,icon);
     cached_=0xffffffffU;

@@ -77,7 +77,7 @@ void FooterPanel::draw(lv_event_t *event) {
         lv_draw_label_dsc_t label;
         ui::TextDirection::init(label);
         label.font = Elements::font(text.size); // The font ReadoutText measured it in.
-        const int line = lv_font_get_line_height(label.font), top = area.y1 - Layout::PanelY + (Layout::Height - line) / 2;
+        const int line = lv_font_get_line_height(label.font), top = area.y1 + (Layout::PanelHeight - line) / 2;
         label.color = lv_color_hex(text.color);
         label.text = text.text;
         label.text_local = 1;

@@ -43,7 +43,7 @@ void Painter::draw() {
         if (mode == Mode::Time) recordGapLabels(gaps);
     }
     if (ready && !spectrumOnly) {
-        // The markers live in the margins around the plot (their dashed guides inside it).
+        // Include the side margins when painting the markers and their guides.
         if (!empty(margins)) { layer_->_clip_area = margins; markers(); }
         if (plot) {
             layer_->_clip_area = clipped;

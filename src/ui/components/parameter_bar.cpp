@@ -91,7 +91,7 @@ void ParameterBar::arrange() {
         lv_obj_set_pos(titles_[i], 4, 1);
         lv_obj_set_size(titles_[i], std::max(1, w - 8), 14);
         const int line = lv_font_get_line_height(valueFace_); // The set face's: a smaller one chosen by fit() moves nothing.
-        const int top = height >= line + 16 ? 16 : 1;
+        const int top = height >= line + 17 ? 16 : height >= line + 15 ? 15 : 1;
         lv_obj_set_hidden(titles_[i], top == 1);
         lv_obj_set_pos(values_[i], 4, top);
         heights_[i] = std::max(1, std::min(line, height - top));

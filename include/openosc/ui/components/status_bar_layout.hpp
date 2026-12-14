@@ -5,7 +5,7 @@ struct StatusColumn {
     int x, width;
     constexpr int right() const { return x + width; } // First column past it.
 };
-// Columns of the persistent 20-pixel status bar. From the left: the state pill, then the trigger
+// Columns of the persistent status bar. From the left: the state pill, then the trigger
 // edge and level and the FPS readout. From the right: battery at the panel's edge, the record
 // overview, then the GEN and USB icons. Reserve the widest battery mode so changing between
 // icon, volts and percent never moves the other indicators. No pill reaches this fixed right
@@ -16,6 +16,7 @@ struct StatusColumn {
 struct StatusBarLayout {
     using Column = StatusColumn;
     static constexpr int Width = 320, Height = 20, Margin = 2, Gap = 3, Tight = 2;
+    static constexpr int ScopeHeight = 16, ScopeLift = (Height - ScopeHeight) / 2;
     static constexpr int PillPadding = 4; // Each side of the state text.
     static constexpr int PillRadius = 2;  // The RUN/HOLD pill's corners; the soft-key cards take the same.
     static constexpr int PillHeight = 17; // 4 px above and below the capitals, not 4/6.
@@ -46,7 +47,7 @@ struct StatusBarLayout {
     // two pixels before the glyph. Off or outside the Scope: the places above. Only the setting, the
     // mode or the battery display moves them; readings, states and the profile never do.
     static constexpr int ClockWidth = 5, ClockHeight = 7, ClockGap = 2, DenseGap = 1;
-    static constexpr int ClockYIcon = 6, ClockYText = 7; // Centred on the drawn battery (tests/native/scope/clock_indicator.cpp).
+    static constexpr int ClockYIcon = 6 - ScopeLift, ClockYText = 7 - ScopeLift; // Centred on the Scope battery.
     static constexpr Column ClockBesideIcon{BatteryIcon.x - ClockGap - ClockWidth, ClockWidth};
     static constexpr Column ClockBesideText{BatteryText.x - ClockGap - ClockWidth, ClockWidth};
     static constexpr Column OverviewDense{ClockBesideText.x - ClockGap - Overview.width, Overview.width};

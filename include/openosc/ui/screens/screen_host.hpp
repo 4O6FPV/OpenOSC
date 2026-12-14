@@ -49,8 +49,7 @@ public:
     void generatorArrangement(const GeneratorArrangement &order);
     const GeneratorArrangement &generatorArrangement() const { return generatorOrder_; }
     const BlockSpan &generatorSpan(GeneratorBlock block) const { return generatorSpans_[unsigned(block)]; }
-    // The soft keys at `y` (x, width and height are ScreenLayout's, the same on every screen).
-    void buttons(int y);
+    void buttons(int y, int height = ScreenLayout::ButtonsHeight);
     void overlay(bool parameters);
     // The theme in force: on the Scope its appearance's (scopeTheme), elsewhere the base one.
     const Theme &theme() const { return mode_ == MeasurementMode::Oscilloscope && scopeTheme_ ? *scopeTheme_ : *theme_; }
