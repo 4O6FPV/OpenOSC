@@ -74,7 +74,8 @@ in `platformio.ini`.
 
 ## Pull requests
 
-1. For anything larger than a small fix, open an issue first so we can agree on the approach.
+1. Find or [open an issue](https://github.com/bve/OpenOSC/issues/new/choose) for the change, even
+   for a small fix. Reference it in the pull request description as described below.
 2. Keep each pull request focused on one change.
 3. Make sure `pio run` builds all four environments without new warnings.
 4. Test on hardware when the change affects the device behaviour, and say which model you used.
@@ -83,6 +84,20 @@ in `platformio.ini`.
    allocation outside LVGL.
 6. Do not modify the code in `vendor/`, except to update a third-party component as a whole.
 7. Do not add code that writes to the factory block (`0x08000000`–`0x0801FFFF`).
+
+### Required issue reference
+
+Every new pull request targeting `main` needs a reference to an existing issue in
+`bve/OpenOSC`. Under **Related issue**, replace the template comment with one of these lines,
+using the actual issue number.
+
+- `Fixes #123` closes the issue when the pull request is merged.
+- `Refs #123` keeps the issue open, for example when the change addresses only part of it.
+
+The required **Linked issue (verified)** check runs again when you edit the description.
+Another pull request, an issue in a different repository or an example left in a comment
+or code block does not count. Reviewers check that the change addresses the referenced issue.
+Pull requests opened before this rule took effect (up to and including #585) are exempt.
 
 ## Contribution Licensing
 

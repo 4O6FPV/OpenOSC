@@ -1,6 +1,12 @@
+## Related issue
+
+<!-- Replace this comment with a line that names an existing bve/OpenOSC issue.
+Use Fixes #123 to close the issue on merge or Refs #123 to keep it open.
+If there is no matching issue, please open one first. -->
+
 ## What this changes
 
-<!-- Describe the change and why it is needed. Link the issue: Fixes #123 -->
+<!-- Describe the change and why it is needed. -->
 
 ## Testing
 
