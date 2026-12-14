@@ -16,9 +16,13 @@ void RecoveryScreens::frame(const char* title, const char* footer) {
 }
 void RecoveryScreens::menu(unsigned selected, uint32_t jedec, uint32_t bytes, const char* status, bool updateFolderError) {
     frame("OPENOSC RECOVERY", "UP/DOWN  MENU=OK  F4=BACK");
+    // The order the recovery guides give; FORMAT EXTERNAL DISK, which loses every file, set apart in red.
+    constexpr unsigned Format = unsigned(RecoveryAction::Format);
     for (unsigned i = 0; i < RecoveryItemCount; ++i) {
-        if (i == selected) screen_.rectangle(8, 32 + i * 18, 304, 16, Display::Selected);
-        screen_.text(16, 36 + i * 18, RecoveryItems[i]);
+        const int y = 32 + int(i) * 18 + (i >= Format ? 4 : 0);
+        if (i == Format) screen_.rectangle(8, y - 3, 304, 1, Display::Red);
+        if (i == selected) screen_.rectangle(8, y, 304, 16, Display::Selected);
+        screen_.text(16, y + 4, RecoveryItems[i], i == Format ? Display::Red : Display::White);
     }
     screen_.text(8, 164, "NOR:"); screen_.number(38, 164, jedec, 6, 16);
     screen_.number(92, 164, bytes / (1024 * 1024)); screen_.text(110, 164, "MIB");

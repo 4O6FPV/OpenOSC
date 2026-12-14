@@ -5,6 +5,7 @@
 #include "openosc/platform/input.hpp"
 #include "openosc/ui/scope/trace_move.hpp"
 #include "openosc/generator/frequency.hpp"
+#include "openosc/ui/editors/scope_actions.hpp"
 
 namespace openosc {
 void ApplicationController::openPanel(Panel panel, const ui::PropertyList &list, unsigned row) {
@@ -13,18 +14,9 @@ void ApplicationController::openPanel(Panel panel, const ui::PropertyList &list,
     view_.properties(list, navigator_);
 }
 void ApplicationController::backPanel() {
-    if (panel_ == Panel::Display && !plotControls_.listing && !sectionDirect_) { // A section: back to the list, on its row.
-        plotControls_.listing = true;
-        openPanel(Panel::Display, ui::DisplayProperties(plotControls_), unsigned(plotControls_.group));
-        return;
-    }
-    const bool child = panel_ == Panel::Display || panel_ == Panel::Measurements || panel_ == Panel::Acquisition ||
-                       panel_ == Panel::Decoder;
-    if (child && analyzeRow_ != ~0U) { openAnalyze(analyzeRow_); return; }
-    // The F4 hold's cursor settings (openShortcut: the section alone, no Analyze under it).
-    const bool cursorShortcut = panel_ == Panel::Display && sectionDirect_ && plotControls_.group == plot::Controls::Group::Cursors;
+    if (decoderPageBack() || generatorPageBack()) return; // A tool's nested page: back to its parent's row.
+    if (scopeMenuBack()) return;
     closePanel();
-    if (cursorShortcut) focusCursors();
 }
 // Back on the waveform from the cursor settings (GitHub #125): the Cursor card selected on the first line
 // drawn (Time A, or Level A with Voltage only), so the arrows move it at once; the lines and channel are
@@ -37,7 +29,7 @@ void ApplicationController::focusCursors() {
     setScopeFocus(plot::Focus::Cursor);
 }
 void ApplicationController::closePanel() {
-    analyzeRow_ = ~0U;
+    beginScopeMenu();
     panel_ = Panel::None;
     dataRefresh_ = true;
     view_.measurement(state_);
@@ -52,6 +44,7 @@ ApplicationController::FieldKey ApplicationController::fieldKeys(uint32_t keys, 
     if (outcome == Outcome::Back) { backPanel(); return FieldKey::Closed; }
     if (outcome == Outcome::Changed) return FieldKey::Committed;
     if (outcome == Outcome::Activate) return FieldKey::Action;
+    if (outcome == Outcome::Open) return FieldKey::Open;
     view_.properties(list, navigator_);
     return FieldKey::None;
 }
@@ -82,9 +75,18 @@ void ApplicationController::commitTrigger(uint32_t now, bool level) {
     const bool editing = triggerEditor_.levelRow(navigator_.row()) && navigator_.mode() == ui::PropertyNavigator::Mode::Number;
     const int vertical = (keys & Keypad::Up ? 1 : 0) - (keys & Keypad::Down ? 1 : 0);
     triggerEditor_.levelEdit(bounds, editing && vertical ? std::abs(triggerStep(vertical, fine)) : 1);
+    if (scopeMenuKeys(keys, now)) return; // F1 Measure, F2 Level 50%.
     const auto key = fieldKeys(keys, triggerEditor_, now);
+    if (key == FieldKey::Open) { // Timing or Video: its page from its first row.
+        triggerEditor_.page(ui::TriggerEditor::opens(triggerEditor_.field(navigator_.row())));
+        navigator_.reset();
+        view_.properties(triggerEditor_, navigator_);
+        return;
+    }
     if (key == FieldKey::Action) {
-        if (triggerEditor_.field(navigator_.row()) == ui::TriggerEditor::Center) centerTrigger(now);
+        const auto field = triggerEditor_.field(navigator_.row());
+        if (field == ui::TriggerEditor::Center) centerTrigger(now);
+        else if (field == ui::TriggerEditor::Rearm) analyzeAction(ui::ScopeActions::ArmSingle, now); // As Analyze's, the menu stays.
         else triggerMidpoint(now);
         triggerEditor_.begin(data_.scopeRequest().trigger);
         view_.properties(triggerEditor_, navigator_);

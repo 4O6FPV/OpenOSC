@@ -1,4 +1,5 @@
 #include "openosc/ui/components/parameter_bar.hpp"
+#include "openosc/ui/components/tabler_pen.hpp"
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/settings/color_value.hpp"
 #include <algorithm>
@@ -55,6 +56,7 @@ lv_obj_t *ParameterBar::create(lv_obj_t *parent) {
     for (unsigned i = 0; i < Count; ++i) {
         screen_[i] = {}; live_[i] = true; shownIds_[i][0] = shownIds_[i][1] = TextId::Count;
         for (auto *&child : hidden_[i]) child = nullptr;
+        signs_[i] = nullptr; signKinds_[i] = SoftSign::None; // Deleted with the cards of an earlier create().
     }
     for (unsigned i = 0; i < Count; ++i) {
         cards_[i] = lv_obj_create(root_);
@@ -256,7 +258,7 @@ void ParameterBar::decorations(bool visible) {
             unsigned n = 0;
             for (uint32_t c = 0; c < lv_obj_get_child_count(cards_[i]) && n < Decorations; ++c) {
                 auto *child = lv_obj_get_child(cards_[i], int32_t(c));
-                if (child == titles_[i] || child == values_[i] || lv_obj_is_hidden(child)) continue;
+                if (child == titles_[i] || child == values_[i] || child == signs_[i] || lv_obj_is_hidden(child)) continue;
                 lv_obj_set_hidden(child, true);
                 hidden_[i][n++] = child;
             }
@@ -285,6 +287,7 @@ void ParameterBar::context(const SoftKeys &keys, const MenuPalette *menu) {
     if (menu) menu_ = *menu;
     for (unsigned i = 0; i < Count; ++i) {
         live_[i] = keys.keys[i].live;
+        sign(i, keys.keys[i].sign);
         show(i, keys.keys[i].title, keys.keys[i].value);
         if (screen_[i].condensed) fit(i);
     }
@@ -296,11 +299,40 @@ void ParameterBar::release() {
     context_ = false;
     for (unsigned i = 0; i < Count; ++i) {
         live_[i] = true;
+        sign(i, SoftSign::None);
         show(i, screen_[i].titleText(), screen_[i].valueText());
         if (screen_[i].condensed) fit(i); // The same text as the context's keeps its face otherwise.
     }
     decorations(true);
     selected_ = screenSelected_;
     paint();
+}
+void ParameterBar::sign(unsigned index, SoftSign sign) {
+    if (sign == signKinds_[index] && (sign == SoftSign::None || signs_[index])) return;
+    signKinds_[index] = sign;
+    if (sign != SoftSign::None && !signs_[index]) {
+        auto *object = signs_[index] = lv_obj_create(cards_[index]);
+        lv_obj_remove_style_all(object);
+        lv_obj_set_scrollable(object, false);
+        lv_obj_set_pos(object, 0, 1);
+        lv_obj_set_size(object, lv_pct(100), SignHeight + 1);
+        lv_obj_add_event_cb(object, drawSign, LV_EVENT_DRAW_MAIN, this);
+    }
+    if (!signs_[index]) return;
+    lv_obj_set_hidden(signs_[index], sign == SoftSign::None);
+    lv_obj_invalidate(signs_[index]);
+}
+// Centred on the title line in the title's colour as paint() set it (muted, accented or the menu's).
+void ParameterBar::drawSign(lv_event_t *event) {
+    auto &self = *static_cast<ParameterBar *>(lv_event_get_user_data(event));
+    auto *object = static_cast<lv_obj_t *>(lv_event_get_current_target(event));
+    unsigned index = 0;
+    while (index < Count && self.signs_[index] != object) ++index;
+    if (index == Count || self.signKinds_[index] != SoftSign::Language) return;
+    lv_area_t area;
+    lv_obj_get_coords(object, &area);
+    const lv_color_t color = lv_obj_get_style_text_color(self.titles_[index], LV_PART_MAIN);
+    const TablerPen pen{lv_event_get_layer(event), float((area.x1 + area.x2 + 1 - SignHeight) / 2), float(area.y1), SignHeight / 24.f, color};
+    pen.globe();
 }
 } // namespace openosc::ui

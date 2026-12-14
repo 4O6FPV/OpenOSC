@@ -116,10 +116,18 @@ void ApplicationController::decoderSummary() {
     baudHintText(text, sizeof text);
     decoderEditor_.baudHint(text);
 }
-void ApplicationController::openDecoder(unsigned row) {
-    decoderEditor_ = ui::DecoderProperties(prefs_.scope.decoder);
+void ApplicationController::openDecoder(unsigned row) { openDecoderPage(ui::DecoderProperties::Page::Main, row); }
+void ApplicationController::openDecoderPage(ui::DecoderProperties::Page page, unsigned row) {
+    decoderEditor_ = ui::DecoderProperties(prefs_.scope.decoder, page);
     decoderSummary();
-    openPanel(Panel::Decoder, decoderEditor_, row);
+    openPanel(Panel::Decoder, decoderEditor_, row < decoderEditor_.count() ? row : 0);
+}
+bool ApplicationController::decoderPageBack() {
+    using Page = ui::DecoderProperties::Page;
+    if (panel_ != Panel::Decoder || decoderEditor_.page() == Page::Main) return false;
+    const auto opener = ui::DecoderProperties::opener(decoderEditor_.page());
+    openDecoderPage(Page::Main, ui::DecoderProperties(prefs_.scope.decoder).index(opener));
+    return true;
 }
 void ApplicationController::applyDecoder(const decoding::Settings &settings, uint32_t now) {
     if (!settings.valid() || settings == prefs_.scope.decoder) return;
@@ -138,7 +146,8 @@ bool ApplicationController::remoteDecoder(const decoding::Settings &settings, ui
     applyDecoder(settings, now);
     if (panel_ != Panel::Decoder) return true;
     const auto row = decoderEditor_.row(navigator_.row());
-    decoderEditor_ = ui::DecoderProperties(prefs_.scope.decoder);
+    decoderEditor_ = ui::DecoderProperties(prefs_.scope.decoder, decoderEditor_.page());
+    if (!decoderEditor_.count()) decoderEditor_ = ui::DecoderProperties(prefs_.scope.decoder); // Its page went (DCF77 carrier: no thresholds).
     decoderSummary();
     const unsigned index = decoderEditor_.index(row);
     navigator_.reset(index < decoderEditor_.count() ? index : 0);
@@ -148,6 +157,10 @@ bool ApplicationController::remoteDecoder(const decoding::Settings &settings, ui
 // Out of line: its buffers stay out of panelKeys' frame (on the deepest run() chain, test_stack_budget).
 __attribute__((noinline)) void ApplicationController::decoderPanelKeys(uint32_t keys, uint32_t now) {
     const auto key = fieldKeys(keys, decoderEditor_, now);
+    if (key == FieldKey::Open) { // Protocol settings or Thresholds: their page from its first row.
+        openDecoderPage(ui::DecoderProperties::opens(decoderEditor_.row(navigator_.row())), 0);
+        return;
+    }
     if (key == FieldKey::Action) { // Save CSV: the result its value named. Detect baud: search, or apply.
         const auto row = decoderEditor_.row(navigator_.row());
         if (row == ui::DecoderProperties::Row::SaveCsv) saveDecoderCsv(now);
@@ -159,7 +172,7 @@ __attribute__((noinline)) void ApplicationController::decoderPanelKeys(uint32_t 
     if (key != FieldKey::Committed) return;
     applyDecoder(decoderEditor_.settings(), now);
     // The editor stays (its LIN ID cursor too) unless the settings in force differ from it.
-    if (decoderEditor_.settings() != prefs_.scope.decoder) decoderEditor_ = ui::DecoderProperties(prefs_.scope.decoder);
+    if (decoderEditor_.settings() != prefs_.scope.decoder) decoderEditor_ = ui::DecoderProperties(prefs_.scope.decoder, decoderEditor_.page());
     decoderSummary();
     view_.properties(decoderEditor_, navigator_);
 }
@@ -224,8 +237,8 @@ __attribute__((noinline)) void ApplicationController::decoderPanelKeys(uint32_t 
     if (scopeAdjustmentsEnabled()) scopeAdjustment(tr(TextId::TimePerDivision), request.timebaseNs / 1e9, "s", now, "/div");
 }
 
-// Plan §4.4. F1 Protocol and F2 View open the panel on their row; F3 Jump; F4 leaves the decoder (the
-// job stops and lets its record go, the settings and the last view stay saved), or Detail; MENU opens
+// Plan §4.4. F1 Protocol and F2 View open the panel on their row; F3 Jump; F4 Off leaves the decoder (the
+// job stops and lets its record go, the settings and the last view stay saved), or Detail back to the table; MENU opens
 // the selected event's Detail and closes it again; Up/Down choose an event (Detail: scroll), Left/Right
 // a page (Detail: the event before or after); HOLD as on the Scope.
 // Out of line: its buffers stay out of panelKeys' frame (on the deepest run() chain, test_stack_budget).

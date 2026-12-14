@@ -3,26 +3,30 @@
 #include "openosc/acquisition/timebases.hpp"
 #include "openosc/acquisition/record_depths.hpp"
 #include "openosc/ui/scope/format.hpp"
+#include "openosc/board/current.hpp"
 #include <cstdio>
 
 namespace openosc::ui {
 namespace {
 constexpr unsigned Timebases = sizeof scope::Timebases::Values / sizeof *scope::Timebases::Values;
+// Off, On, and Auto where the board chooses the interleave itself (as Settings > Device > Performance).
+constexpr unsigned InterleaveModes = board::Current::Features.interleaveControl() ? 3 : 2;
 }
 PropertyKind AcquisitionEditor::kind(unsigned row) const {
     switch (row) {
-    case Timebase: case Memory: case DeepMemory: return PropertyKind::Choice;
+    case Timebase: case Memory: case DeepMemory: case Interleave: return PropertyKind::Choice;
     case Rolling: return PropertyKind::Toggle;
     default: return PropertyKind::Info;
     }
 }
 TextId AcquisitionEditor::nameId(unsigned row) const {
     static constexpr TextId names[] = {TextId::TimePerDivision, TextId::SettingsRecordMemory, TextId::Captured, TextId::CounterSampleRate,
-                                       TextId::Rolling, TextId::DeepMemory};
-    return row < Fields ? names[row] : TextId::Count;
+                                       TextId::Rolling, TextId::DeepMemory, TextId::SettingsInterleaveCh1};
+    return row < Rows ? names[row] : TextId::Count;
 }
 unsigned AcquisitionEditor::options(unsigned row) const {
-    return row == Timebase ? Timebases : row == Memory ? scope::RecordBudget::StepCount : row == Rolling || row == DeepMemory ? 2 : 0;
+    return row == Timebase ? Timebases : row == Memory ? scope::RecordBudget::StepCount : row == Rolling || row == DeepMemory ? 2
+         : row == Interleave ? InterleaveModes : 0;
 }
 unsigned AcquisitionEditor::option(unsigned row) const {
     if (row == Timebase) {
@@ -33,7 +37,7 @@ unsigned AcquisitionEditor::option(unsigned row) const {
         for (unsigned i = 0; i < scope::RecordBudget::StepCount; ++i) if (scope::RecordBudget::Steps[i] == request_.recordPoints) return i;
         return scope::RecordBudget::StepCount;
     }
-    return row == Rolling ? request_.rollAuto : row == DeepMemory ? !request_.longerRecord : 0;
+    return row == Rolling ? request_.rollAuto : row == DeepMemory ? !request_.longerRecord : row == Interleave ? interleave_ : 0;
 }
 void AcquisitionEditor::optionName(unsigned row, unsigned index, char *output, size_t capacity) const {
     if (row == Timebase && index < Timebases) plot::Format::quantity(scope::Timebases::Values[index] / 1000000000.0, "s", output, capacity);
@@ -42,6 +46,9 @@ void AcquisitionEditor::optionName(unsigned row, unsigned index, char *output, s
         i18n::format<TextId::TotalPoints>(output, capacity, total);
     } else if (row == Rolling) i18n::copy(output, capacity, index ? TextId::Auto : TextId::Off);
     else if (row == DeepMemory) i18n::copy(output, capacity, index ? TextId::DeepHigherRate : TextId::DeepLongerRecord);
+    else if (row == Interleave) // On says when it runs.
+        i18n::copy(output, capacity, index == 2 ? (board::Current::Features.adcInterleave ? TextId::InterleaveAutoFactory : TextId::InterleaveAutoCh1)
+                                     : index ? TextId::InterleaveOnAlone : TextId::Off);
     else if (capacity) output[0] = 0;
 }
 void AcquisitionEditor::value(unsigned row, char *output, size_t capacity) const {
@@ -67,6 +74,7 @@ bool AcquisitionEditor::choose(unsigned row, unsigned index) {
     else if (row == Memory) request_.recordPoints = scope::RecordBudget::Steps[index];
     else if (row == Rolling) request_.rollAuto = index;
     else if (row == DeepMemory) request_.longerRecord = index == 0;
+    else if (row == Interleave) interleave_ = uint8_t(index);
     else return false;
     return true;
 }

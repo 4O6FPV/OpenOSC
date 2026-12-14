@@ -61,8 +61,10 @@ __attribute__((noinline)) void Painter::queueTrace(const Trace &trace, uint32_t 
     Path extrema(layer_, origin, color, opacity, width, model_.statistics());
     traceGeometry(trace, model_.viewport().width, style, center, path, extrema);
 }
-void Painter::xy(const Point *points, unsigned count, uint32_t color, uint8_t opacity, unsigned width,
-                 Style style) {
+// Out of line: its path buffer stays off WaveformWidget::draw's frame, which the spectrum's queued
+// trace and a draw wait run under.
+__attribute__((noinline)) void Painter::xy(const Point *points, unsigned count, uint32_t color, uint8_t opacity,
+                                           unsigned width, Style style) {
     if (!opacity)
         return;
     Path path(layer_, area_, color, opacity, width, model_.statistics());

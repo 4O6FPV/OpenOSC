@@ -60,12 +60,6 @@
         "analyze_reset_pan": {
             "full": "بازنشانی جابه‌جایی"
         },
-        "analyze_save_csv": {
-            "full": "ذخیره CSV.gz شکل موج"
-        },
-        "analyze_save_raw": {
-            "full": "ذخیره RAW.gz شکل موج"
-        },
         "analyze_spectrum": {
             "full": "طیف FFT"
         },
@@ -997,9 +991,6 @@
         },
         "controls_remove_dc": {
             "full": "حذف DC"
-        },
-        "controls_rendering": {
-            "full": "رندر برداشت"
         },
         "controls_samples": {
             "full": "نمونه‌ها"
@@ -4626,6 +4617,287 @@
         },
         "zoom_note": {
             "full": "بزرگ‌نمایی {factor}  Up/Dn بزرگ‌نمایی  L/R {direction}"
+        },
+        "meter_logging": {
+            "full": "ثبت"
+        },
+        "meter_logging_title": {
+            "full": "ثبت"
+        },
+        "meter_statistics_title": {
+            "full": "آمار"
+        },
+        "meter_show_statistics": {
+            "full": "نمایش آمار"
+        },
+        "meter_alerts": {
+            "full": "هشدارها"
+        },
+        "meter_alerts_title": {
+            "full": "هشدارها"
+        },
+        "meter_temperature_title": {
+            "full": "دما"
+        },
+        "meter_customize": {
+            "full": "سفارشی‌سازی"
+        },
+        "meter_customize_title": {
+            "full": "سفارشی‌سازی"
+        },
+        "meter_function_keys": {
+            "full": "کلیدهای تابع"
+        },
+        "meter_function_keys_title": {
+            "full": "کلیدهای تابع"
+        },
+        "meter_remember_function": {
+            "full": "یادآوری تابع"
+        },
+        "meter_f2_priority": {
+            "full": "اولویت F2"
+        },
+        "meter_key_log": {
+            "full": "ثبت"
+        },
+        "meter_key_digits": {
+            "full": "ارقام"
+        },
+        "scope_key_measure": {
+            "full": "اندازه‌گیری"
+        },
+        "scope_key_level_50": {
+            "full": "سطح 50%"
+        },
+        "scope_trace_style": {
+            "full": "سبک خط"
+        },
+        "scope_digital_adjustments": {
+            "full": "تنظیمات دیجیتال"
+        },
+        "scope_zoom_and_pan": {
+            "full": "زوم و جابه‌جایی"
+        },
+        "scope_save_waveform": {
+            "full": "ذخیره شکل موج"
+        },
+        "scope_save_csv_gz": {
+            "full": "ذخیره CSV.gz"
+        },
+        "scope_save_raw_gz": {
+            "full": "ذخیره RAW.gz"
+        },
+        "scope_position_and_reset": {
+            "full": "موقعیت و بازنشانی"
+        },
+        "scope_trigger_timing": {
+            "full": "شرط زمانی"
+        },
+        "decoder_protocol_settings": {
+            "full": "تنظیمات پروتکل"
+        },
+        "decoder_thresholds": {
+            "full": "آستانه‌ها"
+        },
+        "decoder_thresholds_title": {
+            "full": "آستانه‌ها"
+        },
+        "bode_start_frequency": {
+            "full": "فرکانس شروع"
+        },
+        "bode_stop_frequency": {
+            "full": "فرکانس پایان"
+        },
+        "bode_sampling": {
+            "full": "نمونه‌برداری"
+        },
+        "bode_drive_title": {
+            "full": "درایو Bode"
+        },
+        "bode_sampling_title": {
+            "full": "نمونه‌برداری Bode"
+        },
+        "generator_output_settings": {
+            "full": "تنظیمات خروجی"
+        },
+        "generator_output_settings_title": {
+            "full": "تنظیمات خروجی"
+        },
+        "settings_keys_and_tips": {
+            "full": "کلیدها و راهنما"
+        },
+        "page_keys_and_tips": {
+            "full": "کلیدها و راهنما"
+        },
+        "settings_status_bar": {
+            "full": "نوار وضعیت"
+        },
+        "page_status_bar": {
+            "full": "نوار وضعیت"
+        },
+        "settings_theme": {
+            "full": "پوسته"
+        },
+        "page_theme": {
+            "full": "پوسته"
+        },
+        "settings_scope_layout": {
+            "full": "چیدمان اسکوپ"
+        },
+        "settings_scope_colors": {
+            "full": "رنگ‌های اسکوپ"
+        },
+        "settings_dmm_appearance": {
+            "full": "ظاهر مولتی‌متر"
+        },
+        "settings_dmm_function_keys": {
+            "full": "کلیدهای تابع مولتی‌متر"
+        },
+        "settings_f1_hold": {
+            "full": "نگه‌داشتن F1"
+        },
+        "settings_f3_hold": {
+            "full": "نگه‌داشتن F3"
+        },
+        "hold_probe_or_math": {
+            "full": "پروب / MATH"
+        },
+        "hold_pretrigger_and_level": {
+            "full": "پیش‌تریگر + سطح 50%"
+        },
+        "settings_usb": {
+            "full": "USB"
+        },
+        "page_usb": {
+            "full": "USB"
+        },
+        "settings_clear_files": {
+            "full": "پاک کردن فایل‌ها"
+        },
+        "page_clear_files": {
+            "full": "پاک کردن فایل‌ها"
+        },
+        "settings_generator": {
+            "full": "ژنراتور سیگنال"
+        },
+        "page_generator": {
+            "full": "ژنراتور سیگنال"
+        },
+        "settings_battery_correction": {
+            "full": "تصحیح باتری"
+        },
+        "page_battery_correction": {
+            "full": "تصحیح باتری"
+        },
+        "key_previous_page": {
+            "full": "صفحه قبل",
+            "short": "قبلی"
+        },
+        "key_next_page": {
+            "full": "صفحه بعد",
+            "short": "بعدی"
+        },
+        "msg_hold_menu_for_settings": {
+            "full": "برای تنظیمات MENU را نگه دارید"
+        },
+        "msg_reload": {
+            "full": "بازخوانی"
+        },
+        "msg_apply_to_subsequent_captures": {
+            "full": "برای برداشت‌های بعدی اعمال شود؟"
+        },
+        "msg_reload_settings_replaces": {
+            "full": "تغییرات ذخیره‌نشده با فایل جایگزین می‌شوند"
+        },
+        "companion_wifi_options": {
+            "full": "گزینه‌های Wi-Fi"
+        },
+        "companion_bluetooth_group": {
+            "full": "بلوتوث"
+        },
+        "companion_time": {
+            "full": "زمان"
+        },
+        "companion_development_group": {
+            "full": "توسعه"
+        },
+        "companion_wifi_options_title": {
+            "full": "گزینه‌های Wi-Fi"
+        },
+        "companion_bluetooth_title": {
+            "full": "بلوتوث"
+        },
+        "companion_time_title": {
+            "full": "زمان"
+        },
+        "companion_development_title": {
+            "full": "توسعه"
+        },
+        "meter_tones_no_module": {
+            "full": "بدون ماژول"
+        },
+        "msg_diode_tones_need_module": {
+            "full": "صداهای دیود به روشن بودن ماژول بی‌سیم نیاز دارند"
+        },
+        "msg_reload_settings_title": {
+            "full": "بازخوانی JSON تنظیمات؟"
+        },
+        "msg_reload_calibration_title": {
+            "full": "بازخوانی JSON کالیبراسیون؟"
+        },
+        "settings_key_guide": {
+            "full": "راهنمای کلیدها"
+        },
+        "page_key_guide": {
+            "full": "راهنمای کلیدها"
+        },
+        "key_guide_hold": {
+            "full": "نگه‌داشتن {key}"
+        },
+        "key_guide_scale": {
+            "full": "مقیاس"
+        },
+        "key_guide_card_menu": {
+            "full": "منوی کارت"
+        },
+        "key_guide_screenshot": {
+            "full": "اسکرین‌شات"
+        },
+        "key_guide_next_readings": {
+            "full": "صفحه بعدی قرائت‌ها"
+        },
+        "key_guide_auto_setup": {
+            "full": "تنظیم خودکار"
+        },
+        "key_guide_hold_reading": {
+            "full": "نگه‌داشتن قرائت"
+        },
+        "key_guide_dmm_resistance": {
+            "full": "Ω، اکوستیک، دیود، ظرفیت خازن"
+        },
+        "key_guide_dmm_low": {
+            "full": "mV، دما یا mA"
+        },
+        "clear_screenshots_notice": {
+            "full": "{count} اسکرین‌شات PNG/BMP در {directory}"
+        },
+        "clear_waveforms_notice": {
+            "full": "{count} شکل موج CSV/RAW در {directory}؛ سایر فایل‌ها نگه داشته می‌شوند"
+        },
+        "scope_card_next_line": {
+            "full": "خط بعدی"
+        },
+        "scope_analog_zero_hint": {
+            "full": "صفر سخت‌افزاری ورودی. بازه ADC را برای برداشت‌های جدید جابه‌جا می‌کند."
+        },
+        "scope_analog_zero_hint_held": {
+            "full": "صفر سخت‌افزاری ورودی. پس از RUN اعمال می‌شود."
+        },
+        "scope_digital_offset_hint": {
+            "full": "فقط خط رسم‌شده را جابه‌جا می‌کند. رکورد و تریگر تغییر نمی‌کنند."
+        },
+        "language_english_name": {
+            "full": "Persian"
         }
     }
 }

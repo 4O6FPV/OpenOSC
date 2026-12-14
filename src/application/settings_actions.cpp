@@ -25,6 +25,7 @@ ui::SettingsProperties ApplicationController::settingsRows() const {
                          settingsMenu_.current().action == ui::SettingsAction::InterleaveOffset;
     if (!editing) draft.followInterleave(status.interleaveInForce);
     ui::SettingsProperties rows(settingsMenu_, prefs_, ClockControl::activeMode(), draft, status);
+    rows.mode(state_.mode); // Key guide: the keys of the screen Settings opened over.
     const auto *clocked = data_.interleaveOffsetAtClock();
     rows.interleave({data_.interleaveBlockers(), data_.interleaveCalibrated(), clocked ? *clocked : 0.f,
                      data_.interleaveMeasurement().active()});
@@ -32,8 +33,72 @@ ui::SettingsProperties ApplicationController::settingsRows() const {
 }
 void ApplicationController::closeSettings() {
     state_.settingsOpen = false;
+    settingsReturn_ = {};
     dataRefresh_ = true;
     view_.measurement(state_);
+}
+void ApplicationController::openSettings() {
+    panel_ = Panel::None;
+    state_.settingsOpen = true;
+    settingsReturn_ = {};
+    settingsHintDue_ = false; // Found: the hint is not needed any more.
+    settingsMenu_.open();
+    navigator_.reset();
+    showSettings();
+}
+// F3 on the Scope's or the DMM's menu (its first page, no field being edited): Settings, remembering
+// that page's row for Back at the root.
+bool ApplicationController::settingsFromMenu() {
+    if (!atScopeMenuRoot() && !atMeterMenuRoot()) return false;
+    const SettingsReturn from{uint8_t(panel_), uint8_t(state_.mode), uint16_t(navigator_.row())};
+    openSettings();
+    settingsReturn_ = from;
+    return true;
+}
+void ApplicationController::leaveSettings() {
+    const auto from = settingsReturn_;
+    const auto panel = Panel(from.panel);
+    if (panel == Panel::None || from.mode != uint8_t(state_.mode)) { closeSettings(); return; }
+    state_.settingsOpen = false;
+    settingsReturn_ = {};
+    dataRefresh_ = true;
+    if (panel == Panel::Meter) { // The menu's first page, on the row F3 left.
+        openMeterMenu(ui::MeterMenu::Page::Root);
+        navigator_.reset(from.row);
+        view_.properties(meterMenu_, navigator_);
+    } else reopenScopeRoot(from.panel, from.row); // Channel, Trigger or Analyze.
+}
+void ApplicationController::returnToSettings() {
+    panel_ = Panel::None;
+    state_.settingsOpen = true;
+    navigator_.reset(settingsMenu_.selected());
+    showSettings();
+}
+// F1/F2 a screen page of rows back or on (its first row; muted at either end), F3 on the root the
+// Language list (a drawn sign, ParameterBar), F4 Back; a field being edited keeps the list's keys.
+ui::SoftKeys ApplicationController::settingsSoftKeys() const {
+    const bool information = settingsMenu_.information();
+    const bool editing = navigator_.mode() != ui::PropertyNavigator::Mode::Browse && !information;
+    auto keys = ui::SoftKeys::list(editing);
+    if (editing || information) return keys;
+    constexpr unsigned Rows = ui::SettingsMenu::PageRows;
+    const unsigned count = settingsMenu_.count(), page = navigator_.row() / Rows;
+    if (count > Rows) {
+        keys.keys[0] = {TextId::KeyPreviousPage, "", page > 0};
+        keys.keys[1] = {TextId::KeyNextPage, "", (page + 1) * Rows < count};
+    }
+    // The language sign over the language's own name: found whatever language is in force.
+    if (settingsMenu_.root()) keys.keys[2] = {"", i18n::nativeName(i18n::language()), true, ui::SoftSign::Language};
+    return keys;
+}
+// Once after power-on, while nothing else is said or open: where Settings are (a Usage tip, so
+// Settings > Keys & tips > Tooltips > Usage tips hides it). Opening Settings first makes it unneeded.
+void ApplicationController::serviceSettingsHint(uint32_t now) {
+    constexpr uint32_t AfterBootMs = 4000;
+    if (!settingsHintDue_ || !uiReady_ || remote_ || now < AfterBootMs) return;
+    if (state_.settingsOpen || panel_ != Panel::None || shutdown_ != Shutdown::None || view_.toastShowing()) return;
+    settingsHintDue_ = false;
+    view_.notify(Tooltip::Usage, tr(TextId::MsgHoldMenuForSettings), now);
 }
 bool ApplicationController::dropEdit(uint32_t now) {
     if (!state_.settingsOpen || settingsMenu_.information()) { navigator_.reset(navigator_.row()); return false; }
@@ -47,7 +112,7 @@ void ApplicationController::settingsKeys(uint32_t keys, uint32_t now) {
     if (!keys) return;
     using Outcome = ui::PropertyNavigator::Outcome;
     const auto back = [&] {
-        if (!settingsMenu_.back()) { closeSettings(); return false; }
+        if (!settingsMenu_.back()) { leaveSettings(); return false; }
         navigator_.reset(settingsMenu_.selected());
         return true;
     };
@@ -57,7 +122,24 @@ void ApplicationController::settingsKeys(uint32_t keys, uint32_t now) {
     }
     auto rows = settingsRows();
     // An edit begins from the draft shown (the interleave offset in force), not from an older one.
-    if (navigator_.mode() == ui::PropertyNavigator::Mode::Browse) calibrationDraft_ = rows.calibration();
+    if (navigator_.mode() == ui::PropertyNavigator::Mode::Browse) {
+        calibrationDraft_ = rows.calibration();
+        constexpr unsigned Rows = ui::SettingsMenu::PageRows;
+        const unsigned page = navigator_.row() / Rows;
+        if (keys & (Keypad::F1 | Keypad::F2)) { // The first row of the screen page before or after.
+            if ((keys & Keypad::F1) && page) navigator_.reset((page - 1) * Rows);
+            else if ((keys & Keypad::F2) && (page + 1) * Rows < settingsMenu_.count()) navigator_.reset((page + 1) * Rows);
+            settingsMenu_.select(navigator_.row());
+            showSettings();
+            return;
+        }
+        if ((keys & Keypad::F3) && settingsMenu_.root()) { // Language's list, from wherever the root shows.
+            for (unsigned row = 0; row < settingsMenu_.count(); ++row)
+                if (settingsMenu_.entry(row).action == ui::SettingsAction::Language) navigator_.reset(row);
+            settingsMenu_.select(navigator_.row());
+            keys = Keypad::Menu;
+        }
+    }
     const auto outcome = navigator_.keys(keys, rows);
     settingsMenu_.select(navigator_.row());
     switch (outcome) {
@@ -72,7 +154,6 @@ void ApplicationController::settingsKeys(uint32_t keys, uint32_t now) {
     }
     case Outcome::Activate:
         if (settingsMenu_.current().action == ui::SettingsAction::Back) { if (!back()) return; }
-        else if (settingsMenu_.current().action == ui::SettingsAction::GeneratorLayout) { openGeneratorLayout(true); return; } // A panel, not an action.
         else settingsAction(settingsMenu_.current().action, now);
         break;
     case Outcome::Changed: // A committed field; the interleave offset's edit puts it in force (not saved).

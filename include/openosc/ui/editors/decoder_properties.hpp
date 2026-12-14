@@ -4,13 +4,14 @@
 
 namespace openosc::ui {
 // Analyze > Decoder (and F1 Protocol / F2 View on the decoder's screen): decoding::Settings, each
-// committed field taken at once by the controller (saved, the job reconfigured; no Apply). The rows
-// follow the protocol: the common ones (Protocol, View, Update), the protocol's own (lines, rates,
-// formats, roles, LIN lengths, CAN source and the nominal and data rates and sample points of Classical
-// CAN and ISO CAN FD, the RS-485 / DMX512 source and polarity), then each line's threshold named by its role (RX, SDA,
-// SCL, SCLK, data, RXD, CANH-CANL, CH1-CH2, RO), the hysteresis (Auto: 10 % of each line's swing in the record; Manual:
-// its width in mV, a row of its own), the minimum pulse and Save CSV (the result it saves
-// named as its value; an action the controller runs). Protocol Off leaves the
+// committed field taken at once by the controller (saved, the job reconfigured; no Apply). Three pages:
+// Main: Protocol, View, Update, Protocol settings (its value: the source and the main rate), Thresholds
+// and Save CSV (the result it saves named as its value; an action the controller runs). Protocol settings:
+// the protocol's own rows (lines, rates, formats, roles, LIN lengths, CAN source and the nominal and data
+// rates and sample points of Classical CAN and ISO CAN FD, the RS-485 / DMX512 source and polarity).
+// Thresholds: each line's threshold named by its role (RX, SDA, SCL, SCLK, data, RXD, CANH-CANL, CH1-CH2,
+// RO), the hysteresis (Auto: 10 % of each line's swing in the record; Manual: its width in mV, a row of
+// its own) and the minimum pulse; none for the DCF77 carrier's envelope. Protocol Off leaves the
 // decoder; Live (no accepted snapshot) is listed and refused with its reason.
 // Numbers: rates step through the standard ones with Up/Down and by 1 % with Left/Right (the UART
 // baud: to the neighbour of three significant digits or a standard rate, reversible on that scale,
@@ -30,8 +31,14 @@ public:
         Dcf77Mode,                                                               // DCF77: Baseband or 77.5 kHz AM carrier
         Threshold1, Threshold2, Difference, HysteresisMode, Hysteresis, MinPulse, // Hysteresis: Manual only
         SaveCsv,                                                                 // Stage 7: the shown result to a file
+        ProtocolSettings, Thresholds,                                            // Main: the other pages
     };
-    explicit DecoderProperties(const decoding::Settings &settings = {});
+    enum class Page : uint8_t { Main, Protocol, Thresholds };
+    explicit DecoderProperties(const decoding::Settings &settings = {}, Page page = Page::Main);
+    Page page() const { return page_; }
+    // The page a Page row opens (Main for any other row), and the row of Main that opens `page`.
+    static Page opens(Row row);
+    static Row opener(Page page) { return page == Page::Thresholds ? Row::Thresholds : Row::ProtocolSettings; }
     const decoding::Settings &settings() const { return settings_; }
     // Save CSV's value: the result it would save ("UART 15 ev #123", "no result"): what is saved is said
     // before it is chosen. Copied.
@@ -42,7 +49,7 @@ public:
     const char *baudHint() const { return hint_; }
     unsigned index(Row row) const; // The row's index in this protocol's list (count() when it has none).
     Row row(unsigned index) const { return rows_[index < count_ ? index : 0]; }
-    const char *title() const override { return tr(TextId::DecoderTitle); }
+    const char *title() const override;
     const char *notice() const override;
     unsigned count() const override { return count_; }
     PropertyKind kind(unsigned row) const override;
@@ -61,8 +68,13 @@ public:
     void setNumber(unsigned row, int32_t value) override;
 private:
     static constexpr unsigned MaximumRows = 20;
-    void layout(); // rows_ for the protocol in settings_.
+    void layout(); // rows_ for the protocol in settings_ and page_.
+    void add(Row row);
+    void protocolRows();  // Protocol settings' rows (also whether Main lists that page).
+    void thresholdRows(); // Thresholds' rows.
+    void summary(char *output, size_t capacity) const; // Protocol settings' value: the source and the main rate.
     decoding::Settings settings_;
+    Page page_ = Page::Main;
     Row rows_[MaximumRows]{};
     uint8_t count_ = 0;
     uint8_t linId_ = 0;              // The ID whose length the Length row edits (not saved).

@@ -27,6 +27,9 @@ reference with the intended USB connection in place before attaching the probes.
 
 ## Settings
 
+The rows from Source to Polarity are in **Analyze → Decoder → Protocol settings**. The
+threshold and hysteresis rows are in **Analyze → Decoder → Thresholds**.
+
 | Row | Choices | Meaning |
 | --- | --- | --- |
 | Source | `Data+ CH1 - Data- CH2` (default), `Receiver RO on CH1/CH2` | The differential pair, or the logic output of an external receiver |

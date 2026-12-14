@@ -61,6 +61,9 @@ using Sweep = scope::BodeSweep;
 using Settings = scope::BodeSettings;
 using Drive = ui::BodeDrive;
 using Setup = BodePreferences;
+// The setup's pages (Analyze > Bode): the range, the density and Run first, the drive and the sampling in
+// pages of their own, then the result's rows. All: every row in one list, the one BODE:CONT serves.
+enum class SetupPage : uint8_t { Main, Drive, Sampling, All };
 // The saved setup's lists are the sweep's (indices into its choices) and its defaults the sweep's.
 static_assert(Setup::Densities == sizeof Settings::PointsChoices / sizeof *Settings::PointsChoices &&
               Setup::Settles == sizeof Settings::SettleChoices / sizeof *Settings::SettleChoices &&
@@ -84,6 +87,7 @@ struct BodeSession {
     bool results = false;      // The Results page (over Plot/Table).
     ui::BodeGraphs graphs = ui::BodeGraphs::Both; // The plot's graphs (F3: Both, Gain, Phase, then Table).
     bool setupFromResult = false;
+    SetupPage page = SetupPage::Main; // The setup's page on show.
     // The setup's drive and Custom DAC codes (with `settings`: Preferences::bode as of the panel's opening, adopt()).
     Drive drive = Drive::FromGen;
     uint16_t customLow = 0, customHigh = 0;
@@ -251,31 +255,56 @@ private:
         return settings;
     }
 };
-// SETUP: the range, the density, the settle, the averages, the drive (its codes when Custom), Run; with a
-// result: the plot, the Results page and its CSV. Rows shown are listed (Custom's codes only for Custom).
-// Custom's codes are numbers over the DAC's whole range, each kept inside its pair (low 0..high-1, high
-// low+1..4095): the pair always spans, no edit moves the other code (a cancelled edit restores exactly).
+// SETUP: the start and stop frequencies, the density, Run sweep, Drive (its codes when Custom) and Sampling
+// (settle, averages) as pages, then with a result: the plot, the Results page and its CSV. Rows shown are
+// listed (Custom's codes only for Custom). Custom's codes are numbers over the DAC's whole range, each kept
+// inside its pair (low 0..high-1, high low+1..4095): the pair always spans, no edit moves the other code
+// (a cancelled edit restores exactly).
 class Rows final : public ui::PropertyList {
 public:
-    enum Row : uint8_t { Start, Stop, Density, Settle, Averages, Level, LowCode, HighCode, Run, Plot, Results, SaveCsv, Count };
-    Rows(BodeSession &s, const generator::Settings &gen, const Setup &setup) : s_(s), gen_(gen), setup_(setup) {
-        for (unsigned r = 0; r < Count; ++r) {
-            const bool custom = r == LowCode || r == HighCode, result = r >= Plot;
-            if ((custom && s.drive != Drive::Custom) || (result && !s.measured)) continue;
-            rows_[n_++] = Row(r);
+    enum Row : uint8_t { Start, Stop, Density, Settle, Averages, Level, LowCode, HighCode, Run, Plot, Results, SaveCsv, DrivePage, SamplingPage, Count };
+    Rows(BodeSession &s, const generator::Settings &gen, const Setup &setup, SetupPage page) : s_(s), gen_(gen), setup_(setup), page_(page) {
+        static constexpr Row MainRows[] = {Start, Stop, Density, Run, DrivePage, SamplingPage, Plot, Results, SaveCsv};
+        static constexpr Row DriveRows[] = {Level, LowCode, HighCode};
+        static constexpr Row SamplingRows[] = {Settle, Averages};
+        static constexpr Row AllRows[] = {Start, Stop, Density, Settle, Averages, Level, LowCode, HighCode, Run, Plot, Results, SaveCsv};
+        const auto list = [this](const Row *rows, unsigned n) {
+            for (unsigned i = 0; i < n; ++i) {
+                const Row r = rows[i];
+                const bool custom = r == LowCode || r == HighCode, result = r == Plot || r == Results || r == SaveCsv;
+                if ((custom && s_.drive != Drive::Custom) || (result && !s_.measured)) continue;
+                rows_[n_++] = r;
+            }
+        };
+        switch (page) {
+        case SetupPage::Main: list(MainRows, sizeof MainRows / sizeof *MainRows); break;
+        case SetupPage::Drive: list(DriveRows, sizeof DriveRows / sizeof *DriveRows); break;
+        case SetupPage::Sampling: list(SamplingRows, sizeof SamplingRows / sizeof *SamplingRows); break;
+        case SetupPage::All: list(AllRows, sizeof AllRows / sizeof *AllRows); break;
         }
     }
+    Rows(BodeSession &s, const generator::Settings &gen, const Setup &setup) : Rows(s, gen, setup, s.page) {}
+    // The page a Page row opens, and the row of Main that opens a page.
+    static SetupPage opens(Row row) { return row == DrivePage ? SetupPage::Drive : row == SamplingPage ? SetupPage::Sampling : SetupPage::Main; }
+    static Row opener(SetupPage page) { return page == SetupPage::Sampling ? SamplingPage : DrivePage; }
     Row at(unsigned index) const { return index < n_ ? rows_[index] : Count; }
     unsigned index(Row row) const { for (unsigned i = 0; i < n_; ++i) if (rows_[i] == row) return i; return 0; }
-    const char *title() const override { return tr(TextId::MsgBodeFra); }
+    const char *title() const override {
+        return tr(page_ == SetupPage::Drive ? TextId::BodeDriveTitle : page_ == SetupPage::Sampling ? TextId::BodeSamplingTitle : TextId::MsgBodeFra);
+    }
     const char *notice() const override { return tr(TextId::MsgCh1DutInputCh2DutOutput); }
     unsigned count() const override { return n_; }
     ui::PropertyKind kind(unsigned i) const override {
         const auto row = at(i);
+        if (row == DrivePage || row == SamplingPage) return ui::PropertyKind::Page;
         return row == LowCode || row == HighCode ? ui::PropertyKind::Number : row < Run ? ui::PropertyKind::Choice : ui::PropertyKind::Action;
     }
     void value(unsigned i, char *out, size_t capacity) const override {
         if (kind(i) == ui::PropertyKind::Number) std::snprintf(out, capacity, "%ld", long(number(i)));
+        // The drive that will play, on its page's row and beside Run sweep: in view before the start.
+        else if (at(i) == DrivePage || (at(i) == Run && page_ == SetupPage::Main)) driveName(s_.drive, out, capacity);
+        else if (at(i) == SamplingPage) // "20 ms, x3": the settle and the averages.
+            std::snprintf(out, capacity, "%u ms, x%u", unsigned(s_.settings.settleMs), unsigned(s_.settings.averages));
         else PropertyList::value(i, out, capacity);
     }
     int32_t number(unsigned i) const override { return at(i) == LowCode ? s_.customLow : at(i) == HighCode ? s_.customHigh : 0; }
@@ -293,8 +322,10 @@ public:
     int coarseStep(unsigned) const override { return CodeCoarse; }
     TextId nameId(unsigned i) const override {
         using T = TextId;
-        static constexpr T Names[] = {T::BodeStart, T::BodeStop, T::BodePointsPerDecade, T::BodeSettle, T::BodeAverages, T::BodeDrive,
-                                      T::BodeCustomLow, T::BodeCustomHigh, T::BodeRunSweep, T::BodeShowPlot, T::BodeResults, T::BodeSaveCsv};
+        static constexpr T Names[] = {T::BodeStartFrequency, T::BodeStopFrequency, T::BodePointsPerDecade, T::BodeSettle, T::BodeAverages,
+                                      T::BodeDrive, T::BodeCustomLow, T::BodeCustomHigh, T::BodeRunSweep, T::BodeShowPlot, T::BodeResults,
+                                      T::BodeSaveCsv, T::BodeDrive, T::BodeSampling};
+        static_assert(sizeof Names / sizeof *Names == Count);
         return at(i) < Count ? Names[at(i)] : T::Count;
     }
     unsigned options(unsigned i) const override {
@@ -324,12 +355,7 @@ public:
         case Density: std::snprintf(out, capacity, "%u", unsigned(Settings::PointsChoices[index % 4])); break;
         case Settle: std::snprintf(out, capacity, "%u ms", unsigned(Settings::SettleChoices[index % 8])); break;
         case Averages: std::snprintf(out, capacity, "%u", unsigned(Settings::AverageChoices[index % 3])); break;
-        case Level:
-            if (Drive(index) == Drive::FromGen) { // "GEN: Low": the generator's own level, as set now.
-                char level[24]; generator::LevelText::name(gen_, level, sizeof level);
-                i18n::format<TextId::BodeDriveFromGenerator>(out, capacity, level);
-            } else std::snprintf(out, capacity, "%s", ui::BodeView::driveName(Drive(index)));
-            break;
+        case Level: case DrivePage: driveName(Drive(index), out, capacity); break;
         default: if (capacity) out[0] = 0;
         }
     }
@@ -365,9 +391,16 @@ public:
         return setup != before;
     }
 private:
+    void driveName(Drive drive, char *out, size_t capacity) const {
+        if (drive == Drive::FromGen) { // "GEN: Low": the generator's own level, as set now.
+            char level[24]; generator::LevelText::name(gen_, level, sizeof level);
+            i18n::format<TextId::BodeDriveFromGenerator>(out, capacity, level);
+        } else std::snprintf(out, capacity, "%s", ui::BodeView::driveName(drive));
+    }
     BodeSession &s_;
     const generator::Settings &gen_;
     const Setup &setup_;
+    SetupPage page_;
     Row rows_[Count]{};
     unsigned n_ = 0;
 };
@@ -494,6 +527,7 @@ void ApplicationController::showBode(bool plot) {
     auto &s = session();
     if (!plot) {
         view_.bode().hide();
+        s.page = SetupPage::Main;
         const Rows rows(s, data_.generator().settings(), prefs_.bode);
         navigator_.reset(rows.index(Rows::Run));
         view_.properties(rows, navigator_);
@@ -587,9 +621,24 @@ void ApplicationController::bodeKeys(const KeyEvents &events, uint32_t keys, uin
             // A committed row into the saved setup (GitHub #124): saved at power-off, a value that is already saved asks nothing.
             if (outcome == Outcome::Changed && rows.keep(navigator_.row(), prefs_.bode)) changed(now);
         }
+        if (outcome == Outcome::Back && s.page != SetupPage::Main) { // Drive or Sampling: Main on its row.
+            const auto opener = Rows::opener(s.page);
+            s.page = SetupPage::Main;
+            const Rows parent(s, data_.generator().settings(), prefs_.bode);
+            navigator_.reset(parent.index(opener));
+            view_.properties(parent, navigator_);
+            return;
+        }
+        if (outcome == Outcome::Open) { // Drive or Sampling: its page from its first row.
+            s.page = Rows::opens(row);
+            navigator_.reset();
+            const Rows page(s, data_.generator().settings(), prefs_.bode);
+            view_.properties(page, navigator_);
+            return;
+        }
         if (outcome == Outcome::Back) {
             if (s.setupFromResult) showBode(true);
-            else openPanel(Panel::Analyze, ui::ScopeActions(view_.waveform().options()), ui::ScopeActions::Bode);
+            else openAnalyze(ui::ScopeActions::Bode);
             return;
         }
         if (outcome == Outcome::Activate) {
@@ -711,7 +760,7 @@ int16_t ApplicationController::remoteBodeSetup(const char *name, const MenuReque
     const bool setup = !view_.bode().visible(); // The rows on show (else the plot, results or table).
     const bool write = request.op == MenuRequest::Op::Write;
     if (write && setup) { Rows shown(s, data_.generator().settings(), prefs_.bode); cancelPanelEdit(Panel::Bode, shown); }
-    Rows rows(s, data_.generator().settings(), prefs_.bode);
+    Rows rows(s, data_.generator().settings(), prefs_.bode, SetupPage::All); // Every row, whichever page is on show.
     const unsigned index = rows.index(Rows::Row(token->row));
     if (rows.at(index) != token->row) return -221; // Custom's codes for the Custom drive only.
     MenuRows::Outcome outcome;
@@ -719,6 +768,7 @@ int16_t ApplicationController::remoteBodeSetup(const char *name, const MenuReque
     if (outcome == MenuRows::Outcome::Changed && rows.keep(index, prefs_.bode)) changed(now);
     if (outcome != MenuRows::Outcome::None && setup) { // A drive's change shows or hides Custom's codes.
         const Rows shown(s, data_.generator().settings(), prefs_.bode);
+        if (navigator_.row() >= shown.count()) navigator_.reset(shown.count() ? shown.count() - 1 : 0);
         view_.properties(shown, navigator_);
     }
     return code;

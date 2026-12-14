@@ -1,5 +1,5 @@
 #pragma once
-#include "openosc/ui/editors/property_list.hpp"
+#include "openosc/ui/editors/mapped_list.hpp"
 #include "openosc/acquisition/readouts.hpp"
 #include "openosc/ui/scope/channel_view.hpp"
 #include <cstdio>
@@ -9,6 +9,11 @@ class MeasurementEditor final : public PropertyList {
 public:
     void begin(const scope::ReadoutSelection &selection, plot::ChannelView view = {}) { values_ = selection; view_ = view; }
     const scope::ReadoutSelection &selection() const { return values_; }
+    const plot::ChannelView &channelView() const { return view_; }
+    // The on-screen channel (0: CH1, 1: CH2) whose readings the Measurements menu shows; MEAS:CONT
+    // and the flat rows reach both.
+    unsigned slot() const { return slot_; }
+    void slot(unsigned slot) { slot_ = slot & 1U; }
     const char *title() const override { return tr(TextId::MeasurementsTitle); }
     static constexpr unsigned PerChannel = scope::ReadoutSelection::PerChannel;
     static constexpr unsigned BasisRow = 2 * PerChannel;
@@ -43,5 +48,50 @@ public:
 private:
     scope::ReadoutSelection values_;
     plot::ChannelView view_;
+    unsigned slot_ = 0;
+};
+// MEASUREMENTS as the keys show it (GitHub #201 menu map): the channel, its four readings, how they
+// are measured, then Frequency counter's page (Display's Counter group). Each input keeps its own
+// readings: the Channel row only selects which ones the rows below edit.
+class MeasurementsMenu final : public MappedList {
+public:
+    static constexpr unsigned PerChannel = MeasurementEditor::PerChannel;
+    enum Entry : unsigned { ChannelRow = 0, BasisRow = 1 + PerChannel, ShortWindowRow, CounterRow, Rows };
+    explicit MeasurementsMenu(MeasurementEditor &editor) : MappedList(editor), editor_(editor) {}
+    unsigned count() const override { return Rows; }
+    unsigned map(unsigned row) const override {
+        if (row > ChannelRow && row < BasisRow) return editor_.slot() * PerChannel + row - 1;
+        return row == BasisRow ? MeasurementEditor::BasisRow : row == ShortWindowRow ? MeasurementEditor::ShortWindowRow
+             : MeasurementEditor::ShortWindowRow + 1; // The Channel and counter rows: none of the editor's.
+    }
+    PropertyKind kind(unsigned row) const override {
+        return row == ChannelRow ? PropertyKind::Choice : row == CounterRow ? PropertyKind::Page : MappedList::kind(row);
+    }
+    TextId nameId(unsigned row) const override {
+        return row == ChannelRow ? TextId::Channel : row == CounterRow ? TextId::ControlsCounter : MappedList::nameId(row);
+    }
+    void name(unsigned row, char *output, size_t capacity) const override {
+        if (row == ChannelRow || row == CounterRow) i18n::copy(output, capacity, nameId(row));
+        else MappedList::name(row, output, capacity);
+    }
+    void value(unsigned row, char *output, size_t capacity) const override {
+        if (row == ChannelRow) optionName(row, option(row), output, capacity);
+        else if (row == CounterRow) { if (capacity) output[0] = 0; }
+        else MappedList::value(row, output, capacity);
+    }
+    unsigned options(unsigned row) const override { return row == ChannelRow ? 2 : row == CounterRow ? 0 : MappedList::options(row); }
+    unsigned option(unsigned row) const override { return row == ChannelRow ? editor_.slot() : MappedList::option(row); }
+    void optionName(unsigned row, unsigned index, char *output, size_t capacity) const override {
+        if (row == ChannelRow) std::snprintf(output, capacity, "CH%u", (index & 1U) + 1);
+        else MappedList::optionName(row, index, output, capacity);
+    }
+    bool choose(unsigned row, unsigned index) override {
+        if (row != ChannelRow) return MappedList::choose(row, index);
+        if (index > 1) return false;
+        editor_.slot(index);
+        return true;
+    }
+private:
+    MeasurementEditor &editor_;
 };
 } // namespace openosc::ui

@@ -12,6 +12,7 @@ firmware. It also adds a small Recovery bootloader that updates the firmware fro
 
 **Documentation:** the [wiki](https://github.com/bve/OpenOSC/wiki) has a user guide for every
 instrument, the SCPI reference, troubleshooting and pages for contributors.
+See the [menu shortcuts](docs/MENU_SHORTCUTS.md) for the current source tree.
 
 > **Status:** work in progress. ZT703S is the main development and test device.
 > **ZT706S:** I don't have one. Users run it, but many features are untested on that model.
@@ -384,7 +385,7 @@ safety copy for the unlikely case that the block itself is ever damaged.
 In OpenOSC, open **Settings → Files & USB → Recovery USB files** and connect the USB cable.
 Copy the images from `openosc/SCREENSHOTS` on the Recovery drive, then safely eject the drive.
 The device records timestamps once it has the time from the Wireless Module. OpenOSC fetches it
-automatically when the module has valid time, and **Wireless Module → Sync time** fetches it on
+automatically when the module has valid time, and **Wireless Module → Time → Sync time** fetches it on
 demand. Otherwise new screenshots have no timestamp on the drive. Some systems display January 1, 1980 for an unset FAT timestamp.
 
 ## Building

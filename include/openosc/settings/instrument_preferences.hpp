@@ -63,6 +63,12 @@ struct MeterPreferences {
     // Measurement > Diode tones (GitHub #49, dmm::DiodeTones): off by default; boards without the
     // capability always keep it off. In the word `bar` had to itself, so Preferences does not grow.
     bool diodeTones = false;
+    // Measurement > Function keys > F2 priority (GitHub #521): the function F2 starts on when it is
+    // pressed from another key's group. 0 Default (the first, or the last one with Remember function),
+    // then Resistance, Continuity, Diode and Capacitance (dmm::Function from Resistance on). In the
+    // same word as `bar`, so Preferences does not grow.
+    static constexpr uint8_t F2Priorities = 5;
+    uint8_t f2Priority = 0;
     // The Statistics display is offered only with the `statistics` setting off: with it on, Primary
     // already shows MIN/MAX/AVG.
     static constexpr uint32_t StatisticsDisplay = 1;
@@ -129,7 +135,7 @@ struct MeterPreferences {
         return display < Displays && statistics <= 1 && bar <= 1 && automatic <= 1 && range < 8 && face < Faces && palette < Palettes && preset < Presets &&
                rangeFunction <= MeterFunctionCount && trendSpan < TrendSpans && appearance.valid() && digitalArrangement.valid() && analogArrangement.valid() &&
                hold.valid() && temperature.valid() && log.valid() && voltageWarning.valid() && warningColorValid(voltageWarningColor) &&
-               (board::Current::Features.diodeTones || !diodeTones);
+               (board::Current::Features.diodeTones || !diodeTones) && f2Priority < F2Priorities;
     }
 };
 } // namespace openosc

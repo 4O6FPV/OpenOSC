@@ -4,44 +4,54 @@
 
 namespace openosc::ui {
 void SettingsMenu::open() {
-    page_ = SettingsPage::Root;
+    trail_[0] = SettingsPage::Root;
+    depth_ = 1;
     for (auto &selected : selected_) selected = 0;
 }
 void SettingsMenu::open(SettingsPage page, SettingsAction action) {
     open();
-    // Each parent's selection is the row that leads down, so Back returns along the same path.
-    for (auto child = page; child != SettingsPage::Root && child < SettingsPage::Count;) {
-        const auto parent = definition(child).parent;
+    if (page >= SettingsPage::Count) return;
+    // The canonical parents, root first; each parent's selection is the row that leads down.
+    SettingsPage chain[unsigned(SettingsPage::Count)];
+    unsigned length = 0;
+    for (auto child = page; child != SettingsPage::Root && length < unsigned(SettingsPage::Count); child = definition(child).parent)
+        chain[length++] = child;
+    for (unsigned i = length; i-- > 0;) {
+        const auto parent = this->page();
         const auto &above = definition(parent);
-        for (unsigned i = 0; i < above.count; ++i)
-            if (above.entries[i].child == child) selected_[unsigned(parent)] = uint8_t(i);
-        child = parent;
+        for (unsigned row = 0; row < above.count; ++row)
+            if (above.entries[row].child == chain[i]) { selected_[unsigned(parent)] = uint8_t(row); break; }
+        push(chain[i]);
     }
-    page_ = page < SettingsPage::Count ? page : SettingsPage::Root;
     for (unsigned i = 0; i < count(); ++i)
-        if (entry(i).action == action) selected_[unsigned(page_)] = uint8_t(i);
+        if (entry(i).action == action) selected_[unsigned(this->page())] = uint8_t(i);
 }
 bool SettingsMenu::back() {
-    if (page_ == SettingsPage::Root) return false;
-    page_ = definition().parent;
+    if (root()) return false;
+    --depth_;
     return true;
 }
 SettingsAction SettingsMenu::enter(unsigned row) {
     select(row);
     const auto item = entry(row);
-    if (item.child != SettingsPage::Count) page_ = item.child;
+    if (item.child != SettingsPage::Count) push(item.child);
     return item.action;
 }
+unsigned SettingsMenu::count() const {
+    const auto &page = definition();
+    const bool lastBack = page.count > 1 && page.entries[page.count - 1].action == SettingsAction::Back;
+    return lastBack && (page.count - 1) % PageRows == 0 ? page.count - 1 : page.count;
+}
 unsigned SettingsMenu::path(char *output, size_t capacity, unsigned depth) const {
-    TextId parts[unsigned(SettingsPage::Count) + 1];
+    TextId parts[MaxDepth];
     unsigned count = 0;
-    for (auto page = page_; page != SettingsPage::Root && page < SettingsPage::Count && count < unsigned(SettingsPage::Count);) {
-        const auto parent = definition(page).parent;
-        const auto &above = definition(parent);
-        TextId name = definition(page).title;
-        for (unsigned i = 0; i < above.count; ++i) if (above.entries[i].child == page) name = above.entries[i].name;
+    for (unsigned level = depth_; level-- > 1;) { // Each page by the row of the page above that led to it.
+        const auto &above = definition(trail_[level - 1]);
+        const unsigned chosen = selected_[unsigned(trail_[level - 1])];
+        TextId name = definition(trail_[level]).title;
+        if (chosen < above.count && above.entries[chosen].child == trail_[level]) name = above.entries[chosen].name;
+        else for (unsigned i = 0; i < above.count; ++i) if (above.entries[i].child == trail_[level]) { name = above.entries[i].name; break; }
         parts[count++] = name;
-        page = parent;
     }
     parts[count++] = TextId::SettingsPath; // The root, outermost.
     const unsigned shown = depth < count ? depth : count;

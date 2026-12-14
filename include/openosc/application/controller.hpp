@@ -25,6 +25,7 @@
 #include "openosc/ui/lvgl_display.hpp"
 #include "openosc/ui/editors/trigger_editor.hpp"
 #include "openosc/ui/editors/meter_properties.hpp"
+#include "openosc/ui/editors/meter_menu.hpp"
 #include "openosc/ui/editors/meter_appearance_properties.hpp"
 #include "openosc/ui/editors/meter_hold_properties.hpp"
 #include "openosc/ui/editors/meter_log_properties.hpp"
@@ -90,7 +91,7 @@ private:
     StallLog stalls_;
     plot::CounterText counterText_;
     uint32_t counterEpoch_ = 0; // Each instrument mode change: the counter overlay's mean starts again.
-    bool sectionDirect_ = false; // A Display section opened from Analyze (FFT): Back returns there.
+    bool sectionDirect_ = false; // A Display section opened alone (FFT, cursors, counter, MATH): Back leaves it for where it came from.
     plot::Focus zoomReturn_ = plot::Focus::Scale; // The card Zoom & Pan returns to (F4) and takes MENU from.
     uint16_t autoStep_ = 0; // The Scale arrows that cancelled Auto Setup, until its restore succeeds.
     static constexpr unsigned PanDoubling = 8;
@@ -105,6 +106,24 @@ private:
     // Settings > Device > Memory (GitHub #458): its report on this frame only, never on showSettings's.
     [[gnu::noinline]] void showMemory();
     void closeSettings();
+    // Settings (GitHub #201 menu map, settings_actions.cpp). openSettings: the MENU hold's, on the root.
+    // The Scope and DMM menus' first page (atScopeMenuRoot, atMeterMenuRoot) take F3 for Settings
+    // (settingsFromMenu: true when taken); Back at its root reopens that page on the row it was left from.
+    void openSettings();
+    bool settingsFromMenu();
+    void leaveSettings(); // Back at the root: where F3 opened it from, else the instrument screen.
+    // An editor opened from Settings (a shortcut, a list, Wireless Module) back to Settings on its row.
+    void returnToSettings();
+    ui::SoftKeys settingsSoftKeys() const; // F1/F2 page steps, F3 Language on the root, F4 Back.
+    void serviceSettingsHint(uint32_t now); // Once after power-on: "Hold MENU for Settings" (a Usage tip).
+    // Panel is declared below: its value here (0: Panel::None).
+    struct SettingsReturn { uint8_t panel = 0, mode = 0; uint16_t row = 0; };
+    SettingsReturn settingsReturn_;
+    bool settingsHintDue_ = true;
+    void reloadPreferences(uint32_t now);  // Files & USB > Reload settings JSON, after its confirmation.
+    void reloadCalibration(uint32_t now);  // Scope calibration > Reload calibration JSON, after its confirmation.
+    // Files & USB > Clear files: the confirmation's notice, the count and type of the files to delete.
+    [[gnu::noinline]] bool clearNotice(FileCatalog &files, bool waveforms, uint32_t now);
     void settingsAction(ui::SettingsAction action, uint32_t now);
     void reloadPreferencesNotice(const PreferencesResult &applied, bool discarded, uint32_t now);
     // The run mode (core clock) changed in place (RunModeSwitch); the menu, SCPI and Remote share it.
@@ -164,7 +183,8 @@ private:
     void serviceCompanion(uint32_t now, scpi::Engine &engine);
 #endif
     ui::CalibrationDraft calibrationDraft_;
-    char gainQuestion_[64]{}; // The gain confirmation's title (Confirmation keeps a pointer).
+    // Only one confirmation can be open. Keep its formatted title (gain) or notice (file count) alive.
+    char confirmationText_[128]{};
     void serviceZeroUi(uint32_t now);
     // Scope calibration > Interleave offset (ZT703S): its start after the confirmation, its result.
     void interleaveOffsetAction(uint32_t now); // MENU on its row: confirm, or cancel a running one.
@@ -282,7 +302,48 @@ private:
     void cycleScopeTrace(plot::Focus focus);
     void openMath();
     void syncCursorFocus();
-    void openAnalyze(unsigned row);
+    // The Scope menus (GitHub #201 menu map, analyze_keys.cpp): Channel, Trigger and Analyze with their
+    // pages, and the panels they lead to. openAnalyze: on the page and row of an action
+    // (ui::ScopeActions::Action). showScopeMenu: the open Scope panel redrawn as its keys show it, on
+    // its page (false: no Scope menu open). reopenScopeRoot: Channel, Trigger or Analyze on its first
+    // page at row `row` of that page (Settings' Back to where F3 left).
+    void openAnalyze(unsigned action);
+    bool showScopeMenu();
+    void reopenScopeRoot(unsigned panel, unsigned row);
+    // Channel, Trigger or Analyze on its first page with no field being edited (F3: Settings).
+    bool atScopeMenuRoot() const;
+    // Settings > Display > Appearance (Scope layout, Scope colors): Display's LAYOUT or COLORS editor
+    // without Analyze under it; its Back returns to Settings (returnToSettings).
+    enum class ScopeWaveforms : uint8_t { Layout, Colors };
+    void openScopeWaveforms(ScopeWaveforms page);
+    // Where Back goes in the Scope menus: a panel opened from another (Measure, Cursors, a page of
+    // Analyze's) returns to the one it was opened from, on its page and row.
+    struct ScopeReturn { uint8_t panel = 0, page = 0, row = 0; };
+    static constexpr unsigned ScopeTrailDepth = 4;
+    ScopeReturn scopeTrail_[ScopeTrailDepth];
+    uint8_t scopeDepth_ = 0;
+    uint8_t scopePage_ = 0;          // The open Analyze or Channel panel's page (AnalyzeMenu, ChannelMenu).
+    bool scopeFromSettings_ = false; // openScopeWaveforms: Back at its first level returns to Settings.
+    void beginScopeMenu();           // A Scope menu opened from the waveform: no way back but the waveform.
+    void pushScopeReturn();          // The open panel, its page and row, for the next Back.
+    bool popScopeReturn();           // Back to the panel last pushed; false: none.
+    bool scopeMenuBack();            // Back within the Scope menus; false: not a Scope menu.
+    bool scopeMenuKeys(uint32_t keys, uint32_t now); // F1 Measure and F2 (Probe, Level 50%, Cursors); true: taken.
+    void scopeSoftKeys(ui::SoftKeys &keys) const;    // Their captions.
+    void cancelScopeEdit(unsigned panel);            // A host's write: the open Scope menu's edit ends first.
+    void beginTriggerEditor();
+    void openMeasurements();
+    void openAcquisition(unsigned row);
+    // A Display group alone (FFT, cursors, counter, MATH), on control row `row` (Count: its first): Back leaves it.
+    void openDisplaySection(plot::Controls::Group group, unsigned row = plot::Controls::Count);
+    void preparePlotControls(); // Display's drafts from the view in force, on the selected channel.
+    void openScopeLooks(bool colors); // LAYOUT or COLORS.
+    // CHANNEL's list on `page` as the keys show it: the selected row's hint (Analog zero, Digital
+    // offset) follows the navigator, HOLD's staging included.
+    ui::ChannelMenu channelMenu(ui::ChannelMenu::Page page);
+    // F2 Probe's choices: their end (taken or F4) returns to the page and row F2 was pressed on.
+    ScopeReturn probeReturn_;
+    bool probeShortcut_ = false;
     void enterCursors(uint32_t now);
     void focusCursors(); // The Cursor card on its first line drawn, nothing changed or saved (GitHub #125).
     void showTrigger(const scope::FrameMetadata *shown);
@@ -381,6 +442,21 @@ private:
     void triggerKeys(uint32_t keys, uint32_t now, bool fine);
     void frequencyKeys(uint32_t keys, uint32_t now);
     void meterPanelKeys(uint32_t keys, uint32_t now);
+    // DMM > MENU > Measurement and its groups (GitHub #201, meter_menu.cpp): one Panel::Meter over
+    // meterEditor_ (MeterMenu: the page shown). A page opens on the row of `entry` (MeterMenu::Entry),
+    // else on its first; Back leaves a group for the first page on the row it was left from, the first
+    // page for the DMM screen, and a page opened from Settings for Settings.
+    void openMeterMenu(ui::MeterMenu::Page page, unsigned entry = ui::MeterMenu::None);
+    void backMeterMenu();
+    bool meterMenuShortcut(uint32_t keys); // The first page's F1 Log and F2 Digits; true: taken.
+    void meterSoftKeys(ui::SoftKeys &keys) const; // F1 Log and F2 Digits on the first page.
+    // The first page is open with no field being edited (Settings: F3 and its caption there).
+    bool atMeterMenuRoot() const;
+    bool diodeTonesSilent() const; // ZT703S: no Wireless Module buzzer to play Diode tones now.
+    // Settings > Display > Appearance > DMM appearance and Settings > Keys & tips > DMM function keys:
+    // the group's own page; its Back returns to Settings (returnToSettings).
+    void openMeterAppearanceFromSettings();
+    void openMeterFunctionsFromSettings();
     void notifyJunctionWindow(uint32_t now);
     bool meterChanged(unsigned row, uint32_t now); // The DMM panel's changed row, taken at once (that row only); false: refused (said).
     ui::MeterProperties meterProperties() const;
@@ -417,7 +493,7 @@ private:
     bool sessionWatched_ = false, confirmationSessions_ = false;
     // GEN > Waveform > AWG file (ZT703S, docs/AWG.md): the /openosc/AWG list and its file's load in
     // slices (awg_keys.cpp). The browser exists only while its list is open (LVGL heap).
-    void beginGeneratorEditor(bool wave); // The panel's draft and the loaded waveform it shows.
+    void beginGeneratorEditor(ui::GeneratorEditor::Page page); // The panel's draft and the loaded waveform it shows.
     void openAwgFiles(uint32_t now);
     void closeAwgFiles(bool toPanel);     // toPanel: back to WAVEFORM on its AWG file row.
     void showAwgFiles();
@@ -459,6 +535,8 @@ private:
     void rs485BurstCapture(uint32_t now);
     void decoderPanelKeys(uint32_t keys, uint32_t now); // Panel::Decoder (Analyze > Decoder, F1, F2).
     void openDecoder(unsigned row);
+    void openDecoderPage(ui::DecoderProperties::Page page, unsigned row); // Main, Protocol settings or Thresholds.
+    bool decoderPageBack(); // Back from Protocol settings or Thresholds: Main on its row (false: none open).
     void decoderSummary(); // Save CSV's and Detect baud's values in the panel.
     void recordResult(DataStatus status, char *text, size_t capacity); // Analyze -> Save RAW / CSV's toast.
     void baudAction(uint32_t now);                         // Detect baud: search the held record, or apply its hint.
@@ -500,6 +578,8 @@ private:
     // F1 WAVEFORM, F2 FREQUENCY, F3 PARAMETERS. Leaving a panel applies its field in progress first;
     // refused, the panel stays with its draft and says so. True when the keys were such a switch.
     void openGeneratorEditor(bool wave);
+    void openGeneratorPage(ui::GeneratorEditor::Page page, unsigned row); // WAVEFORM, PARAMETERS or OUTPUT SETTINGS.
+    bool generatorPageBack(); // Back from OUTPUT SETTINGS: PARAMETERS on its row (false: not open).
     void openFrequencyEditor();
     bool switchGeneratorPanel(uint32_t keys, uint32_t now);
     bool finishGeneratorField(uint32_t now); // False: refused, nothing applied, the panel stays.
@@ -560,8 +640,7 @@ private:
     ui::PropertyNavigator navigator_;
     void openPanel(Panel panel, const ui::PropertyList &list, unsigned row = 0);
     void closePanel();
-    void backPanel(); // Back: an Analyze sub-menu returns to Analyze on its row, any other panel closes.
-    unsigned analyzeRow_ = ~0U; // The Analyze row the open sub-menu came from (~0: none).
+    void backPanel(); // Back: a page to its parent, a Scope panel to the one it came from (scopeMenuBack), any other panel closes.
     // Settings or a panel left by another key than its own (MODE, Remote, power off): an edit ends
     // as on F4. A Settings number (brightness, applied live) returns to the value it began with;
     // a panel's unfinished number goes with the panel (its steps were never applied). True if a
@@ -570,7 +649,7 @@ private:
     // The keys of a property panel, field by field (PropertyNavigator): a committed field
     // (Committed) or an action row (Action) is the caller's to apply; F4/Left in Browse close the
     // panel, keeping every field committed before. A number's steps are only redrawn.
-    enum class FieldKey : uint8_t { None, Committed, Action, Closed };
+    enum class FieldKey : uint8_t { None, Committed, Action, Closed, Open }; // Open: MENU or Right on a Page row.
     FieldKey fieldKeys(uint32_t keys, ui::PropertyList &list, uint32_t now);
     // The Channel/Acquisition editor's committed field to the instrument; the editor then shows what
     // the instrument took (or, refused, what it has).
@@ -609,6 +688,11 @@ private:
     DataStatus lastSelection_ = DataStatus::NoData;
     uint32_t generatorFaults_ = 0; // generator::Snapshot::faults as last reported (one toast per stop).
     ui::MeterProperties meterEditor_{dmm::Result{}};
+    ui::MeterMenu meterMenu_{meterEditor_}; // The page of meterEditor_ the DMM panel shows.
+    ui::MeterMenu::Page meterSettingsPage_ = ui::MeterMenu::Page::Count; // The page Settings opened (Count: none).
+    uint8_t meterRootRow_ = 0;       // The first page's row a group or shortcut left from.
+    bool meterDigitsShortcut_ = false; // F2 Digits' size list is open: its end returns to the first page.
+    bool sessionsFromLogging_ = false; // Saved sessions opened from Logging: its Back returns there.
     ui::MeterAppearanceProperties appearanceEditor_;
     ui::MeterHoldProperties holdEditor_;
     ui::MeterVoltageWarningProperties warningEditor_;

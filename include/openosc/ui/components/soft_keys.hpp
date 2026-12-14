@@ -11,9 +11,12 @@ namespace openosc::ui {
 // list or preview, the Remote lock. One description, built from the state the key handlers read
 // (ApplicationController::refreshSoftKeys), one renderer (ParameterBar::context); the instrument
 // screens keep their own cards underneath, restored when the context ends.
+// A drawn sign on a card's title line (ParameterBar), in the title's colour: Language, Settings' F3.
+enum class SoftSign : uint8_t { None, Language };
 struct SoftKey {
     TextRef title, value; // Localized texts keep their shorter versions for the card (ParameterBar).
     bool live = false; // The key acts here. An inert card is drawn muted and never accented.
+    SoftSign sign = SoftSign::None;
 };
 struct SoftKeys {
     static constexpr unsigned Count = 4, None = Count;

@@ -24,9 +24,9 @@ records can have gaps between them. The vertical axis therefore has no time labe
 
 ## Settings
 
-The view uses the FFT settings under **Analyze → Display → FFT**: source, window, scale, Remove DC,
+Use **Analyze → Display → FFT settings** to select the source, window, scale, Remove DC,
 Full rate and FFT averages. With averaging on, each row shows the running mean at the time of its
-record. **Zoom** and **Pan** in **Analyze → Display → View** select the part of the spectrum shown.
+record. **Zoom** and **Pan** in **Analyze → Display → Zoom & pan** select the part of the spectrum shown.
 
 The rows are cleared when the frequency axis or the colors would change their meaning:
 
@@ -34,7 +34,7 @@ The rows are cleared when the frequency axis or the colors would change their me
 - another zoom, pan or square grid setting;
 - another acquisition timebase, sample rate, or bin spacing;
 - another input range, coupling, probe setting, or calibration for the FFT source;
-- another view, or **Analyze → Display → History → Clear**.
+- another view, or **Analyze → Display → History → Clear history and reference**.
 
 Digital trace gain, trace position, and persistence settings leave the rows in place.
 

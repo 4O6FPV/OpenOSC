@@ -5,16 +5,22 @@
 #include "openosc/ui/scope/channel_view.hpp"
 
 namespace openosc::ui {
-// The Trigger menu. Its rows depend on the trigger type (GitHub #133): an edge trigger shows Type and
-// the edge rows, each at its Field's position; a qualified one adds its levels, condition and time
-// limits after the polarity, and Video its standard, event and line instead. Callers name rows by
-// field (field(row), row(field)).
+// The Trigger menu. Its rows depend on the trigger type (GitHub #133) and follow the GitHub #201 menu
+// map: the source, type, edge or polarity and levels, Trigger 50% after the last level, then the
+// capture's mode and placement and Rearm Single. A qualified type's condition and time limits are on
+// its Timing page, Video's standard, event and line on its Video page, each entered from the root's
+// last row, which names the choice in force. Callers name rows by field (field(row), row(field)).
 class TriggerEditor final : public PropertyList {
 public:
     enum Field : unsigned {
         Type, Source, Slope, Level, Mode, Pretrigger, Center, Reject, Midpoint,
-        Level2, Condition, Lower, Upper, Standard, Event, VideoLine, Fields
+        Level2, Condition, Lower, Upper, Standard, Event, VideoLine, Rearm, Timing, Video, Fields
     };
+    enum class Page : uint8_t { Root, Timing, Video };
+    // The page the rows show: Timing and Video only while the type has them (else the root).
+    void page(Page page) { page_ = page; }
+    Page page() const;
+    static Page opens(Field field) { return field == Timing ? Page::Timing : field == Video ? Page::Video : Page::Root; }
     void begin(const scope::TriggerSettings &settings) { settings_ = settings; }
     void channelView(plot::ChannelView view) { view_ = view; }
     void sources(bool ch1, bool ch2) {
@@ -24,7 +30,7 @@ public:
     }
     void calibration(const scope::FrameMetadata &metadata) { for (unsigned c=0; c<2; ++c) calibration_[c] = metadata.channels[c]; }
     const scope::TriggerSettings &settings() const { return settings_; }
-    const char *title() const override { return tr(TextId::TriggerTitle); }
+    const char *title() const override;
     int softKey() const override { return 2; } // F3: the trigger's card.
     // The field shown at a row, and the row a field is at (count() when it is not shown).
     Field field(unsigned row) const;
@@ -78,7 +84,9 @@ private:
     int16_t &levelField(Field f);
     int16_t levelValue(Field f) const;
     unsigned rows(Field (&out)[Fields]) const;
+    static TextId conditionName(unsigned index);
     bool enabled_[2] = {true, true};
+    Page page_ = Page::Root;
     uint8_t levelStep_ = 1;
     plot::ChannelView view_;
     scope::TriggerLevel::Bounds levelBounds_;

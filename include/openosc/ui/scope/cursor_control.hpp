@@ -8,6 +8,9 @@ public:
     static bool available(const Options &options);
     static void cycleMode(CursorOptions &cursors, int direction); // Off, Time, Level, both.
     static const char *lineName(CursorLine line, bool spectrum);
+    // The first line drawn (enter), and the one after `line` (next); None when no line is drawn.
+    static CursorLine first(const CursorOptions &cursors);
+    static CursorLine following(CursorLine line, const CursorOptions &cursors);
     void enter(const CursorOptions &cursors);
     void next(const CursorOptions &cursors);
     void leave() { line_ = CursorLine::None; }

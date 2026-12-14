@@ -91,6 +91,7 @@ ApplicationController::ModeChange ApplicationController::selectMode(MeasurementM
     ++counterEpoch_; // The counter overlay averages a Scope visit only.
     state_.settingsOpen = false;
     panel_ = Panel::None;
+    beginScopeMenu(); // The Scope menus' way back goes with their panel.
     if (previousMeasurement != data_.measurementMode() && usb_) usb_->profileChanged(now);
     if (state_.mode == MeasurementMode::Multimeter && !data_.parallel()) {
         // Entering the DMM screen starts a new ampere-hour count (GitHub #132), also from GEN, where the
@@ -346,7 +347,7 @@ bool ApplicationController::applyGenerator(const generator::Settings &settings, 
 }
 void ApplicationController::dataKeys(uint32_t keys, uint32_t now, bool fine, uint32_t repeated) {
     if (!keys) return;
-    analyzeRow_ = ~0U; // No panel open (also after MODE, which drops it without closePanel).
+    beginScopeMenu(); // No panel open (also after MODE, which drops it without closePanel).
     switch (state_.mode) {
     case MeasurementMode::Oscilloscope: if (decoderScreen()) decoderKeys(keys, now); else scopeKeys(keys, now, fine, repeated); break;
     case MeasurementMode::Multimeter: meterKeys(keys, now); break;

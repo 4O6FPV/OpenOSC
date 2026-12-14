@@ -19,11 +19,15 @@ void MenuRow::update(lv_obj_t *parent, int y, int height, const TextCandidates &
         lv_obj_remove_style_all(root_);
         lv_obj_set_scrollable(root_,false);
         name_=Elements::label(root_,"");
-        value_=Elements::label(root_,"");
     }
     lv_obj_set_hidden(root_,false);
-    if (toggle_) lv_obj_set_hidden(toggle_,true);
-    if (slider_) lv_obj_set_hidden(slider_,true);
+    // A switch or slider only while the row is drawn with one (its trail): a reused row frees the other's.
+    const auto release = [](lv_obj_t *&control, bool kept) {
+        if (control && !kept) { lv_obj_delete(control); control = nullptr; }
+        if (control) lv_obj_set_hidden(control, true);
+    };
+    release(toggle_, trail.control == ToggleWidth);
+    release(slider_, trail.control == SliderWidth);
     nameSwatch_.hide(); valueSwatch_.hide();
     lv_obj_set_style_pad_left(name_, 0, 0);
     height_=height; width_=width;
@@ -67,22 +71,26 @@ void MenuRow::update(lv_obj_t *parent, int y, int height, const TextCandidates &
     column_ = column;
     lv_obj_set_style_text_color(name_, lv_color_hex(palette.text), 0);
     line(name_, choice, 0, room(column) + sample);
-    lv_obj_set_hidden(value_,!shown);
+    // The value label only once a row has a value text to show (most options of a list have none): an
+    // unused one is hidden, kept for the row's next value, right after the name.
+    if (!shown || trail.control) { if (value_) lv_obj_set_hidden(value_, true); return; } // A switch or slider stands there.
+    if (!value_) { value_ = Elements::label(root_, ""); lv_obj_move_to_index(value_, 1); }
+    lv_obj_set_hidden(value_, false);
     // The value (a setting): whole in 14, else in 12, never dotted; one the row cannot hold is reported.
     const auto valuePolicy = [&] { auto p = TextPolicy::faces(face, smaller); p.critical = true; return p; }();
-    const auto valueFit = shown ? TextFit::choose(TextCandidates::of(value), valuePolicy, column, TextHeight) : TextChoice{"", face};
-    if (shown) TextDiagnostics::report("MenuRow.value", TextCandidates::of(value), valuePolicy, valueFit, column, TextHeight);
+    const auto valueFit = TextFit::choose(TextCandidates::of(value), valuePolicy, column, TextHeight);
+    TextDiagnostics::report("MenuRow.value", TextCandidates::of(value), valuePolicy, valueFit, column, TextHeight);
     lv_obj_set_style_text_align(value_, LV_TEXT_ALIGN_RIGHT, 0);
     lv_obj_set_style_text_color(value_, lv_color_hex(selected ? palette.accent : palette.text), 0);
     line(value_, valueFit, content - std::max(1, column), column);
-    if (shown) valueWidth_ = std::min(valueFit.width, column);
+    valueWidth_ = std::min(valueFit.width, column);
 }
 void MenuRow::place(lv_obj_t *control, int width, int height) {
     lv_obj_set_size(control, width, height);
     lv_obj_set_pos(control, contentWidth() - width, (contentHeight() - height) / 2);
 }
 void MenuRow::toggle(bool checked) {
-    lv_obj_set_hidden(value_, true);
+    if (value_) lv_obj_set_hidden(value_, true);
     if (!toggle_) toggle_=lv_switch_create(root_);
     auto *control=toggle_; lv_obj_set_hidden(control,false);
     place(control, ToggleWidth, 16);
@@ -101,7 +109,7 @@ void MenuRow::toggle(bool checked) {
     else lv_obj_remove_state(control, LV_STATE_CHECKED);
 }
 void MenuRow::slider(unsigned value, unsigned minimum, unsigned maximum) {
-    lv_obj_set_hidden(value_, true);
+    if (value_) lv_obj_set_hidden(value_, true);
     if (!slider_) slider_=lv_slider_create(root_);
     auto *control=slider_; lv_obj_set_hidden(control,false);
     place(control, SliderWidth, 5);
@@ -132,7 +140,7 @@ void MenuRow::nameSwatch(uint32_t rgb) {
 void MenuRow::valueSwatch(uint32_t rgb) {
     if (!root_) return;
     const bool slid = slider_ && !lv_obj_is_hidden(slider_);
-    const int right = slid ? SliderWidth : lv_obj_is_hidden(value_) ? 0 : valueWidth_;
+    const int right = slid ? SliderWidth : !value_ || lv_obj_is_hidden(value_) ? 0 : valueWidth_;
     valueSwatch_.update(root_, contentWidth() - right - ColorSwatch::Gap - ColorSwatch::Size, (contentHeight() - ColorSwatch::Size) / 2, rgb, ink_.text);
 }
 } // namespace openosc::ui

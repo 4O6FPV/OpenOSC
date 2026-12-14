@@ -56,8 +56,8 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         dataRefresh_ = true;
     }
     if (keys & Keypad::Menu) {
-        meterEditor_ = meterProperties();
-        openPanel(Panel::Meter, meterEditor_);
+        meterSettingsPage_ = ui::MeterMenu::Page::Count; // Opened from the DMM: Back returns here.
+        openMeterMenu(ui::MeterMenu::Page::Root);
         return;
     }
     if (keys & Keypad::HoldSave) meterHoldKey(now);
@@ -69,7 +69,8 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
     }
     // Hold off deciding whether to recall or step until the current group is known. The UART
     // can finish sending a group key before the DMM sends a reading for its new function.
-    if (prefs_.meterRememberFunction && data_.dmmFunctionPending()) {
+    const bool f2Priority = (keys & Keypad::F2) && prefs_.meter.f2Priority;
+    if ((prefs_.meterRememberFunction || f2Priority) && data_.dmmFunctionPending()) {
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
         return;
     }
@@ -81,6 +82,14 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
     if (keys & Keypad::F3) group = dmm::CommandGroup::Current;
     if (keys & Keypad::F4)
         group = meter.latest().currentInput ? dmm::CommandGroup::Milliamps : dmm::CommandGroup::Millivolts;
+    // F2 priority (GitHub #521): entering the F2 group from another key's starts on the chosen function,
+    // over Remember function; F2 within its group steps as always. The DMM confirms the switch.
+    if (f2Priority && group == dmm::CommandGroup::ResistanceGroup && current != F::Unknown && dmm::Functions::group(current) != group) {
+        const auto chosen = F(unsigned(F::Resistance) + prefs_.meter.f2Priority - 1);
+        if (!meterFunctionChosen(data_.selectDmmFunction(chosen), origin, now))
+            view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
+        return;
+    }
     // With Remember function on, entering another key's group returns to the function last used there (GitHub #228).
     if (prefs_.meterRememberFunction && current != F::Unknown && dmm::Functions::group(current) != group) {
         // Confirm the switch even when returning to the first function. A raw group key only
@@ -177,19 +186,22 @@ void ApplicationController::serviceMeterRange() {
 // The DMM panel as the instrument and the preferences have it now.
 ui::MeterProperties ApplicationController::meterProperties() const {
     const auto &meter = data_.meter();
+    const auto &session = data_.meterSession();
     return ui::MeterProperties(meter.displayed(),prefs_.meter.display,prefs_.meter.statistics,
         meter.relative().active() || meter.latest().peerRelative,
         data_.meterLogger().active(),data_.meterSerial().enabled(),data_.generator().enabled(),
         prefs_.meter.readingFace(), prefs_.meter.shownPalette(), &activeTheme(), prefs_.meter.hold.mode)
         .barGraph(prefs_.meter.bar).barUnit(prefs_.meter.barUnit).temperature(prefs_.meter.temperature).mcuJunction(meter.mcuJunction())
-        .session(data_.meterSession().recording()).voltageWarning(prefs_.meter.voltageWarning.enabled)
-        .diodeTones(prefs_.meter.diodeTones);
+        .session(session.recording(), session.recording() ? uint32_t(session.log().elapsedUs(data_.nowUs()) / 1000000) : 0)
+        .voltageWarning(prefs_.meter.voltageWarning.enabled).diodeTones(prefs_.meter.diodeTones)
+        .readingLarge(prefs_.meter.largeReading).rememberFunction(prefs_.meterRememberFunction).f2Priority(prefs_.meter.f2Priority)
+        .tonesSilent(diodeTonesSilent());
 }
 // The open DMM panel after the instrument changed on its own (output stopped, logging ended, new function).
 void ApplicationController::refreshMeterPanel() {
     if (panel_ != Panel::Meter) return;
     meterEditor_ = meterProperties();
-    view_.properties(meterEditor_, navigator_);
+    view_.properties(meterMenu_, navigator_);
 }
 // The theme in force and the DMM cards' colour, as MeterScreen styles with: Default/Base show the real base.
 ui::MeterAppearanceProperties ApplicationController::meterAppearance() const {
@@ -199,30 +211,107 @@ ui::MeterAppearanceProperties ApplicationController::meterAppearance() const {
                                          appearanceEditor_.element(), &theme, cards, prefs_.meter.hybrid());
 }
 void ApplicationController::meterPanelKeys(uint32_t keys, uint32_t now) {
-    if (!keys) return;
+    if (!keys || meterMenuShortcut(keys)) return;
     using Outcome = ui::PropertyNavigator::Outcome;
-    const auto outcome = navigator_.keys(keys, meterEditor_);
-    if (outcome == Outcome::Back) { closePanel(); return; }
-    if (outcome == Outcome::Open && navigator_.row() == ui::MeterProperties::Layout) { openMeterLayout(); return; }
-    if (outcome == Outcome::Open && navigator_.row() == ui::MeterProperties::SessionLog) { openMeterLog(); return; }
-    if (outcome == Outcome::Open && navigator_.row() == ui::MeterProperties::Hold) {
-        holdEditor_ = ui::MeterHoldProperties(prefs_.meter.hold);
-        openPanel(Panel::MeterHold, holdEditor_);
+    using Row = ui::MeterProperties::Row;
+    // F2 Digits' size list (a host's write may have closed it already: then the page stays).
+    const bool digits = meterDigitsShortcut_ && navigator_.mode() == ui::PropertyNavigator::Mode::Choice;
+    meterDigitsShortcut_ = digits;
+    const auto outcome = navigator_.keys(keys, meterMenu_);
+    const unsigned row = navigator_.row(), field = meterMenu_.map(row);
+    if (outcome == Outcome::Changed) meterChanged(field, now);
+    // Its size taken or cancelled: the first page again on the row it was left from.
+    if (digits && navigator_.mode() == ui::PropertyNavigator::Mode::Browse) {
+        meterDigitsShortcut_ = false;
+        openMeterMenu(ui::MeterMenu::Page::Root);
+        navigator_.reset(meterRootRow_);
+        view_.properties(meterMenu_, navigator_);
         return;
     }
-    if (outcome == Outcome::Open && navigator_.row() == ui::MeterProperties::VoltageWarning) {
-        warningEditor_ = meterVoltageWarning();
-        openPanel(Panel::MeterVoltageWarning, warningEditor_);
+    if (outcome == Outcome::Back) { backMeterMenu(); return; }
+    if (outcome == Outcome::Open) {
+        ui::MeterMenu::Page page;
+        if (meterMenu_.opensGroup(row, page)) {
+            if (meterMenu_.page() == ui::MeterMenu::Page::Root) meterRootRow_ = uint8_t(row);
+            openMeterMenu(page);
+            return;
+        }
+        if (meterMenu_.entry(row) == ui::MeterMenu::SavedSessions) {
+            sessionsFromLogging_ = true;
+            openSessions(now);
+            if (panel_ == Panel::Sessions) return;
+            sessionsFromLogging_ = false; // Not opened (said): the page stays.
+        }
+        switch (field) {
+        case Row::Layout: openMeterLayout(); return;
+        case Row::SessionLog: openMeterLog(); return;
+        case Row::Hold:
+            holdEditor_ = ui::MeterHoldProperties(prefs_.meter.hold);
+            openPanel(Panel::MeterHold, holdEditor_);
+            return;
+        case Row::VoltageWarning:
+            warningEditor_ = meterVoltageWarning();
+            openPanel(Panel::MeterVoltageWarning, warningEditor_);
+            return;
+        case Row::Appearance: // Customize: its own list, over the base the panel shows.
+            appearanceEditor_ = meterAppearance();
+            openPanel(Panel::MeterAppearance, appearanceEditor_);
+            return;
+        default: break;
+        }
+    }
+    if (outcome == Outcome::Activate && field == Row::ResetStatistics) data_.meter().resetStatistics();
+    view_.properties(meterMenu_, navigator_);
+}
+void ApplicationController::openMeterMenu(ui::MeterMenu::Page page, unsigned entry) {
+    meterDigitsShortcut_ = false;
+    meterEditor_ = meterProperties();
+    meterMenu_.page(page);
+    openPanel(Panel::Meter, meterMenu_, entry == ui::MeterMenu::None ? 0 : meterMenu_.row(entry));
+}
+void ApplicationController::backMeterMenu() {
+    using Page = ui::MeterMenu::Page;
+    const Page page = meterMenu_.page();
+    if (page == meterSettingsPage_) { // Opened from Settings: back there, on the row that opened it.
+        meterSettingsPage_ = Page::Count;
+        returnToSettings();
         return;
     }
-    if (outcome == Outcome::Open) { // Appearance: its own list, over the base the panel shows.
-        appearanceEditor_ = meterAppearance();
-        openPanel(Panel::MeterAppearance, appearanceEditor_);
-        return;
-    }
-    if (outcome == Outcome::Activate) data_.meter().resetStatistics(); // The one action row.
-    if (outcome == Outcome::Changed) meterChanged(navigator_.row(), now);
-    view_.properties(meterEditor_, navigator_);
+    if (page == Page::Root) { closePanel(); return; }
+    openMeterMenu(Page::Root);
+    navigator_.reset(meterRootRow_);
+    view_.properties(meterMenu_, navigator_);
+}
+bool ApplicationController::atMeterMenuRoot() const {
+    return panel_ == Panel::Meter && meterMenu_.page() == ui::MeterMenu::Page::Root && !meterDigitsShortcut_ &&
+           navigator_.mode() == ui::PropertyNavigator::Mode::Browse;
+}
+// F1 Log opens Logging; F2 Digits opens Reading digits size's list at once (Appearance has the same
+// field), its end returns to the first page. Neither starts a record.
+bool ApplicationController::meterMenuShortcut(uint32_t keys) {
+    if (!(keys & (Keypad::F1 | Keypad::F2)) || !atMeterMenuRoot()) return false;
+    meterRootRow_ = uint8_t(navigator_.row());
+    if (keys & Keypad::F1) { openMeterMenu(ui::MeterMenu::Page::Logging); return true; }
+    openMeterMenu(ui::MeterMenu::Page::Appearance, ui::MeterProperties::ReadingSize);
+    navigator_.keys(Keypad::Menu, meterMenu_); // Its list of sizes, on the size in force.
+    meterDigitsShortcut_ = navigator_.mode() == ui::PropertyNavigator::Mode::Choice;
+    view_.properties(meterMenu_, navigator_);
+    return true;
+}
+void ApplicationController::meterSoftKeys(ui::SoftKeys &keys) const {
+    if (!atMeterMenuRoot()) return;
+    keys.keys[0] = {TextId::MeterKeyLog, data_.meterSession().recording() ? ui::TextRef("REC") : ui::TextRef(""), true};
+    keys.keys[1] = {TextId::MeterKeyDigits, prefs_.meter.largeReading ? TextId::ReadingLarge : TextId::ReadingNormal, true};
+}
+void ApplicationController::openMeterAppearanceFromSettings() {
+    state_.settingsOpen = false;
+    meterSettingsPage_ = ui::MeterMenu::Page::Appearance;
+    openMeterMenu(ui::MeterMenu::Page::Appearance);
+}
+void ApplicationController::openMeterFunctionsFromSettings() {
+    state_.settingsOpen = false;
+    meterSettingsPage_ = ui::MeterMenu::Page::FunctionKeys;
+    openMeterMenu(ui::MeterMenu::Page::FunctionKeys);
 }
 // Appearance: every committed choice and reset is taken at once and saved; the reading, range,
 // REL, HOLD and statistics are untouched (only MeterScreen's style changes). Back: the DMM panel.
@@ -233,8 +322,7 @@ void ApplicationController::meterAppearanceKeys(uint32_t keys, uint32_t now) {
     using Outcome = ui::PropertyNavigator::Outcome;
     const auto outcome = navigator_.keys(keys, appearanceEditor_);
     if (outcome == Outcome::Back) {
-        meterEditor_ = meterProperties();
-        openPanel(Panel::Meter, meterEditor_, ui::MeterProperties::Appearance);
+        openMeterMenu(ui::MeterMenu::Page::Appearance, ui::MeterProperties::Appearance);
         return;
     }
     if (outcome == Outcome::Activate) { // A reset may drop the R/G/B rows: the action keeps its selection at its new index.
@@ -302,9 +390,14 @@ bool ApplicationController::meterChanged(unsigned row, uint32_t now) {
         prefs_.meter.statistics=meterEditor_.statistics(); prefs_.meter.display=meterEditor_.display(); break;
     case Row::BarGraph: prefs_.meter.bar=meterEditor_.barGraph(); break;
     case Row::BarUnit: prefs_.meter.barUnit=meterEditor_.barUnit(); break;
+    case Row::ReadingSize: prefs_.meter.largeReading=meterEditor_.readingLarge(); break;
+    case Row::RememberFunction: prefs_.meterRememberFunction=meterEditor_.rememberFunction(); break;
+    case Row::F2Priority: prefs_.meter.f2Priority=uint8_t(meterEditor_.f2Priority()); break;
     case Row::DiodeTones:
         if (!ui::MeterProperties::Features.diodeTones || meterEditor_.diodeTones() == prefs_.meter.diodeTones) return true;
-        prefs_.meter.diodeTones = meterEditor_.diodeTones(); break;
+        prefs_.meter.diodeTones = meterEditor_.diodeTones();
+        if (prefs_.meter.diodeTones && diodeTonesSilent()) view_.notify(Tooltip::Usage, tr(TextId::MsgDiodeTonesNeedModule), now);
+        break;
     // Base digits and colours: a manual edit of the look in force (while Hybrid shows, the Custom look
     // starts from it, MeterPreferences::custom); the value in force again changes nothing.
     // Base digits is the digits' face: it also clears a Reading font override (Hybrid's IBM, kept by

@@ -59,7 +59,7 @@ int16_t ApplicationController::remoteSetting(const char *path, const char *value
     if (state_.settingsOpen) showSettings();
     if (shown) {
         shown->begin(data_.scopeRequest(), view_.waveform().options(), shown->channel());
-        view_.properties(*shown, navigator_);
+        showScopeMenu(); // As its keys show it.
     }
     // The setter's own refusal (run mode, interleave, record memory, a language without its fonts): the
     // setting in force stays, and says so.

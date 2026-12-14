@@ -116,4 +116,4 @@ All block bytes are data, including LF, CR and NUL. After `#0` or a malformed le
 
 The loaded table is kept in RAM only. Selecting another waveform keeps the table, and selecting AWG again plays it. The other waveforms also keep their frequency, level, amplitude and duty settings while AWG is selected, because AWG uses its own sample rate setting.
 
-After a restart or power cycle, the table is empty. The instrument restores the saved waveform selection and sample rate. In AWG mode, the output stays off even when **Settings → Device → Power → Generator at startup** is set to restore the last state. Load the file or block again, then turn the output on.
+After a restart or power cycle, the table is empty. The instrument restores the saved waveform selection and sample rate. In AWG mode, the output stays off even when **Settings → Device → Power → Generator → Generator at startup** is set to restore the last state. Load the file or block again, then turn the output on.

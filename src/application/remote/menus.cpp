@@ -176,7 +176,7 @@ int16_t ApplicationController::remoteScopeEditor(scpi::Menu menu, const char *na
     if (!token) return -224;
     const Panel panel = acquisition ? Panel::Acquisition : Panel::Channel;
     ui::ScopeEditor &shown = acquisition ? static_cast<ui::ScopeEditor &>(acquisitionEditor_) : channelEditor_;
-    if (write(request)) cancelPanelEdit(panel, shown);
+    if (write(request)) cancelScopeEdit(unsigned(panel)); // On the row the menu shows.
     Outcome outcome;
     const auto serve = [&](ui::ScopeEditor &editor, unsigned channel) {
         editor.begin(data_.scopeRequest(), view_.waveform().options(), channel);
@@ -199,7 +199,7 @@ int16_t ApplicationController::remoteScopeEditor(scpi::Menu menu, const char *na
     if (!data_.scopeRequest().frontend.enabled[selectedChannel_]) selectedChannel_ ^= 1;
     if (panel_ == panel) {
         shown.begin(data_.scopeRequest(), view_.waveform().options(), shown.channel());
-        view_.properties(shown, navigator_);
+        showScopeMenu();
     }
     return code;
 }
@@ -214,7 +214,7 @@ int16_t ApplicationController::remoteMeasurements(const char *name, const MenuRe
         if (!k) return -224;
         row = view_.channelView().slot(unsigned(name[2] - '1')) * Slots + k - 1;
     }
-    if (write(request)) cancelPanelEdit(Panel::Measurements, measurementEditor_);
+    if (write(request)) cancelScopeEdit(unsigned(Panel::Measurements));
     ui::MeasurementEditor editor;
     editor.begin(prefs_.scope.measurements, view_.channelView());
     Outcome outcome;
@@ -223,7 +223,7 @@ int16_t ApplicationController::remoteMeasurements(const char *name, const MenuRe
     applyMeasurements(editor.selection(), now);
     if (panel_ == Panel::Measurements) {
         measurementEditor_.begin(prefs_.scope.measurements, view_.channelView());
-        view_.properties(measurementEditor_, navigator_);
+        showScopeMenu();
     }
     return code;
 }
@@ -236,13 +236,13 @@ int16_t ApplicationController::remoteMeter(const char *name, const MenuRequest &
         auto editor = meterProperties();
         return MenuRows::serve(editor, token->row, request, outcome);
     }
-    cancelPanelEdit(Panel::Meter, meterEditor_);
+    cancelPanelEdit(Panel::Meter, meterMenu_); // The navigator's row is the page's.
     meterEditor_ = meterProperties(); // meterChanged reads the row from here.
     int16_t code = MenuRows::serve(meterEditor_, token->row, request, outcome);
     if (outcome == Outcome::Action) data_.meter().resetStatistics(); // The one action row.
     else if (outcome == Outcome::Changed && !meterChanged(token->row, now)) code = -221;
     meterEditor_ = meterProperties();
-    if (panel_ == Panel::Meter) view_.properties(meterEditor_, navigator_);
+    if (panel_ == Panel::Meter) view_.properties(meterMenu_, navigator_);
     return code;
 }
 // SYST:DMM:CONT LOG...: Session log's settings and its start/stop.

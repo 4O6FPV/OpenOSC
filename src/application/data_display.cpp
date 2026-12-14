@@ -72,7 +72,7 @@ void ApplicationController::refreshSoftKeys() {
     const bool editing = navigator_.mode() != ui::PropertyNavigator::Mode::Browse;
     Keys keys;
     if (remote_) keys = Keys::locked();
-    else if (state_.settingsOpen) keys = Keys::list(editing && !settingsMenu_.information());
+    else if (state_.settingsOpen) keys = settingsSoftKeys();
     else if (panel_ == Panel::Confirmation) keys = Keys::cancel("");
     else if (panel_ == Panel::Zero) keys = editing ? Keys::list(true) : Keys::cancel(TextId::CalibrationKey);
     else if (panel_ == Panel::InterleaveMatch || panel_ == Panel::GainMatch) keys = Keys::cancel("");
@@ -102,14 +102,17 @@ void ApplicationController::refreshSoftKeys() {
     } else if (panel_ == Panel::Companion && companionSoftKeys(keys)) {
 #endif
     } else if (panel_ != Panel::None) keys = Keys::list(editing);
-    else if (decoderScreen()) { // Plan §4.4: Protocol, View, Jump (HOLD only), back to the Scope or Detail back.
+    else if (decoderScreen()) { // Plan §4.4: Protocol, View, Jump (HOLD only), the decoder Off or Detail back.
         static constexpr TextId views[] = {TextId::DecodeViewWave, TextId::DecodeViewSplit, TextId::MsgTable};
         const auto &d = prefs_.scope.decoder;
         keys.keys[0] = {TextId::MsgProtocol, ui::DecoderProperties::protocolName(d.protocol), true};
         keys.keys[1] = {TextId::MsgView, views[unsigned(d.view) < 3 ? unsigned(d.view) : 0], true};
         keys.keys[2] = {TextId::MsgJump, data_.scopeHeld() ? ui::TextRef("HOLD") : ui::TextRef(TextId::MsgHoldOnly), data_.scopeHeld()};
-        keys.keys[3] = decoderDetail_ ? ui::SoftKey{TextId::Back, TextId::MsgTable, true} : ui::SoftKey{TextId::WakeScope, "", true};
+        keys.keys[3] = decoderDetail_ ? ui::SoftKey{TextId::Back, TextId::MsgTable, true} : ui::SoftKey{TextId::Off, TextId::AnalyzeDecoder, true};
     } else { view_.softKeys(nullptr); return; }
+    if (!remote_ && !state_.settingsOpen) meterSoftKeys(keys); // DMM Measurement's first page: F1 Log, F2 Digits.
+    if (!remote_ && !state_.settingsOpen) scopeSoftKeys(keys); // Channel, Trigger, Analyze: F1 Measure, F2 Probe, Level 50%, Cursors.
+    if (!remote_ && !state_.settingsOpen && (atScopeMenuRoot() || atMeterMenuRoot())) keys.keys[2] = {TextId::SettingsPath, "", true}; // F3 Settings.
     view_.softKeys(&keys);
 }
 // As imageKeys: F4 always (Back to the list, or out of it); F2 only in the preview (Full 1:1 or Fit);

@@ -84,11 +84,27 @@ const char *lineRole(Protocol p, bool first, const decoding::Settings &s) { // T
     }
 }
 } // namespace
-DecoderProperties::DecoderProperties(const decoding::Settings &settings) : settings_(settings) { layout(); }
+DecoderProperties::DecoderProperties(const decoding::Settings &settings, Page page) : settings_(settings), page_(page) { layout(); }
+DecoderProperties::Page DecoderProperties::opens(Row r) {
+    return r == R::ProtocolSettings ? Page::Protocol : r == R::Thresholds ? Page::Thresholds : Page::Main;
+}
+void DecoderProperties::add(Row r) { if (count_ < MaximumRows) rows_[count_++] = r; }
 void DecoderProperties::layout() {
     count_ = 0;
-    const auto add = [this](R r) { if (count_ < MaximumRows) rows_[count_++] = r; };
+    if (page_ == Page::Protocol) { protocolRows(); return; }
+    if (page_ == Page::Thresholds) { thresholdRows(); return; }
+    protocolRows(); // Main lists a page only when it has rows.
+    const bool protocol = count_ != 0;
+    count_ = 0;
+    thresholdRows();
+    const bool thresholds = count_ != 0;
+    count_ = 0;
     add(R::Protocol); add(R::View); add(R::Update);
+    if (protocol) add(R::ProtocolSettings);
+    if (thresholds) add(R::Thresholds);
+    if (settings_.enabled) add(R::SaveCsv);
+}
+void DecoderProperties::protocolRows() {
     const auto &s = settings_;
     switch (s.protocol) {
     case Protocol::Uart: case Protocol::Rs232:
@@ -124,19 +140,43 @@ void DecoderProperties::layout() {
         break;
     default: break;
     }
-    const bool envelopeOnly = s.protocol == Protocol::Dcf77 && s.dcf77Carrier;
-    if (!envelopeOnly) {
-        if (s.difference()) add(R::Difference);
-        else {
-            const unsigned sources = s.sources();
-            if (sources & 1) add(R::Threshold1);
-            if (sources & 2) add(R::Threshold2);
-        }
-        add(R::HysteresisMode);
-        if (s.hysteresis == decoding::Hysteresis::Manual) add(R::Hysteresis);
-        add(R::MinPulse);
+}
+void DecoderProperties::thresholdRows() {
+    const auto &s = settings_;
+    if (s.protocol == Protocol::Dcf77 && s.dcf77Carrier) return; // The carrier's envelope: no digital thresholds.
+    if (s.difference()) add(R::Difference);
+    else {
+        const unsigned sources = s.sources();
+        if (sources & 1) add(R::Threshold1);
+        if (sources & 2) add(R::Threshold2);
     }
-    if (s.enabled) add(R::SaveCsv);
+    add(R::HysteresisMode);
+    if (s.hysteresis == decoding::Hysteresis::Manual) add(R::Hysteresis);
+    add(R::MinPulse);
+}
+// "RX CH1, 115200 bd": the line the protocol is read from (the difference of both inputs) and its rate, where it has one.
+void DecoderProperties::summary(char *output, size_t capacity) const {
+    const auto &s = settings_;
+    char source[24], rate[24] = "";
+    if (s.difference()) std::snprintf(source, sizeof source, "%s", s.protocol == Protocol::Can ? "CANH-CANL" : "CH1-CH2");
+    else {
+        const unsigned channel = s.protocol == Protocol::I2c ? s.i2c.sdaChannel : s.protocol == Protocol::Spi ? s.spi.clockChannel
+                               : s.protocol == Protocol::Can ? unsigned(s.can.source) : s.channel;
+        std::snprintf(source, sizeof source, "%s CH%u", lineRole(s.protocol, channel == 0, s), (channel & 1) + 1);
+    }
+    switch (s.protocol) {
+    case Protocol::Uart: case Protocol::Rs232: case Protocol::Rs485: case Protocol::Modbus: case Protocol::Mavlink:
+        std::snprintf(rate, sizeof rate, "%lu bd", static_cast<unsigned long>(s.uart.baud)); break;
+    case Protocol::Lin: std::snprintf(rate, sizeof rate, "%lu bd", static_cast<unsigned long>(s.lin.baud)); break;
+    case Protocol::Can: TableText::quantity(s.can.bitrate, "bit/s", rate, sizeof rate); break;
+    default: break;
+    }
+    if (*rate) std::snprintf(output, capacity, "%s, %s", source, rate);
+    else std::snprintf(output, capacity, "%s", source);
+}
+const char *DecoderProperties::title() const {
+    if (page_ == Page::Protocol) return Protocols::name(settings_.protocol); // "UART": the protocol whose settings these are.
+    return tr(page_ == Page::Thresholds ? TextId::DecoderThresholdsTitle : TextId::DecoderTitle);
 }
 void DecoderProperties::baudHint(const char *state) { std::snprintf(hint_, sizeof hint_, "%s", state ? state : ""); }
 void DecoderProperties::result(const char *summary) { std::snprintf(result_, sizeof result_, "%s", summary ? summary : ""); }
@@ -168,6 +208,7 @@ PropertyKind DecoderProperties::kind(unsigned i) const {
     case R::DataBitrate: case R::DataSamplePoint:
     case R::Threshold1: case R::Threshold2: case R::Difference: case R::Hysteresis: case R::MinPulse: return PropertyKind::Number;
     case R::SaveCsv: case R::DetectBaud: return PropertyKind::Action;
+    case R::ProtocolSettings: case R::Thresholds: return PropertyKind::Page;
     default: return PropertyKind::Choice;
     }
 }
@@ -205,6 +246,8 @@ TextId DecoderProperties::nameId(unsigned i) const {
     case R::MinPulse: return T::DecoderMinPulse;
     case R::SaveCsv: return T::BodeSaveCsv;
     case R::DetectBaud: return T::DecoderDetectBaud;
+    case R::ProtocolSettings: return T::DecoderProtocolSettings;
+    case R::Thresholds: return T::DecoderThresholds;
     default: return T::Count; // A line's or a threshold's role, LIN's ID: name().
     }
 }
@@ -248,6 +291,7 @@ void DecoderProperties::value(unsigned i, char *output, size_t capacity) const {
         return;
     case R::SaveCsv: std::snprintf(output, capacity, "%s", result_); return;
     case R::DetectBaud: std::snprintf(output, capacity, "%s", hint_); return;
+    case R::ProtocolSettings: summary(output, capacity); return;
     default: PropertyList::value(i, output, capacity); return;
     }
 }

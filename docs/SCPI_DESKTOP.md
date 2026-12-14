@@ -58,7 +58,7 @@ waveform block keeps its announced length and queues `-230`.
 For example, `SYST:SET "display.brightness",65` adjusts the backlight and
 `SYST:SET:KEYS? "display.language"` lists languages supported by this build.
 
-**Settings → Device → Power → 1 kHz reference** controls the automatic probe compensation signal
+**Settings → Device → Power → Generator → 1 kHz reference** controls the automatic probe compensation signal
 while the scope is active and the manual generator output is off. The default is enabled, including
 for settings saved before this option was added. The instrument saves the choice during a normal
 shutdown or restart. Set `SYST:SET "generator.reference_output",OFF` to disable it. `OUTP ON` still
@@ -227,7 +227,7 @@ An unknown `DMM:` command answers `-113`. Use `DMM:AUTO` for the DMM's automatic
 
 By default, scope Auto Setup can move each channel's vertical 0 V reference to centre its waveform.
 `SYST:SET "scope.keys.keep_offset",ON` keeps the vertical 0 V position set for each channel while Auto Setup
-chooses V/div and time/div. This is **Keep 0 V** under **Settings → Display → Scope shortcuts →
+chooses V/div and time/div. This is **Keep 0 V** under **Settings → Keys & tips → Scope shortcuts →
 AUTO vertical offset**. Use `OFF` to restore the default **Auto** behaviour.
 With 0 V at or beyond a grid edge, part of a waveform may stay outside the visible plot.
 
@@ -296,7 +296,7 @@ never contains `CNT`.
 | `SYST:DMM:CONT[?] WARNAC` | AC threshold in V, 10 to 250 |
 | `SYST:DMM:CONT[?] WARNCOLOR` | `0` Default, then the 16 named colors (`SYST:DMM:CONT:OPT? WARNCOLOR`) |
 
-These set the same values as **Measurement → Voltage warning**. The warning is enabled by
+These set the same values as **Measurement → Alerts → Voltage warning**. The warning is enabled by
 default at 60 V DC and 30 V AC. In V DC or V AC, the yellow triangle appears when the magnitude
 reaches the threshold and clears below 95% of that threshold. OpenOSC HOLD and REL still use
 the live, absolute reading for the warning. An overload or the meter's own HOLD also shows the
@@ -316,8 +316,8 @@ suitable measurement procedure to verify the absence of voltage.
 | `SYST:DMM:TEMP:CJUN[?]` | Manual cold junction in °C, -50 to 100 in steps of 0.1, or `NONE` |
 | `SYST:DMM:TEMP:UNIT[?]` | `C` or `F` on the screen; readings over SCPI are always in °C |
 
-These set the same values as **Measurement → Thermocouple type**, **Manual
-junction** and **Temp units** in the multimeter menu; a `CJUN` value or
+Under **Measurement → Temperature**, these commands set **Thermocouple type**,
+**Manual junction** and **Temp units**. A `CJUN` value or
 `NONE` also sets **Junction source** to Manual. The type selects the curve
 the temperature reading uses, so a client reading temperature should query
 it. `CJUN` accepts the whole -50 to 100 range for every type. A junction
@@ -353,7 +353,7 @@ or is canceled. Deletion while a file is in use returns `-221`.
 Compressed waveform exports use `CAPnnnnn.CSV.GZ` and `CAPnnnnn.RAW.GZ`. Take the filename
 from `MMEM:CAT? "CAPTURES"` and download the gzip bytes with `MMEM:DATA?`. Decompress them on
 the host to recover the original CSV or RAW file. Save waveforms from the instrument's
-**Analyze** menu in either gzip format. Plain `CAPnnnnn.CSV` and `CAPnnnnn.RAW` files from
+**Analyze → Save waveform** menu in either gzip format. Plain `CAPnnnnn.CSV` and `CAPnnnnn.RAW` files from
 earlier firmware stay listed and downloadable.
 
 While **Settings → Files & USB → Waveforms** is open on the instrument, including its delete

@@ -1,7 +1,7 @@
 // The main screens in every language of locales/languages.json, drawn by the real views
-// (scripts/test_ui_screens.py builds and runs this): Scope with a record, its FFT, FFT waterfall and Trigger panel,
-// the DMM digital, analog and live trend, the generator and its Wave panel, the Bode plot, results and table, the
-// decoder's panel, table and strip with decoded events, and a long notice.
+// (scripts/test_ui_screens.py builds and runs this). Coverage includes Scope, FFT, FFT waterfall, Trigger and
+// Analyze panels, DMM digital, analog, live trend and menus, the generator and its panels, the Bode plot, results
+// and table, the decoder's panels, table and strip with decoded events, and a long notice.
 // Gate for each language: no critical overflow (a setting, value, reading, state or warning that does
 // not fit: ui::TextDiagnostics), no label clipped (one ending in an ellipsis is a name and allowed) or
 // outside its parent or the screen, no text shortened by its buffer (i18n::truncations).
@@ -16,7 +16,8 @@
 #include "openosc/ui/components/text_fit.hpp"
 #include "openosc/ui/editors/decoder_properties.hpp"
 #include "openosc/ui/editors/generator_editor.hpp"
-#include "openosc/ui/editors/meter_properties.hpp"
+#include "openosc/ui/editors/meter_menu.hpp"
+#include "openosc/ui/editors/scope_actions.hpp"
 #include "openosc/ui/editors/meter_voltage_warning_properties.hpp"
 #include "openosc/ui/editors/trigger_editor.hpp"
 #include "openosc/ui/screens/meter_screen.hpp"
@@ -45,6 +46,34 @@ std::string language, screen;
 struct Finding { std::string language, screen, component, reason, text; int boxWidth, width; };
 std::vector<Finding> findings;
 unsigned clipped = 0;
+
+// A physical menu row can go from a switch to a slider to a text value as the user
+// changes pages. Keep only the current control, even after revisiting each page.
+bool menuRowReuse(lv_display_t *display) {
+    using Row = ui::MenuRow;
+    auto *panel = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(panel, 320, 240);
+    ui::MenuPalette palette;
+    Row row;
+    const auto count = [&](const lv_obj_class_t *type) { return lv_obj_get_child_count_by_type(row.root(), type); };
+    row.update(panel, 12, 24, "Action", "", true, palette);
+    bool ok = count(&lv_label_class) == 1;
+    for (unsigned i = 0; i < 8; ++i) {
+        row.update(panel, 12, 24, "Enabled", "", true, palette, Row::X, 290, {Row::ToggleWidth});
+        row.toggle(i % 2);
+        ok &= count(&lv_switch_class) == 1 && !count(&lv_slider_class);
+        row.update(panel, 12, 24, "Brightness", "", false, palette, Row::X, 290, {Row::SliderWidth});
+        row.slider(50, 0, 100);
+        ok &= !count(&lv_switch_class) && count(&lv_slider_class) == 1;
+        row.update(panel, 12, 24, "Channel", "CH1", true, palette);
+        lv_refr_now(display);
+        auto *value = lv_obj_get_child_by_type(row.root(), 1, &lv_label_class);
+        ok &= !count(&lv_switch_class) && !count(&lv_slider_class) && count(&lv_label_class) == 2
+              && value && lv_obj_is_visible(value) && !std::strcmp(lv_label_get_text(value), "CH1");
+    }
+    lv_obj_delete(panel);
+    return ok;
+}
 
 bool menuGlyphs(lv_display_t *display) {
     auto *panel = lv_obj_create(lv_screen_active());
@@ -692,6 +721,10 @@ int main(int argc, char **argv) {
     lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(display, screens[0], screens[1], sizeof screens[0], LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(display, flush);
+    if (!menuRowReuse(display)) {
+        std::puts("Menu row retained an obsolete control or lost its value");
+        return 1;
+    }
     if (!menuGlyphs(display)) {
         std::puts("Menu rows clip tall glyphs");
         return 1;
@@ -814,6 +847,19 @@ int main(int argc, char **argv) {
         trigger.calibration(metadata);
         view.properties(trigger, 0);
         shot(display);
+        const auto panel = [&](const char *name, const ui::PropertyList &list) {
+            for (unsigned row = 0; row < list.count(); row += 5) {
+                const auto label = std::string(name) + "-" + std::to_string(row / 5 + 1);
+                begin(label.c_str());
+                view.properties(list, row);
+                shot(display);
+            }
+        };
+        ui::ScopeActions actions;
+        using AnalyzePage = ui::AnalyzeMenu::Page;
+        panel("analyze", ui::AnalyzeMenu(actions, AnalyzePage::Root));
+        panel("analyze-save", ui::AnalyzeMenu(actions, AnalyzePage::Save));
+        panel("analyze-position", ui::AnalyzeMenu(actions, AnalyzePage::Position));
         fresh();
         view.measurement(state);
         auto options = view.waveform().options();
@@ -917,6 +963,13 @@ int main(int argc, char **argv) {
         begin("decoder-panel");
         view.properties(ui::DecoderProperties(), 0);
         shot(display);
+        decoding::Settings uartPanel;
+        uartPanel.protocol = decoding::Protocol::Uart;
+        uartPanel.enabled = true;
+        using DecoderPage = ui::DecoderProperties::Page;
+        panel("decoder-uart", ui::DecoderProperties(uartPanel));
+        panel("decoder-uart-options", ui::DecoderProperties(uartPanel, DecoderPage::Protocol));
+        panel("decoder-thresholds", ui::DecoderProperties(uartPanel, DecoderPage::Thresholds));
         view.decoder(false, decoding::View::Split);
         // The live Table with a history whose newest burst was cut by its record (GitHub #477): its line fits.
         fresh();
@@ -1020,23 +1073,36 @@ int main(int argc, char **argv) {
         const dmm::TemperatureSettings junction{-100, false, dmm::JunctionSource::Manual, dmm::ThermocoupleType::B};
         ui::MeterProperties meter(result);
         meter.temperature(junction);
+        ui::MeterMenu meterMenu(meter);
+        using MeterPage = ui::MeterMenu::Page;
+        panel("dmm-measurement", meterMenu);
+        meterMenu.page(MeterPage::Logging);
+        panel("dmm-logging", meterMenu);
+        meterMenu.page(MeterPage::Statistics);
+        panel("dmm-statistics-menu", meterMenu);
+        meterMenu.page(MeterPage::Appearance);
+        panel("dmm-appearance", meterMenu);
+        meterMenu.page(MeterPage::FunctionKeys);
+        panel("dmm-function-keys", meterMenu);
+        meterMenu.page(MeterPage::Alerts);
         begin("dmm-voltage-warning-row");
-        view.properties(meter, ui::MeterProperties::VoltageWarning);
+        view.properties(meterMenu, meterMenu.row(ui::MeterProperties::VoltageWarning));
         shot(display);
         begin("dmm-voltage-warning");
         view.properties(ui::MeterVoltageWarningProperties(), ui::MeterVoltageWarningProperties::Color);
         shot(display);
         begin("dmm-thermocouple");
-        view.properties(meter, ui::MeterProperties::ThermocoupleType);
+        meterMenu.page(MeterPage::Temperature);
+        view.properties(meterMenu, meterMenu.row(ui::MeterProperties::ThermocoupleType));
         shot(display);
         begin("dmm-thermocouple-manual");
-        view.properties(meter, ui::MeterProperties::ColdJunction);
+        view.properties(meterMenu, meterMenu.row(ui::MeterProperties::ColdJunction));
         shot(display);
         auto automatic = junction;
         automatic.source = dmm::JunctionSource::McuLive;
         meter.temperature(automatic).mcuJunction(-100);
         begin("dmm-thermocouple-mcu");
-        view.properties(meter, ui::MeterProperties::JunctionSource);
+        view.properties(meterMenu, meterMenu.row(ui::MeterProperties::JunctionSource));
         shot(display);
         begin("dmm-thermocouple-warning");
         char warning[96];
@@ -1055,7 +1121,15 @@ int main(int argc, char **argv) {
         shot(display);
         begin("generator-wave");
         ui::GeneratorEditor wave;
-        wave.begin(output.requested, true);
+        wave.begin(output.requested, ui::GeneratorEditor::Page::Wave);
+        view.properties(wave, 0);
+        shot(display);
+        begin("generator-parameters");
+        wave.begin(output.requested, ui::GeneratorEditor::Page::Parameters);
+        view.properties(wave, 0);
+        shot(display);
+        begin("generator-output");
+        wave.begin(output.requested, ui::GeneratorEditor::Page::Output);
         view.properties(wave, 0);
         shot(display);
         // Bode: the plot, its results, its table.

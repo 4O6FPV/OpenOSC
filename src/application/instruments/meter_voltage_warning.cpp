@@ -11,8 +11,7 @@ void ApplicationController::meterVoltageWarningKeys(uint32_t keys, uint32_t now)
     using Outcome = ui::PropertyNavigator::Outcome;
     const auto outcome = navigator_.keys(keys, warningEditor_);
     if (outcome == Outcome::Back) {
-        meterEditor_ = meterProperties();
-        openPanel(Panel::Meter, meterEditor_, ui::MeterProperties::VoltageWarning);
+        openMeterMenu(ui::MeterMenu::Page::Alerts, ui::MeterProperties::VoltageWarning);
         return;
     }
     if (outcome == Outcome::Changed) applyMeterVoltageWarning(warningEditor_, now);

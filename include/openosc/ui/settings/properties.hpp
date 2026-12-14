@@ -3,6 +3,7 @@
 #include "openosc/ui/settings/menu.hpp"
 #include "openosc/ui/editors/property_list.hpp"
 #include "openosc/ui/settings/calibration_rows.hpp"
+#include "openosc/instrument/mode.hpp"
 
 namespace openosc::ui {
 // The rows of the open Settings page as properties: pages, actions, and the settings themselves as
@@ -22,11 +23,15 @@ public:
     // (InterleaveConditions bits), and the ZT703S offset of the clock that runs (null: not measured).
     struct InterleaveState { uint32_t blockers = 0; bool calibrated = true; float offset = 0; bool measuring = false; };
     void interleave(const InterleaveState &state) { interleave_ = state; }
+    // Whose keys Keys & tips > Key guide lists: the screen Settings was opened from.
+    void mode(MeasurementMode mode) { mode_ = mode; }
+    MeasurementMode mode() const { return mode_; }
     const CalibrationDraft &calibration() const { return calibration_.draft(); }
     const char *title() const override { return menu_.title(); }
     unsigned count() const override { return menu_.count(); }
     PropertyKind kind(unsigned row) const override;
     TextId nameId(unsigned row) const override;
+    void name(unsigned row, char *output, size_t capacity) const override;
     void value(unsigned row, char *output, size_t capacity) const override;
     unsigned options(unsigned row) const override;
     unsigned option(unsigned row) const override;
@@ -43,6 +48,7 @@ private:
     Preferences prefs_;
     InterleaveState interleave_;
     uint32_t activeRunMode_;
+    MeasurementMode mode_ = MeasurementMode::Oscilloscope;
     CalibrationRows calibration_;
 };
 } // namespace openosc::ui

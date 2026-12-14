@@ -4,7 +4,13 @@
 #include <cstdint>
 
 namespace openosc::ui {
-enum class SettingsPage : uint8_t { Root, Display, Appearance, Files, Device, About, Storage, Memory, Performance, Power, Calibration, Gain, Interleave, ScopeKeys, Tooltips, Count };
+// Settings' pages (GitHub #201 menu map): each its canonical parent for open(page, action); Back climbs
+// the path actually taken, so a row that leads to another branch's page (Files & USB > Storage) returns
+// where it was chosen.
+enum class SettingsPage : uint8_t {
+    Root, Display, StatusBar, Appearance, Theme, KeysAndTips, ScopeKeys, Tooltips, KeyGuide, Files, Usb, ClearFiles,
+    Device, About, Storage, Memory, Performance, Power, PowerGenerator, BatteryCorrection, Calibration, Gain, Interleave, Count
+};
 enum class SettingsAction : uint8_t {
     None, Close, Back, Brightness, ReloadPreferences, ReloadTheme, BuiltinTheme, About, Storage, Recovery, UsbRemote,
     RunProfile, Restart, BacklightTimeout, BacklightIdleLevel, PowerOffTimeout, RestoreSettings, Images, ClearImages,
@@ -21,12 +27,19 @@ enum class SettingsAction : uint8_t {
     Captures, ClearCaptures, // Settings > Files & USB > Waveforms and Clear waveforms (GitHub #186).
     Companion,
     MeterReadingSize,
-    MeterRememberFunction, KeepScopeZoom, InvertScaleKeys,
+    KeepScopeZoom, InvertScaleKeys,
     AutoOffset, // Settings > Display > Scope shortcuts > AUTO vertical offset (GitHub #348): Auto or Keep 0 V.
     GeneratorReference, // Settings > Device > Power > 1 kHz reference (GitHub #362): the automatic probe-compensation square.
     Language, // Settings > Language: the user interface's language (i18n), in each language's own name.
     AdjustmentPopups, // Settings > Display > Adjustment pop-ups (GitHub #395, #418): Off, DMM, Scope or Both.
-    MeasureInterleave // Scope calibration > Interleave offset > Start measurement (ZT706S, GitHub #405).
+    MeasureInterleave, // Scope calibration > Interleave offset > Start measurement (ZT706S, GitHub #405).
+    // Display > Appearance: the instruments' own editors, opened from Settings and back to their row here.
+    ScopeLayout, ScopeColors, MeterAppearance,
+    MeterFunctionKeys, // Keys & tips > DMM function keys: Measurement > Function keys, back to its row here.
+    F1Hold, F3Hold,    // Keys & tips > Scope shortcuts: what the fixed F1 and F3 holds do (read only).
+    // Keys & tips > Key guide: each key tapped, then held, in KeyGuide's row order (read only).
+    GuideF1, GuideF1Hold, GuideF2, GuideF2Hold, GuideF3, GuideF3Hold, GuideF4, GuideF4Hold, GuideMode, GuideModeHold,
+    GuideMenu, GuideMenuHold, GuideHold, GuideHoldHold, GuideRel, GuideRelHold, GuideAuto, GuideAutoHold
 };
 struct SettingsEntry {
     TextId name;
@@ -42,11 +55,12 @@ struct SettingsPageDefinition {
 // The Settings pages and where the user is in them; SettingsProperties shows a page's rows.
 class SettingsMenu {
 public:
+    static constexpr unsigned PageRows = 4; // Rows on one screen page (SettingsView), F1/F2 step by them.
     void open();
-    // Opened straight on `page` at the row of `action` (a Scope shortcut); Back climbs its parents.
+    // Opened straight on `page` at the row of `action` (a shortcut); Back climbs its canonical parents.
     void open(SettingsPage page, SettingsAction action);
-    void select(unsigned row) { if (row < count()) selected_[unsigned(page_)] = uint8_t(row); }
-    bool back(); // False at the root: return to the instrument.
+    void select(unsigned row) { if (row < count()) selected_[unsigned(page())] = uint8_t(row); }
+    bool back(); // False at the root: return to where Settings was opened from.
     // Opens the row's page (if it has one) and returns its action (None for a plain page).
     SettingsAction enter(unsigned row);
     const char *title() const { return tr(definition().title); }
@@ -54,17 +68,23 @@ public:
     // The page's place: "Settings / Device / Power", each part the name of the row that leads to it
     // (`depth` parts at most, the nearest ones; the root is Settings). The number of parts written.
     unsigned path(char *output, size_t capacity, unsigned depth = 8) const;
-    unsigned count() const { return definition().count; }
+    // The page's rows. Its Back row only where it shares the last screen page with others: a full
+    // last page leaves Back to F4.
+    unsigned count() const;
     const SettingsEntry &entry(unsigned row) const;
     const SettingsEntry &current() const { return entry(selected()); }
-    unsigned selected() const { return selected_[unsigned(page_)]; }
-    SettingsPage page() const { return page_; }
-    bool information() const { return page_ == SettingsPage::About || page_ == SettingsPage::Storage || page_ == SettingsPage::Memory; }
+    unsigned selected() const { return selected_[unsigned(page())]; }
+    SettingsPage page() const { return trail_[depth_ - 1]; }
+    bool root() const { return depth_ == 1; }
+    bool information() const { return page() == SettingsPage::About || page() == SettingsPage::Storage || page() == SettingsPage::Memory; }
 
 private:
+    static constexpr unsigned MaxDepth = 6;
     static const SettingsPageDefinition &definition(SettingsPage page);
-    const SettingsPageDefinition &definition() const { return definition(page_); }
-    SettingsPage page_ = SettingsPage::Root;
+    const SettingsPageDefinition &definition() const { return definition(page()); }
+    void push(SettingsPage page) { if (depth_ < MaxDepth) trail_[depth_++] = page; else trail_[MaxDepth - 1] = page; }
+    SettingsPage trail_[MaxDepth]{SettingsPage::Root};
+    uint8_t depth_ = 1;
     uint8_t selected_[unsigned(SettingsPage::Count)]{};
 };
 } // namespace openosc::ui

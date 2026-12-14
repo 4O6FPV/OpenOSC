@@ -1,6 +1,7 @@
 #include "openosc/application/controller.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
+#include "openosc/ui/editors/scope_actions.hpp"
 #include <cstdio>
 #include <new>
 
@@ -53,13 +54,20 @@ void ApplicationController::leaveCaptures(uint32_t now) {
         view_.notify(Tooltip::Advisory, text, now);
     }
     closeCaptures();
+    // Opened from Analyze > Save waveform > Waveforms: back there, on its row.
+    const auto &from = scopeTrail_[scopeDepth_ ? scopeDepth_ - 1 : 0];
+    if (scopeDepth_ && Panel(from.panel) == Panel::Analyze && ui::AnalyzeMenu::Page(from.page) == ui::AnalyzeMenu::Page::Save) {
+        panel_ = Panel::None; state_.settingsOpen = false;
+        popScopeReturn();
+        return;
+    }
     panel_ = Panel::None; state_.settingsOpen = true;
     navigator_.reset(settingsMenu_.selected());
     showSettings();
 }
 void ApplicationController::captureKeys(uint32_t keys, uint32_t now) {
     if (!keys) return;
-    if (keys & Keypad::Mode) { leaveCaptures(now); closeSettings(); return; }
+    if (keys & Keypad::Mode) { beginScopeMenu(); leaveCaptures(now); closeSettings(); return; } // To the screen, also from Analyze.
     if (keys & Keypad::F4) { leaveCaptures(now); return; }
     if (!captures_ || captures_->clearing()) return;
     if (keys & Keypad::F3) {

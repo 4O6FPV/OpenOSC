@@ -5,9 +5,10 @@
 #include "openosc/platform/input.hpp"
 
 namespace openosc {
-// A committed WAVEFORM/PARAMETERS field: shape, frequency, level, codes and amplitude as the
-// editor normalised them, together; refused, the editor shows the generator in force. The output
-// switch stays its own action. F1/F2/F3 go to the other panels (switchGeneratorPanel).
+// A committed WAVEFORM/PARAMETERS/OUTPUT SETTINGS field: shape, frequency, level, codes and amplitude as
+// the editor normalised them, together; refused, the editor shows the generator in force. The output
+// switch stays its own action. F1/F2/F3 go to the other panels (switchGeneratorPanel). MENU or Right
+// opens AWG file (the file list), Output settings (its page, Back returns to its row) and Layout.
 void ApplicationController::generatorEditorKeys(uint32_t keys, uint32_t now) {
     generatorPanelKeys(keys, now);
     refreshSoftKeys();
@@ -15,22 +16,34 @@ void ApplicationController::generatorEditorKeys(uint32_t keys, uint32_t now) {
 void ApplicationController::generatorPanelKeys(uint32_t keys, uint32_t now) {
     if (switchGeneratorPanel(keys, now)) return;
     const auto key = fieldKeys(keys, generatorEditor_, now);
-    if (key == FieldKey::Action && generatorEditor_.row(navigator_.row()) == ui::GeneratorEditor::Row::Layout) {
-        openGeneratorLayout(false); return;
-    }
-    if (key == FieldKey::Action && generatorEditor_.row(navigator_.row()) == ui::GeneratorEditor::Row::File) {
-        openAwgFiles(now); return;
+    if (key == FieldKey::Open) {
+        using Row = ui::GeneratorEditor::Row;
+        switch (generatorEditor_.row(navigator_.row())) {
+        case Row::Layout: openGeneratorLayout(false); return;
+        case Row::File: openAwgFiles(now); return;
+        case Row::OutputSettings: openGeneratorPage(ui::GeneratorEditor::Page::Output, 0); return;
+        default: return;
+        }
     }
     if (key != FieldKey::Committed) return;
     if (!applyGenerator(generatorEditor_.settings(), now)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgUnsupportedWaveformFrequencyDuty), now);
-    beginGeneratorEditor(generatorEditor_.wave());
+    beginGeneratorEditor(generatorEditor_.page());
     view_.properties(generatorEditor_, navigator_);
 }
 void ApplicationController::openGeneratorEditor(bool wave) {
-    view_.focusParameter(wave ? 0 : 2);
-    beginGeneratorEditor(wave);
-    openPanel(Panel::Generator, generatorEditor_);
+    openGeneratorPage(wave ? ui::GeneratorEditor::Page::Wave : ui::GeneratorEditor::Page::Parameters, 0);
+}
+void ApplicationController::openGeneratorPage(ui::GeneratorEditor::Page page, unsigned row) {
+    view_.focusParameter(page == ui::GeneratorEditor::Page::Wave ? 0 : 2);
+    beginGeneratorEditor(page);
+    openPanel(Panel::Generator, generatorEditor_, row < generatorEditor_.count() ? row : 0);
     refreshSoftKeys();
+}
+bool ApplicationController::generatorPageBack() {
+    using Editor = ui::GeneratorEditor;
+    if (panel_ != Panel::Generator || generatorEditor_.page() != Editor::Page::Output) return false;
+    openGeneratorPage(Editor::Page::Parameters, Editor::index(Editor::Page::Parameters, Editor::Row::OutputSettings));
+    return true;
 }
 void ApplicationController::openFrequencyEditor() {
     const auto &settings = data_.generator().settings();
@@ -75,8 +88,9 @@ bool ApplicationController::switchGeneratorPanel(uint32_t keys, uint32_t now) {
     const uint32_t switches = keys & (Keypad::F1 | Keypad::F3 | (panel_ == Panel::Frequency ? 0U : uint32_t(Keypad::F2)));
     if (!switches) return false;
     const bool frequency = switches & Keypad::F2, wave = !frequency && (switches & Keypad::F1);
+    const auto page = wave ? ui::GeneratorEditor::Page::Wave : ui::GeneratorEditor::Page::Parameters; // OUTPUT SETTINGS: F3 to PARAMETERS.
     const bool there = frequency ? panel_ == Panel::Frequency
-                                 : panel_ == Panel::Generator && generatorEditor_.wave() == wave;
+                                 : panel_ == Panel::Generator && generatorEditor_.page() == page;
     if (there || !finishGeneratorField(now)) return true; // Already there, or refused: stays.
     if (frequency) openFrequencyEditor();
     else openGeneratorEditor(wave);

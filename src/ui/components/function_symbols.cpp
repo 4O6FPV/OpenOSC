@@ -1,4 +1,5 @@
 #include "openosc/ui/components/function_symbols.hpp"
+#include "openosc/ui/components/tabler_pen.hpp"
 #include "openosc/ui/text_direction.hpp"
 #include "openosc/ui/components/elements.hpp"
 #include "openosc/ui/fonts.hpp"
@@ -21,34 +22,7 @@ bool quantity(S s, Quantity &q) {
 }
 unsigned fontSize(int height) { return height >= 20 ? 24 : 12; }
 int markWidth(int height) { return std::max(6, int(std::lround(height * .56))); }
-// A pen on a symbol box: Tabler coordinates (0..24) scaled to the height, round caps like the SVGs.
-struct Pen {
-    lv_layer_t *layer;
-    float x, y, scale;
-    lv_color_t color;
-    int stroke() const { return std::max(1, int(std::ceil(2 * scale))); }
-    lv_point_precise_t at(float u, float v) const { return {lv_value_precise_t(x + u * scale), lv_value_precise_t(y + v * scale)}; }
-    void line(float u1, float v1, float u2, float v2) const {
-        lv_draw_line_dsc_t d;
-        lv_draw_line_dsc_init(&d);
-        d.color = color; d.width = stroke(); d.round_start = d.round_end = 1;
-        d.p1 = at(u1, v1); d.p2 = at(u2, v2);
-        lv_draw_line(layer, &d);
-    }
-    void polyline(const float (*points)[2], unsigned count) const {
-        for (unsigned i = 1; i < count; ++i) line(points[i - 1][0], points[i - 1][1], points[i][0], points[i][1]);
-    }
-    void arc(float cu, float cv, float radius, int start, int end) const { // Degrees clockwise from +x.
-        lv_draw_arc_dsc_t d;
-        lv_draw_arc_dsc_init(&d);
-        d.color = color; d.width = stroke(); d.rounded = 1;
-        const auto centre = at(cu, cv);
-        d.center = {int32_t(std::lround(centre.x)), int32_t(std::lround(centre.y))};
-        d.radius = uint16_t(std::lround(radius * scale + stroke() / 2.f));
-        d.start_angle = start; d.end_angle = end;
-        lv_draw_arc(layer, &d);
-    }
-};
+using Pen = TablerPen; // Tabler coordinates (0..24) scaled to the height, round caps like the SVGs.
 // The Tabler outlines (docs/ui/icons/tabler/*.svg), path by path.
 void omega(const Pen &p) { // M4 19h5v-1 a7.35 7.35 0 1 1 6 0 v1h5
     p.line(4, 19, 9, 19); p.line(9, 19, 9, 18); p.arc(12, 11.29f, 7.35f, 114, 66);

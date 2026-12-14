@@ -1,6 +1,7 @@
 #pragma once
 #include "openosc/acquisition/request.hpp"
-#include "openosc/ui/editors/property_list.hpp"
+#include "openosc/ui/editors/mapped_list.hpp"
+#include "openosc/ui/editors/property_navigator.hpp"
 #include "openosc/ui/scope/options.hpp"
 #include "openosc/ui/scope/channel_view.hpp"
 
@@ -24,8 +25,11 @@ protected:
 class ChannelEditor final : public ScopeEditor {
 public:
     // Trace brightness (GitHub #86), Density and its colour (GitHub #85) are the view's, as Invert;
-    // the last row selects a duration for Colors or a colour for Mono.
-    enum Row : unsigned { Channel, Enabled, Coupling, Probe, Scale, Zero, Invert, TraceBrightness, Density, DensityDetail, Fields };
+    // DensityDetail selects a duration for Colors or a colour for Mono. CHAN<n>:CONT reaches the rows
+    // before Fields; the view's Visible, digital gain and digital offset follow for the Channel menu
+    // (DISP:CONT names them).
+    enum Row : unsigned { Channel, Enabled, Coupling, Probe, Scale, Zero, Invert, TraceBrightness, Density, DensityDetail, Fields,
+                          Visible = Fields, DigitalGain, DigitalOffset, Rows };
     void channelView(plot::ChannelView view) { view_ = view; }
     const char *title() const override { return tr(TextId::ChannelTitle); }
     int softKey() const override { return 0; } // F1: the channel's card.
@@ -35,11 +39,13 @@ public:
     void optionName(unsigned row, unsigned index, char *output, size_t capacity) const override;
     bool choose(unsigned row, unsigned index) override;
     void adjust(unsigned row, int direction) override;
-    int32_t number(unsigned row) const override { return row == Zero ? request_.frontend.position[channel_] : 0; }
-    void setNumber(unsigned row, int32_t value) override { if (row == Zero) request_.frontend.position[channel_] = value; }
+    int32_t number(unsigned row) const override;
+    void setNumber(unsigned row, int32_t value) override;
     unsigned count() const override { return plot_.channels[channel_].graded() ? Fields : DensityDetail; }
     PropertyKind kind(unsigned row) const override;
     TextId nameId(unsigned row) const override;
+    void name(unsigned row, char *output, size_t capacity) const override;
+    const plot::ChannelView &channelView() const { return view_; }
     bool optionSwatch(unsigned row, unsigned option, uint32_t &rgb) const override;
     bool valueSwatch(unsigned row, uint32_t &rgb) const override { return optionSwatch(row, option(row), rgb); }
 private:
@@ -47,9 +53,14 @@ private:
 };
 class AcquisitionEditor final : public ScopeEditor {
 public:
-    enum Row : unsigned { Timebase, Memory, Captured, Rate, Rolling, DeepMemory, Fields };
+    // ACQ:CONT reaches the rows before Fields; Interleave CH1 follows for the Acquisition menu (the
+    // setting of Settings > Device > Performance, SYST:INTerleave).
+    enum Row : unsigned { Timebase, Memory, Captured, Rate, Rolling, DeepMemory, Fields, Interleave = Fields, Rows };
     const char *title() const override { return tr(TextId::AcquisitionTitle); }
     void snapshot(const scope::FrameMetadata &metadata) { metadata_ = metadata; }
+    // The interleave mode in force (scope::InterleaveMode), as Settings > Device > Performance sets it.
+    void interleave(unsigned mode) { interleave_ = uint8_t(mode); }
+    unsigned interleave() const { return interleave_; }
     void value(unsigned row, char *output, size_t capacity) const override;
     unsigned options(unsigned row) const override;
     unsigned option(unsigned row) const override;
@@ -60,5 +71,84 @@ public:
     TextId nameId(unsigned row) const override;
 private:
     scope::FrameMetadata metadata_;
+    uint8_t interleave_ = 0;
+};
+// CHANNEL as the keys show it (GitHub #201 menu map): the input's own fields first, then Trace (what
+// the view draws) and Digital adjustments (the view's scaling of the record), each a page. With the
+// panel's navigator, Analog zero and Digital offset say over the rows what they change while selected:
+// the input's zero in hardware for the next captures (held: after RUN), or only the drawn trace.
+class ChannelMenu final : public MappedList {
+public:
+    enum class Page : uint8_t { Root, Trace, Digital, Count };
+    enum Entry : unsigned { TracePage = ChannelEditor::Rows, DigitalPage }; // The root's page rows.
+    ChannelMenu(ChannelEditor &editor, Page page, const PropertyNavigator *navigator = nullptr, bool held = false)
+        : MappedList(editor), editor_(editor), navigator_(navigator), page_(unsigned(page) < unsigned(Page::Count) ? page : Page::Root),
+          held_(held) {}
+    const char *notice() const override {
+        if (const char *refused = MappedList::notice()) return refused;
+        if (!navigator_ || navigator_->row() >= count()) return nullptr;
+        const unsigned row = map(navigator_->row());
+        if (row == ChannelEditor::Zero) return tr(held_ ? TextId::ScopeAnalogZeroHintHeld : TextId::ScopeAnalogZeroHint);
+        return row == ChannelEditor::DigitalOffset ? tr(TextId::ScopeDigitalOffsetHint) : nullptr;
+    }
+    Page page() const { return page_; }
+    static Page opens(unsigned entry) { return entry == TracePage ? Page::Trace : entry == DigitalPage ? Page::Digital : Page::Count; }
+    // The row an editor row (or page row) is shown on in its page; count() when not shown.
+    unsigned index(unsigned row) const {
+        for (unsigned i = 0; i < count(); ++i) if (map(i) == row) return i;
+        return count();
+    }
+    // The page an editor row is shown on.
+    static Page pageOf(unsigned row) {
+        using R = ChannelEditor;
+        return row == R::Visible || row == R::TraceBrightness || row == R::Density || row == R::DensityDetail ? Page::Trace
+             : row == R::DigitalGain || row == R::DigitalOffset ? Page::Digital : Page::Root;
+    }
+    const char *title() const override {
+        return page_ == Page::Root ? source().title() : tr(page_ == Page::Trace ? TextId::ControlsTrace : TextId::ScopeDigitalAdjustments);
+    }
+    unsigned count() const override {
+        return page_ == Page::Root ? 9 : page_ == Page::Digital ? 2 : editor_.plot().channels[editor_.channel()].graded() ? 4 : 3;
+    }
+    unsigned map(unsigned row) const override {
+        using R = ChannelEditor;
+        static constexpr unsigned root[] = {R::Channel, R::Enabled, R::Coupling, R::Probe, R::Scale, R::Zero, R::Invert, TracePage, DigitalPage};
+        static constexpr unsigned trace[] = {R::Visible, R::TraceBrightness, R::Density, R::DensityDetail};
+        static constexpr unsigned digital[] = {R::DigitalGain, R::DigitalOffset};
+        if (row >= count()) return R::Rows;
+        return page_ == Page::Root ? root[row] : page_ == Page::Trace ? trace[row] : digital[row];
+    }
+    PropertyKind kind(unsigned row) const override { return isPage(row) ? PropertyKind::Page : MappedList::kind(row); }
+    TextId nameId(unsigned row) const override {
+        return map(row) == TracePage ? TextId::ControlsTrace : map(row) == DigitalPage ? TextId::ScopeDigitalAdjustments : MappedList::nameId(row);
+    }
+    void name(unsigned row, char *output, size_t capacity) const override {
+        if (isPage(row)) i18n::copy(output, capacity, nameId(row)); else MappedList::name(row, output, capacity);
+    }
+    void value(unsigned row, char *output, size_t capacity) const override {
+        if (isPage(row)) { if (capacity) output[0] = 0; } else MappedList::value(row, output, capacity);
+    }
+    unsigned options(unsigned row) const override { return isPage(row) ? 0 : MappedList::options(row); }
+private:
+    bool isPage(unsigned row) const { return map(row) == TracePage || map(row) == DigitalPage; }
+    ChannelEditor &editor_;
+    const PropertyNavigator *navigator_;
+    Page page_;
+    bool held_;
+};
+// ACQUISITION as the keys show it: the controls of the capture, then the record they gave.
+class AcquisitionMenu final : public MappedList {
+public:
+    explicit AcquisitionMenu(AcquisitionEditor &editor) : MappedList(editor) {}
+    unsigned count() const override { return 7; }
+    unsigned map(unsigned row) const override {
+        using R = AcquisitionEditor;
+        static constexpr unsigned rows[] = {R::Timebase, R::Memory, R::DeepMemory, R::Rolling, R::Interleave, R::Captured, R::Rate};
+        return row < 7 ? rows[row] : unsigned(R::Rows);
+    }
+    unsigned index(unsigned row) const {
+        for (unsigned i = 0; i < count(); ++i) if (map(i) == row) return i;
+        return 0;
+    }
 };
 } // namespace openosc::ui

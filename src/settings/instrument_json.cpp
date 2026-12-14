@@ -39,6 +39,8 @@ static_assert(sizeof thermocoupleTypes / sizeof *thermocoupleTypes == unsigned(d
 constexpr const char *factoryRecordFormats[] = {"auto", "long", "compact", "mkr"}; // FactoryRecordPolicy.
 constexpr const char *displays[] = {"primary", "statistics", "trend", "analog"};
 constexpr const char *faces[] = {"ibm", "mono", "segment"}, *palettes[] = {"dark", "amber", "paper"};
+constexpr const char *f2Priorities[] = {"default", "resistance", "continuity", "diode", "capacitance"};
+static_assert(sizeof f2Priorities / sizeof *f2Priorities == MeterPreferences::F2Priorities, "a key per F2 priority");
 constexpr uint32_t trendSpans[] = {10, 30, 60, 120, 300, 600, 1800, 3600, 10800, 21600, 43200, 86400}; // dmm::History::SpanSeconds.
 static_assert(sizeof trendSpans / sizeof *trendSpans == MeterPreferences::TrendSpans, "a span per trend window");
 // The trendSpans index in [from, to) of `seconds`; `to` when none.
@@ -398,6 +400,7 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
         !choice(meter, "display", output.meter.display, displays) ||
         !boolean(meter, "large_reading", output.meter.largeReading) ||
         !boolean(meter, "remember_function", output.meterRememberFunction) ||
+        !choice(meter, "f2_priority", output.meter.f2Priority, f2Priorities) ||
         !boolean(meter, "statistics", output.meter.statistics) || !boolean(meter, "bar_graph", output.meter.bar) ||
         !boolean(meter, "bar_scale_unit", output.meter.barUnit) || !boolean(meter,"auto",output.meter.automatic) ||
         !number(meter,"range_index",output.meter.range) || !choice(meter, "face", output.meter.face, faces) ||
@@ -582,6 +585,8 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     meter["display"] = displays[values.meter.display]; meter["statistics"] = bool(values.meter.statistics); meter["bar_graph"] = bool(values.meter.bar);
     meter["large_reading"] = values.meter.largeReading;
     if (values.meterRememberFunction) meter["remember_function"] = true; // Older builds never see the key while it is off.
+    if (values.meter.f2Priority && values.meter.f2Priority < MeterPreferences::F2Priorities)
+        meter["f2_priority"] = f2Priorities[values.meter.f2Priority]; // Only a chosen function: Default is the key absent.
     meter["bar_scale_unit"] = values.meter.barUnit;
     const unsigned span = values.meter.trendSpan < MeterPreferences::TrendSpans ? values.meter.trendSpan : MeterPreferences::DefaultTrendSpan;
     if (span < MeterPreferences::LegacyTrendSpans) meter["trend_span_s"] = trendSpans[span];

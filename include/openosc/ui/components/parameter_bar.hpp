@@ -78,6 +78,11 @@ private:
     void show(unsigned index, TextRef title, TextRef value); // Texts on the labels, fitted.
     void paint();                         // Borders and colours of the layer on show.
     void decorations(bool visible);       // The screen's own children of the cards.
+    // A context key's sign (SoftKey::sign) on its card's title line, created on first use, hidden
+    // with SoftSign::None; never one of the screen's decorations.
+    static constexpr int SignHeight = 14; // The title line, as the DMM cards' signs (MeterCards).
+    void sign(unsigned index, SoftSign sign);
+    static void drawSign(lv_event_t *event);
     void arrange();
     void fit(unsigned index); // The title's and the value's version and face: 12, or condensed 11 when 12 does not fit (or Card::condensed).
     lv_obj_t *root_ = nullptr;
@@ -89,6 +94,8 @@ private:
                                   {TextId::Count, TextId::Count}, {TextId::Count, TextId::Count}};
     bool live_[Count]{true, true, true, true}, context_ = false;
     lv_obj_t *hidden_[Count][Decorations]{}; // What context() hid, shown again by release().
+    lv_obj_t *signs_[Count]{};
+    SoftSign signKinds_[Count]{};
     bool selectedText_ = false, customFont_ = false; // The selected card's text in foreground_; text() font in force.
     int widths_[Count]{};
     int heights_[Count]{}; // Each value's box as arranged (fit() measures against it).

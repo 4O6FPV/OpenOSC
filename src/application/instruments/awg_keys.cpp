@@ -10,10 +10,10 @@
 // whole file is validated), then committed. Up/Down select, MENU (or Right, F1) loads, F4 back to
 // WAVEFORM; MODE leaves as anywhere (the browser and an unfinished load go, serviceAwgFiles).
 namespace openosc {
-void ApplicationController::beginGeneratorEditor(bool wave) {
+void ApplicationController::beginGeneratorEditor(ui::GeneratorEditor::Page page) {
     const auto &output = data_.generator();
     const auto snapshot = output.snapshot();
-    generatorEditor_.begin(output.settings(), wave, snapshot.timerHz);
+    generatorEditor_.begin(output.settings(), page, snapshot.timerHz);
     const bool file = snapshot.arbitrarySource == generator::ArbitrarySource::File && snapshot.arbitraryRevision == awgRevision_;
     generatorEditor_.arbitrary({snapshot.arbitrarySamples, snapshot.arbitraryPoints, snapshot.arbitraryRevision, file ? awgFile_ : ""});
 }
@@ -36,12 +36,8 @@ void ApplicationController::closeAwgFiles(bool toPanel) {
         awgFiles_ = nullptr;
     }
     if (!toPanel) return;
-    view_.focusParameter(0);
-    beginGeneratorEditor(true);
-    unsigned row = 0;
-    while (row + 1 < generatorEditor_.count() && generatorEditor_.row(row) != ui::GeneratorEditor::Row::File) ++row;
-    openPanel(Panel::Generator, generatorEditor_, row);
-    refreshSoftKeys();
+    using Editor = ui::GeneratorEditor;
+    openGeneratorPage(Editor::Page::Wave, Editor::index(Editor::Page::Wave, Editor::Row::File));
 }
 void ApplicationController::showAwgFiles() {
     if (awgFiles_ && uiReady_) view_.awgFiles(awgFiles_->list());

@@ -12,6 +12,13 @@ void Painter::draw() {
         return lv_area_t{std::max(saved.x1, a.x1), std::max(saved.y1, a.y1), std::min(saved.x2, a.x2), std::min(saved.y2, a.y2)};
     };
     const auto empty = [](const lv_area_t &a) { return a.x1 > a.x2 || a.y1 > a.y2; };
+    // Out of line: the grid's and the record edges' path buffers stay off this frame, under which the
+    // spectrum's queued trace and a draw wait run.
+    const auto background = [this](const RecordGaps &gaps) __attribute__((noinline)) {
+        recordGaps(gaps);
+        grid();
+        recordEdges(gaps);
+    };
     // One clear of the whole waveform frame: the plot and the marker margins, including a dirty
     // area confined to a margin (the parent may have another background, and old marker pixels
     // must disappear). The plot needs no second fill of its own.
@@ -29,9 +36,7 @@ void Painter::draw() {
         // Time traces only: X-Y and the spectrum have no time axis to run off the record.
         const RecordGaps gaps = ready && (mode == Mode::Time || mode == Mode::SpectrumOverlay)
             ? RecordGaps::of(model_.viewport(), model_.metadata().samples) : RecordGaps{};
-        recordGaps(gaps);
-        grid();
-        recordEdges(gaps);
+        background(gaps);
         if (!ready)
             text(tr(TextId::NoData), std::max<int>(2, (lv_area_get_width(&area_) - 60) / 2),
                  lv_area_get_height(&area_) / 2 - 6, palette_.readout);

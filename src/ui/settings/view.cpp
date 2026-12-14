@@ -1,4 +1,5 @@
 #include "openosc/ui/settings/view.hpp"
+#include "openosc/ui/settings/key_guide.hpp"
 #include "openosc/ui/components/property_rows.hpp"
 #include "openosc/ui/components/text_fit.hpp"
 #include <cstdio>
@@ -36,13 +37,14 @@ int SettingsView::menu(const SettingsMenu &menu, const SettingsProperties &rows,
     breadcrumb(menu);
     int firstY = 54;
     const auto shown = menu.page();
-    const TextId id = shown == SettingsPage::Appearance ? (rows.preferences().useBuiltinTheme() ? TextId::ThemeBuiltIn : TextId::ThemeCustom)
+    const TextId id = shown == SettingsPage::Theme ? (rows.preferences().useBuiltinTheme() ? TextId::ThemeBuiltIn : TextId::ThemeCustom)
         : shown == SettingsPage::Performance ? TextId::HeaderPerformance
         : shown == SettingsPage::Power ? TextId::HeaderPower
         : shown == SettingsPage::Calibration ? TextId::HeaderCalibration
         : shown == SettingsPage::Gain ? TextId::HeaderGain
         : shown == SettingsPage::Interleave ? TextId::HeaderInterleave
-        : shown == SettingsPage::ScopeKeys ? TextId::HeaderScopeKeys : TextId::Count;
+        : shown == SettingsPage::ScopeKeys ? TextId::HeaderScopeKeys
+        : shown == SettingsPage::KeyGuide ? KeyGuide::modeName(rows.mode()) : TextId::Count; // Whose keys.
     const char *header = shown == SettingsPage::Files ? persistence : id != TextId::Count ? tr(id) : nullptr;
     if (header) { // One line: the header's shorter version, then IBM Plex 11 condensed, then an ellipsis.
         auto *label = text(header, 10, 46, 282);
@@ -54,7 +56,7 @@ int SettingsView::menu(const SettingsMenu &menu, const SettingsProperties &rows,
         firstY = 68;
     }
     // Four rows within the menu above the cards, also under a header line (68 + 4 x 24 = 164).
-    const PropertyRows page{firstY, 24, 22, 4};
+    const PropertyRows page{firstY, 24, 22, SettingsMenu::PageRows};
     if (menu.count() > page.visible) {
         char counter[24];
         std::snprintf(counter, sizeof counter, "%u/%u", navigator.row() / page.visible + 1, (menu.count() + page.visible - 1) / page.visible);

@@ -18,6 +18,13 @@ constexpr Note JunctionNotes[] = {{Pitch, 120}};
 constexpr Note SchottkyNotes[] = {{Pitch, 90}, {0, 90}, {Pitch, 90}};
 } // namespace
 #endif
+bool ApplicationController::diodeTonesSilent() const {
+#if defined(__arm__) && OPENOSC_BOARD == 703
+    return !companion::link().buzzerStatus().available;
+#else
+    return false;
+#endif
+}
 void ApplicationController::serviceDiodeTones(uint32_t now) {
 #if defined(__arm__) && OPENOSC_BOARD == 703
     auto &link = companion::link();

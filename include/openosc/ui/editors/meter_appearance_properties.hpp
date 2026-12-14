@@ -43,7 +43,7 @@ public:
     // (of the Custom look: from Hybrid, Dark and IBM). Its English confirmation, or null for no reset.
     const char *reset(Row row);
 
-    const char *title() const override { return tr(TextId::PageAppearance); }
+    const char *title() const override { return tr(TextId::MeterCustomizeTitle); } // Measurement > Appearance > Customize.
     unsigned count() const override;
     PropertyKind kind(unsigned index) const override;
     void name(unsigned index, char *output, size_t capacity) const override;

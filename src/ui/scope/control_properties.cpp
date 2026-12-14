@@ -19,7 +19,7 @@ Kind Controls::kind(unsigned row) const {
     case PeakHold: case Glow: case Visible: case Invert: case TimeCursors: case VoltageCursors:
     case FftDc: case FftFullRate: case FftThd: case SquareGrid: return Kind::Toggle;
     case Pan: case Gain: case Position: case CursorAX: case CursorBX: case CursorAY: case CursorBY: case CounterPpm: return Kind::Number;
-    case CenterTrigger: case Reference: case Clear: return Kind::Action;
+    case CenterTrigger: case Reference: case Clear: case ResetPan: return Kind::Action;
     default: return Kind::Choice;
     }
 }
@@ -30,7 +30,7 @@ TextId Controls::nameId(unsigned row) const {
     case Section: return T::ControlsSection;
     case Channel: return T::Channel;
     case View: return T::ControlsView;
-    case TraceStyle: return T::ControlsTrace;
+    case TraceStyle: return T::ScopeTraceStyle;
     case GridStyle: return T::ControlsGrid;
     case GridBrightness: return T::ControlsGridBrightness;
     case SquareGrid: return T::ControlsSquareGrid;
@@ -41,6 +41,7 @@ TextId Controls::nameId(unsigned row) const {
     case Zoom: return T::ControlsZoom;
     case Pan: return T::ControlsPan;
     case CenterTrigger: return T::TriggerCenter;
+    case ResetPan: return T::AnalyzeResetPan;
     case TimeCursors: return spectrum ? T::ControlsFrequencyCursors : T::ControlsTimeCursors;
     case VoltageCursors: return spectrum ? T::ControlsLevelCursors : T::ControlsVoltageCursors;
     case CursorAX: return spectrum ? T::ControlsCursorAFrequency : T::ControlsCursorATime;
@@ -207,6 +208,12 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
         break;
     }
 }
+bool Controls::channelValue(const ChannelOptions &channel, unsigned row, char *text, size_t capacity) {
+    if (row == Gain) std::snprintf(text, capacity, "%u%%", channel.gainPercent);
+    else if (row == Position) std::snprintf(text, capacity, "%d/1000", channel.positionPermille - 500);
+    else return false;
+    return true;
+}
 void Controls::value(unsigned row, char *text, size_t capacity) const {
     const auto &o = options;
     const auto &cursor = o.cursors;
@@ -214,8 +221,7 @@ void Controls::value(unsigned row, char *text, size_t capacity) const {
     case Pan:
         std::snprintf(text, capacity, "%ld/1000", long(number(row)));
         break;
-    case Gain: std::snprintf(text, capacity, "%u%%", o.channels[channel].gainPercent); break;
-    case Position: std::snprintf(text, capacity, "%d/1000", o.channels[channel].positionPermille - 500); break;
+    case Gain: case Position: channelValue(o.channels[channel], row, text, capacity); break;
     case CursorAX: std::snprintf(text, capacity, "%u/1000", cursor.xA); break;
     case CursorBX: std::snprintf(text, capacity, "%u/1000", cursor.xB); break;
     case CursorAY: std::snprintf(text, capacity, "%u/1000", cursor.yA); break;

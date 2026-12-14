@@ -10,7 +10,9 @@ since the session started, from `0`. To place a session on a calendar, add its s
 
 ## Starting and stopping
 
-Open **MENU → Measurement → Session log**:
+Open **MENU → Measurement → Logging → Session log**. For a shortcut from the DMM screen,
+press **MENU**, **F1** and **MENU**. Select **Start session** to begin recording.
+Opening the menu leaves any running session active.
 
 | Row | What it does |
 | --- | --- |
@@ -43,7 +45,7 @@ The file is written as `SESnnnnn.TMP`, synced to the storage once a minute, and 
 power is lost, or the shutdown runs out of time before the verification ends, the `.TMP` file stays with
 everything synced so far. The session list shows it as unfinished and opens it like any other.
 
-The per-packet **CSV logging** of the Measurement menu (`DMMnnnnn.CSV`) is unchanged and independent:
+The per-packet **CSV logging** under **Measurement → Logging** (`DMMnnnnn.CSV`) is unchanged and independent:
 both can run at the same time.
 
 ## Interval mode
@@ -165,8 +167,8 @@ readings. A file without it is unfinished.
 
 ## Viewing a session
 
-**MENU → Measurement → Session log → Saved sessions** lists the sessions, newest first, with their mode
-and length, or `unfinished`.
+Open **MENU → Measurement → Logging → Saved sessions** or select **Saved sessions** in **Session log**.
+The list shows the newest session first, with each session's mode and length or `unfinished`.
 
 | Key | List | Trend |
 | --- | --- | --- |
@@ -175,7 +177,7 @@ and length, or `unfinished`.
 | Left / Right | — | Move the cursor. Hold to move faster. Past an edge the view pans. |
 | F1 / F2 | — | Zoom in / out |
 | F3 | Delete the session (asks first) | Show the whole session |
-| F4 | Back to Session log | Back to the list |
+| F4 | Return to Logging or Session log, depending on where you opened the list | Back to the list |
 | MODE | Tap for Scope, hold for the generator | Tap for Scope, hold for the generator |
 
 The trend shows:

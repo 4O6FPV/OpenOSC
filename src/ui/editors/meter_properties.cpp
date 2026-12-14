@@ -24,7 +24,8 @@ unsigned displayIndex(unsigned display, bool statistics) {
 PropertyKind MeterProperties::kind(unsigned row) const {
     if (row == Range && !ranged()) return PropertyKind::Info; // Diode, continuity: nothing to choose.
     switch (row) {
-    case Range: case Display: case Colors: case Digits: case ThermocoupleType: case JunctionSource: case TemperatureUnit: return PropertyKind::Choice;
+    case Range: case Display: case Colors: case Digits: case ThermocoupleType: case JunctionSource: case TemperatureUnit: case ReadingSize:
+    case F2Priority: return PropertyKind::Choice;
     case ColdJunction: return PropertyKind::Number;
     case ResetStatistics: return PropertyKind::Action;
     case Appearance: case Layout: case Hold: case VoltageWarning: case SessionLog:
@@ -38,13 +39,15 @@ TextId MeterProperties::nameId(unsigned row) const {
                                   T::MeterStatistics, T::MeterBarGraph, T::MeterBarUnit, T::MeterRelative, T::HoldRow, T::VoltageWarningRow,
                                   T::MeterResetStatistics,
                                   T::MeterCsvLogging, T::MeterSessionLog, T::MeterThermocoupleType, T::MeterJunctionSource, T::MeterManualJunction,
-                                  T::MeterTemperatureUnits, T::MeterSerial, T::MeterDiodeTones};
+                                  T::MeterTemperatureUnits, T::SettingsReadingDigitsSize, T::MeterRememberFunction, T::MeterF2Priority,
+                                  T::MeterSerial, T::MeterDiodeTones};
     static_assert(sizeof names / sizeof *names == Count);
     return row < Count ? names[row] : T::Count;
 }
 unsigned MeterProperties::options(unsigned row) const {
     switch (row) {
-    case Range: case TemperatureUnit: return 2;
+    case Range: case TemperatureUnit: case ReadingSize: return 2;
+    case F2Priority: return MeterPreferences::F2Priorities;
     case ThermocoupleType: return unsigned(dmm::ThermocoupleType::Count);
     case JunctionSource: return unsigned(dmm::JunctionSource::Count);
     case Display: return MeterPreferences::Displays - (statistics_ ? 1 : 0);
@@ -66,6 +69,9 @@ unsigned MeterProperties::option(unsigned row) const {
     case Logging: return logging_;
     case SerialOutput: return serial_;
     case DiodeTones: return diodeTones_;
+    case ReadingSize: return large_;
+    case RememberFunction: return remember_;
+    case F2Priority: return f2Priority_;
     case ThermocoupleType: return unsigned(temperature_.type);
     case JunctionSource: return unsigned(temperature_.source);
     case TemperatureUnit: return temperature_.fahrenheit;
@@ -86,6 +92,14 @@ void MeterProperties::optionName(unsigned row, unsigned index, char *output, siz
         break;
     }
     case TemperatureUnit: std::snprintf(output, capacity, "%s", index ? "°F" : "°C"); break;
+    case ReadingSize: i18n::copy(output, capacity, index ? TextId::ReadingLarge : TextId::ReadingNormal); break;
+    case F2Priority: { // Default, then the F2 group's functions in their order (dmm::Function from Resistance).
+        static constexpr TextId priorities[] = {TextId::AppearanceDefault, TextId::FunctionResistance, TextId::FunctionContinuity,
+                                                TextId::FunctionDiode, TextId::FunctionCapacitance};
+        static_assert(sizeof priorities / sizeof *priorities == MeterPreferences::F2Priorities);
+        i18n::copy(output, capacity, index < options(row) ? priorities[index] : TextId::Count);
+        break;
+    }
     default: PropertyList::optionName(row, index, output, capacity); break;
     }
 }
@@ -102,6 +116,7 @@ void MeterProperties::value(unsigned row, char *output, size_t capacity) const {
     if (row == Range && !ranged()) i18n::copy(output, capacity, TextId::NoneValue);
     else if (row == Range && result_.range == dmm::RangeMode::Unknown) i18n::copy(output, capacity, TextId::Unknown);
     else if (row == SerialOutput && jackBusy_) i18n::copy(output, capacity, TextId::GeneratorOn);
+    else if (row == DiodeTones && diodeTones_ && tonesSilent_) i18n::copy(output, capacity, TextId::MeterTonesNoModule);
     else if (row == Hold) utf8::copy(output, capacity, MeterHoldProperties::modeName(hold_));
     else if (row == VoltageWarning) i18n::copy(output, capacity, warning_ ? TextId::On : TextId::Off);
     else if (row == SessionLog) utf8::copy(output, capacity, session_ ? "REC" : ""); // The recording mark, as on the status bar.
@@ -145,6 +160,9 @@ bool MeterProperties::choose(unsigned row, unsigned index) {
     case Logging: logging_ = index; break;
     case SerialOutput: serial_ = index; break;
     case DiodeTones: diodeTones_ = index; break;
+    case ReadingSize: large_ = index != 0; break;
+    case RememberFunction: remember_ = index != 0; break;
+    case F2Priority: f2Priority_ = uint8_t(index); break;
     case ThermocoupleType: temperature_.type = dmm::ThermocoupleType(index); break;
     case JunctionSource: temperature_.source = dmm::JunctionSource(index); break;
     case TemperatureUnit: temperature_.fahrenheit = index != 0; break;

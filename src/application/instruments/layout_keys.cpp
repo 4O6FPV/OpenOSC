@@ -1,5 +1,4 @@
 #include "openosc/application/controller.hpp"
-#include "openosc/ui/editors/scope_actions.hpp"
 
 namespace openosc {
 // The saved looks to the view: block orders and Scope colours. Each is a no-op when the view
@@ -48,7 +47,7 @@ template<class Block> bool ApplicationController::layoutKeys(uint32_t keys, ui::
     return false;
 }
 void ApplicationController::scopeLayoutKeys(uint32_t keys, uint32_t now) {
-    if (layoutKeys(keys, scopeLayout_, prefs_.scope.arrangement, now)) openAnalyze(ui::ScopeActions::Layout);
+    if (layoutKeys(keys, scopeLayout_, prefs_.scope.arrangement, now)) backPanel(); // Display on its row, or Settings.
 }
 void ApplicationController::openGeneratorLayout(bool fromSettings) {
     generatorLayoutFromSettings_ = fromSettings;
@@ -58,17 +57,9 @@ void ApplicationController::openGeneratorLayout(bool fromSettings) {
 }
 void ApplicationController::generatorLayoutKeys(uint32_t keys, uint32_t now) {
     if (!layoutKeys(keys, generatorLayout_, prefs_.generatorArrangement, now)) return;
-    if (generatorLayoutFromSettings_) { // Back to its row in Settings / Display.
-        panel_ = Panel::None; state_.settingsOpen = true;
-        navigator_.reset(settingsMenu_.selected());
-        showSettings();
-        return;
-    }
-    beginGeneratorEditor(false); // Back to its row in PARAMETERS.
-    openPanel(Panel::Generator, generatorEditor_);
-    for (unsigned i = 0; i < generatorEditor_.count(); ++i)
-        if (generatorEditor_.row(i) == ui::GeneratorEditor::Row::Layout) navigator_.reset(i);
-    view_.properties(generatorEditor_, navigator_);
+    if (generatorLayoutFromSettings_) { returnToSettings(); return; } // Back to its row in Settings > Display > Appearance.
+    using Editor = ui::GeneratorEditor; // Back to its row in PARAMETERS.
+    openGeneratorPage(Editor::Page::Parameters, Editor::index(Editor::Page::Parameters, Editor::Row::Layout));
 }
 // The DMM's LAYOUT edits the order of the face shown when it opened (digital or analog).
 void ApplicationController::openMeterLayout() {
@@ -85,8 +76,7 @@ void ApplicationController::meterLayoutKeys(uint32_t keys, uint32_t now) {
     const bool back = meterLayoutAnalog_ ? layoutKeys(keys, analogLayout_, prefs_.meter.analogArrangement, now)
                                          : layoutKeys(keys, digitalLayout_, prefs_.meter.digitalArrangement, now);
     if (!back) return;
-    meterEditor_ = meterProperties();
-    openPanel(Panel::Meter, meterEditor_, ui::MeterProperties::Layout);
+    openMeterMenu(ui::MeterMenu::Page::Appearance, ui::MeterProperties::Layout); // Back to its row in Appearance.
 }
 // COLORS: a committed scheme, colour source, R/G/B edit (MENU) or reset is saved and repaints the
 // Scope (view only); Element only selects what the rows below edit; F4 leaves a field unchanged.
@@ -94,7 +84,7 @@ void ApplicationController::scopeColorsKeys(uint32_t keys, uint32_t now) {
     if (!keys) return;
     using Outcome = ui::PropertyNavigator::Outcome;
     const auto outcome = navigator_.keys(keys, colorsEditor_);
-    if (outcome == Outcome::Back) { openAnalyze(ui::ScopeActions::Colors); return; }
+    if (outcome == Outcome::Back) { backPanel(); return; } // Display on its row, or Settings.
     if (outcome == Outcome::Activate) { // A reset may drop the R/G/B rows: the action keeps its selection at its new index.
         const auto action = colorsEditor_.at(navigator_.row());
         colorsEditor_.reset(action);

@@ -27,6 +27,7 @@ ui::MeterLogProperties ApplicationController::meterLogProperties() const {
     return ui::MeterLogProperties(prefs_.meter.log, state);
 }
 void ApplicationController::openMeterLog(unsigned row) {
+    sessionsFromLogging_ = false;
     logEditor_ = meterLogProperties();
     openPanel(Panel::MeterLog, logEditor_, row);
 }
@@ -36,8 +37,7 @@ void ApplicationController::meterLogKeys(uint32_t keys, uint32_t now) {
     using Outcome = ui::PropertyNavigator::Outcome;
     const auto outcome = navigator_.keys(keys, logEditor_);
     if (outcome == Outcome::Back) {
-        meterEditor_ = meterProperties();
-        openPanel(Panel::Meter, meterEditor_, ui::MeterProperties::SessionLog);
+        openMeterMenu(ui::MeterMenu::Page::Logging, ui::MeterProperties::SessionLog);
         return;
     }
     if (outcome == Outcome::Open && navigator_.row() == ui::MeterLogProperties::Sessions) { openSessions(now); return; }
@@ -102,6 +102,12 @@ void ApplicationController::serviceMeterLog(uint32_t now) {
         logEditor_ = meterLogProperties();
         view_.properties(logEditor_, navigator_);
     }
+    // Measurement's Logging row: REC and the session's clock each second.
+    if (panel_ == Panel::Meter && meterMenu_.page() == ui::MeterMenu::Page::Root && session.recording() &&
+        navigator_.mode() == ui::PropertyNavigator::Mode::Browse && uint32_t(now - logShownAt_) >= 1000) {
+        logShownAt_ = now;
+        refreshMeterPanel();
+    }
     if (!sessions_) return;
     if (panel_ != Panel::Sessions && !(panel_ == Panel::Confirmation && confirmationSessions_)) { closeSessions(false); return; }
     if (panel_ == Panel::Sessions && sessions_->service() && sessions_->viewing() && uiReady_)
@@ -128,7 +134,11 @@ void ApplicationController::closeSessions(bool toPanel) {
         sessions_ = nullptr;
     }
     confirmationSessions_ = false;
-    if (toPanel) openMeterLog(ui::MeterLogProperties::Sessions);
+    const bool logging = sessionsFromLogging_;
+    sessionsFromLogging_ = false;
+    if (!toPanel) return;
+    if (logging) openMeterMenu(ui::MeterMenu::Page::Logging, ui::MeterMenu::SavedSessions); // Back to Logging's row.
+    else openMeterLog(ui::MeterLogProperties::Sessions);
 }
 void ApplicationController::showSessions() {
     if (!sessions_ || !uiReady_) return;

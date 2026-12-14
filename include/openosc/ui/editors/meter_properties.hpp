@@ -11,12 +11,15 @@
 namespace openosc::ui {
 class MeterProperties final : public PropertyList {
 public:
-    // Hold: its own list (MeterHoldProperties), the mode as its value. VoltageWarning: its own list
-    // (MeterVoltageWarningProperties), On/Off as its value. SerialOutput and DiodeTones (GitHub #49) are
-    // the board's own rows, last: shown only where the board has them.
+    // The DMM's fields in one flat list, the numbering SYST:DMM:CONT and the controller bind to; the
+    // menu shows them in groups (MeterMenu). Hold: its own list (MeterHoldProperties), the mode as its
+    // value. VoltageWarning: its own list (MeterVoltageWarningProperties), On/Off as its value.
+    // ReadingSize, RememberFunction and F2Priority are preferences also reached from Settings.
+    // SerialOutput and DiodeTones (GitHub #49) are the board's own rows, last: shown only where the
+    // board has them.
     enum Row { Range, Display, Colors, Digits, Appearance, Layout, Statistics, BarGraph, BarUnit, Relative, Hold, VoltageWarning,
-               ResetStatistics, Logging, SessionLog, ThermocoupleType, JunctionSource, ColdJunction, TemperatureUnit, SerialOutput,
-               DiodeTones, Count };
+               ResetStatistics, Logging, SessionLog, ThermocoupleType, JunctionSource, ColdJunction, TemperatureUnit, ReadingSize,
+               RememberFunction, F2Priority, SerialOutput, DiodeTones, Count };
     static constexpr auto Features = board::Current::Features;
     static_assert(!Features.diodeTones || Features.dmmSerialOutput, "the shown rows are a prefix of Row");
     static constexpr unsigned VisibleRows = Features.diodeTones ? Count : Features.dmmSerialOutput ? DiodeTones : SerialOutput;
@@ -37,10 +40,21 @@ public:
     bool relative() const { return relative_; }
     bool automatic() const { return result_.range == dmm::RangeMode::Auto; }
     bool logging() const { return logging_; }
-    MeterProperties &session(bool recording) { session_ = recording; return *this; } // Session log's value: REC.
+    // Session log's value: REC; Logging's: REC and how long the session has run.
+    MeterProperties &session(bool recording, uint32_t elapsedS = 0) { session_ = recording; elapsedS_ = elapsedS; return *this; }
+    bool session() const { return session_; }
+    uint32_t sessionElapsed() const { return elapsedS_; }
+    bool readingLarge() const { return large_; } // Reading digits size: Large.
+    MeterProperties &readingLarge(bool large) { large_ = large; return *this; }
+    bool rememberFunction() const { return remember_; }
+    MeterProperties &rememberFunction(bool enabled) { remember_ = enabled; return *this; }
+    unsigned f2Priority() const { return f2Priority_; } // MeterPreferences::f2Priority.
+    MeterProperties &f2Priority(unsigned priority) { f2Priority_ = uint8_t(priority); return *this; }
     MeterProperties &voltageWarning(bool enabled) { warning_ = enabled; return *this; } // Voltage warning's value.
     bool diodeTones() const { return diodeTones_; }
     MeterProperties &diodeTones(bool enabled) { diodeTones_ = enabled; return *this; }
+    // Diode tones on, but no Wireless Module buzzer to play them: its value says so.
+    MeterProperties &tonesSilent(bool silent) { tonesSilent_ = silent; return *this; }
     bool serial() const { return serial_; }
     dmm::TemperatureSettings temperature() const { return temperature_; }
     MeterProperties &temperature(dmm::TemperatureSettings settings) { temperature_ = settings; return *this; }
@@ -70,6 +84,9 @@ private:
     dmm::Result result_;
     unsigned display_, face_, palette_;
     bool statistics_, relative_, logging_,serial_,jackBusy_, bar_ = true, barUnit_ = true, session_ = false, warning_ = true, diodeTones_ = false;
+    bool large_ = true, remember_ = false, tonesSilent_ = false;
+    uint8_t f2Priority_ = 0;
+    uint32_t elapsedS_ = 0;
     const Theme *theme_;
     dmm::HoldMode hold_;
     dmm::TemperatureSettings temperature_;

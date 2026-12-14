@@ -66,8 +66,8 @@ void ApplicationController::confirmGain(uint32_t now) {
     if (!data_.gainSpan(d.channel,d.range,d.referenceMillivolts/1000.0,span) || !calibration::GainCalibration::spanAllowed(span)) {
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgExpectedSpanMustBe40110Codes),now); return;
     }
-    i18n::format<TextId::GainConnectTip>(gainQuestion_,sizeof gainQuestion_,i18n::Integer(long(d.channel+1)));
-    confirmOperation(ui::Confirmation(gainQuestion_,tr(TextId::MsgStopGenMeasure),tr(TextId::MsgDisconnectTheTipFromTheSignal)),&ApplicationController::beginGain);
+    i18n::format<TextId::GainConnectTip>(confirmationText_,sizeof confirmationText_,i18n::Integer(long(d.channel+1)));
+    confirmOperation(ui::Confirmation(confirmationText_,tr(TextId::MsgStopGenMeasure),tr(TextId::MsgDisconnectTheTipFromTheSignal)),&ApplicationController::beginGain);
 }
 void ApplicationController::beginGain(uint32_t now) {
     confirmationHandler_=nullptr;

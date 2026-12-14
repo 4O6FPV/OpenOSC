@@ -21,9 +21,7 @@ void ApplicationController::openImages(uint32_t now) {
 }
 void ApplicationController::closeImages() {
     imageReader_.cancel(); images_.cancelClear(); imageShowing_=false;
-    panel_=Panel::None; state_.settingsOpen=true;
-    navigator_.reset(settingsMenu_.selected());
-    showSettings();
+    returnToSettings();
 }
 void ApplicationController::loadImage(uint32_t now) {
     char path[screenshot::ImageCatalog::PathBytes];

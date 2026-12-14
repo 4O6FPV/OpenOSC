@@ -2,6 +2,7 @@
 #include "openosc/i18n/text.hpp"
 #include "openosc/acquisition/probe_attenuation.hpp"
 #include "openosc/ui/scope/format.hpp"
+#include "openosc/ui/scope/controls.hpp"
 #include "openosc/settings/color_value.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -9,8 +10,8 @@
 namespace openosc::ui {
 PropertyKind ChannelEditor::kind(unsigned row) const {
     switch (row) {
-    case Enabled: case Invert: return PropertyKind::Toggle;
-    case Zero: return PropertyKind::Number;
+    case Enabled: case Invert: case Visible: return PropertyKind::Toggle;
+    case Zero: case DigitalGain: case DigitalOffset: return PropertyKind::Number;
     default: return PropertyKind::Choice;
     }
 }
@@ -19,11 +20,37 @@ TextId ChannelEditor::nameId(unsigned row) const {
                                        TextId::AnalogZero, TextId::Invert, TextId::TraceBrightness, TextId::Density};
     if (row == DensityDetail)
         return plot_.channels[channel_].grade == plot::Grade::Colors ? TextId::DensityDuration : TextId::DensityColor;
-    return row < DensityDetail ? names[row] : TextId::Count;
+    return row < DensityDetail ? names[row] : TextId::Count; // Visible and the digital rows: name().
+}
+namespace {
+// The view's rows of the channel (plot::Controls), for Visible and the digital adjustments.
+unsigned viewRow(unsigned row) {
+    using R = ChannelEditor::Row;
+    return row == R::Visible ? plot::Controls::Visible : row == R::Invert ? plot::Controls::Invert : row == R::DigitalGain ? plot::Controls::Gain
+         : row == R::DigitalOffset ? plot::Controls::Position : plot::Controls::Count;
+}
+}
+void ChannelEditor::name(unsigned row, char *output, size_t capacity) const {
+    const i18n::Integer number{long(view_.number(channel_))};
+    if (row == Visible) i18n::format<TextId::ControlsVisible>(output, capacity, number);
+    else if (row == DigitalGain) i18n::format<TextId::ControlsDigitalGain>(output, capacity, number);
+    else if (row == DigitalOffset) i18n::format<TextId::ControlsDigitalOffset>(output, capacity, number);
+    else PropertyList::name(row, output, capacity);
+}
+int32_t ChannelEditor::number(unsigned row) const {
+    const auto &channel = plot_.channels[channel_];
+    return row == Zero ? request_.frontend.position[channel_] : row == DigitalGain ? channel.gainPercent
+         : row == DigitalOffset ? channel.positionPermille : 0;
+}
+void ChannelEditor::setNumber(unsigned row, int32_t value) {
+    auto &channel = plot_.channels[channel_];
+    if (row == Zero) request_.frontend.position[channel_] = value;
+    else if (row == DigitalGain) channel.gainPercent = uint16_t(value);
+    else if (row == DigitalOffset) channel.positionPermille = int16_t(value);
 }
 unsigned ChannelEditor::options(unsigned row) const {
     switch (row) {
-    case Channel: case Coupling: case Enabled: case Invert: return 2;
+    case Channel: case Coupling: case Enabled: case Invert: case Visible: return 2;
     case Probe: return scope::ProbeAttenuation::Count;
     case Scale: return scope::VoltageRanges::Count;
     case TraceBrightness: return plot::Brightness::choices(plot::Brightness::LowestTrace);
@@ -46,6 +73,7 @@ unsigned ChannelEditor::option(unsigned row) const {
         return scope::ProbeAttenuation::Count;
     case Scale: return f.range[channel_];
     case Invert: return plot_.channels[channel_].invert;
+    case Visible: return plot_.channels[channel_].visible;
     case TraceBrightness: return plot::Brightness::choice(plot_.channels[channel_].brightness, plot::Brightness::LowestTrace);
     case Density: return unsigned(plot_.channels[channel_].grade);
     case DensityDetail: {
@@ -112,6 +140,7 @@ void ChannelEditor::value(unsigned row, char *output, size_t capacity) const {
     case Probe: std::snprintf(output, capacity, "%lu:%lu", (unsigned long)request_.probeNumerator[channel_],
                               (unsigned long)request_.probeDenominator[channel_]); break;
     case Zero: std::snprintf(output, capacity, "%d/160", f.position[channel_]); break;
+    case DigitalGain: case DigitalOffset: plot::Controls::channelValue(plot_.channels[channel_], viewRow(row), output, capacity); break;
     default: PropertyList::value(row, output, capacity); break;
     }
 }
@@ -148,7 +177,10 @@ void ChannelEditor::adjust(unsigned row, int direction) {
         break;
     case Coupling: frontend.coupling[channel_] = scope::Coupling(unsigned(frontend.coupling[channel_]) ^ 1); break;
     case Zero: frontend.position[channel_] = std::clamp(frontend.position[channel_] + (direction > 0 ? 1 : -1), 0, 160); break;
-    case Invert: plot_.channels[channel_].invert = !plot_.channels[channel_].invert; break;
+    case Visible: // X-Y draws both channels: neither is hidden there (as DISP:CONT VISIBLE).
+        if (plot_.channels[channel_].visible && plot_.mode == plot::Mode::XY) { notice_ = tr(TextId::MsgXyNeedsCh1Ch2EnabledAndVisible); break; }
+        [[fallthrough]];
+    case Invert: case DigitalGain: case DigitalOffset: plot::Controls::adjustChannel(plot_.channels[channel_], viewRow(row), direction); break;
     default: break;
     }
 }

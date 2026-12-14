@@ -26,7 +26,11 @@ public:
     // The readout labels still show the last result painted (activate() clears them).
     bool readoutsPainted() const { return readoutsPainted_; }
     void nextFooterPage(); // REL: the next page of the footer row.
-    void autoSetup(bool active) { automatic_=active; status(health_,statusHeld_); }
+    void autoSetup(bool active) { // F4's card says Cancel while it runs.
+        const bool changed = automatic_ != active;
+        automatic_ = active; status(health_, statusHeld_);
+        if (changed) cards();
+    }
     void calibrating(bool active) { calibrating_=active; status(health_,statusHeld_); }
     void triggerState(scope::TriggerMode mode, bool waiting) {
         const bool label = triggerMode_ != mode;

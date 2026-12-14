@@ -153,13 +153,20 @@ void ScopeScreen::cards() {
                                        TextId::TriggerVideo};
     std::snprintf(value, sizeof value, "CH%u %s", view.number(unsigned(model.triggerChannel())), modes[unsigned(triggerMode_) % 3]);
     bar.item(2, types[unsigned(triggerType_)], value);
-    if (focus_ == plot::Focus::Zoom) { // Zoom & Pan: F4 goes back to the card it came from.
+    // F4 says what it does, in the order its key takes (ApplicationController::scopeKeys, §3.1 of the
+    // GitHub #201 menu map): Auto Setup cancelled, Zoom & Pan left, the next cursor line, the cursors
+    // entered on their first line, else Analyze.
+    const auto &cursors = widget.options().cursors;
+    if (automatic_) bar.item(3, TextId::Cancel, TextId::KeyGuideAutoSetup);
+    else if (focus_ == plot::Focus::Zoom) { // Zoom & Pan: F4 goes back to the card it came from.
         char factor[16];
         plot::ViewZoom::shownFactor(widget.options(), model, factor, sizeof factor);
         i18n::format<TextId::CardZoom>(value, sizeof value, factor);
         bar.item(3, TextId::Back, value);
     } else if (focus_ == plot::Focus::Cursor && model.cursorFocus() != plot::CursorLine::None)
-        bar.item(3, TextId::CardCursor, plot::CursorControl::lineName(model.cursorFocus(), spectrum));
+        bar.item(3, TextId::ScopeCardNextLine, plot::CursorControl::lineName(plot::CursorControl::following(model.cursorFocus(), cursors), spectrum));
+    else if (plot::CursorControl::available(widget.options()))
+        bar.item(3, TextId::CardCursor, plot::CursorControl::lineName(plot::CursorControl::first(cursors), spectrum));
     else
         bar.item(3, TextId::CardAnalyze, widget.options().mode == plot::Mode::XY ? TextRef("XY")
                  : widget.options().mode == plot::Mode::Waterfall ? TextRef(TextId::ControlsWaterfall) : spectrum ? TextRef("FFT")

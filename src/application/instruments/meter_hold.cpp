@@ -20,8 +20,7 @@ void ApplicationController::meterHoldKeys(uint32_t keys, uint32_t now) {
     using Outcome = ui::PropertyNavigator::Outcome;
     const auto outcome = navigator_.keys(keys, holdEditor_);
     if (outcome == Outcome::Back) {
-        meterEditor_ = meterProperties();
-        openPanel(Panel::Meter, meterEditor_, ui::MeterProperties::Hold);
+        openMeterMenu(ui::MeterMenu::Page::Root, ui::MeterProperties::Hold);
         return;
     }
     if (outcome == Outcome::Changed && !meterHoldSettings(holdEditor_.settings(), now)) holdEditor_ = ui::MeterHoldProperties(prefs_.meter.hold);

@@ -13,9 +13,12 @@ constexpr Row DacWaveRows[] = {Row::Shape, Row::Duty, Row::Level, Row::Frequency
 constexpr Row ModuleWaveRows[] = {Row::Shape, Row::Duty, Row::Amplitude, Row::Frequency, Row::File};
 constexpr const Row *WaveRows = Caps::Levels ? DacWaveRows : ModuleWaveRows;
 constexpr unsigned WaveCount = Caps::Levels ? sizeof DacWaveRows / sizeof *DacWaveRows : sizeof ModuleWaveRows / sizeof *ModuleWaveRows;
-// Layout last: the screen's block order (GENERATOR LAYOUT), not a setting of the output.
-constexpr Row DacParameters[] = {Row::Duty, Row::Level, Row::Drive, Row::MinimumCode, Row::MaximumCode, Row::Preset, Row::Frequency, Row::Layout};
-constexpr Row ModuleParameters[] = {Row::Duty, Row::Amplitude, Row::Preset, Row::Frequency, Row::Layout};
+// Layout last: the screen's block order (GENERATOR LAYOUT), not a setting of the output. The ZT703S's
+// square path and DAC limits are a page of their own; the module has neither.
+constexpr Row DacParameters[] = {Row::Level, Row::Duty, Row::Preset, Row::Frequency, Row::OutputSettings, Row::Layout};
+constexpr Row ModuleParameters[] = {Row::Amplitude, Row::Duty, Row::Preset, Row::Frequency, Row::Layout};
+constexpr Row OutputRows[] = {Row::Drive, Row::MinimumCode, Row::MaximumCode};
+template <size_t N> constexpr unsigned rowCount(const Row (&)[N]) { return N; }
 constexpr auto Presets = GeneratorEditor::Presets;
 constexpr unsigned PresetCount = GeneratorEditor::PresetCount;
 // The reference has a place only where main OUTPUT had one: the ZT703S DAC/PWM jack.
@@ -24,32 +27,44 @@ constexpr unsigned PresetOptions = PresetCount + (Caps::Levels ? 1 : 0);
 bool drives(const generator::Settings &s) { return s.shape == generator::Shape::Square && s.level == generator::Level::Dedicated; }
 }
 unsigned GeneratorEditor::count() const {
-    if (wave_) return WaveCount;
-    return Caps::Levels ? sizeof DacParameters / sizeof *DacParameters : sizeof ModuleParameters / sizeof *ModuleParameters;
+    switch (page_) {
+    case Page::Wave: return WaveCount;
+    case Page::Output: return Caps::Levels ? rowCount(OutputRows) : 0;
+    default: return Caps::Levels ? rowCount(DacParameters) : rowCount(ModuleParameters);
+    }
 }
 GeneratorEditor::Row GeneratorEditor::row(unsigned index) const {
-    const Row *rows = wave_ ? WaveRows : Caps::Levels ? DacParameters : ModuleParameters;
+    const Row *rows = page_ == Page::Wave ? WaveRows : page_ == Page::Output ? OutputRows : Caps::Levels ? DacParameters : ModuleParameters;
     return index < count() ? rows[index] : Row::Frequency;
+}
+unsigned GeneratorEditor::index(Row r) const {
+    for (unsigned i = 0; i < count(); ++i) if (row(i) == r) return i;
+    return 0;
+}
+unsigned GeneratorEditor::index(Page page, Row r) {
+    GeneratorEditor editor; // The rows depend on the page and the board only.
+    editor.page_ = page;
+    return editor.index(r);
 }
 PropertyKind GeneratorEditor::kind(unsigned index) const {
     switch (row(index)) {
-    case Row::Level: return draft_.settings.arbitrary() && wave_ ? PropertyKind::Info : PropertyKind::Choice; // AWG: the waveform's codes.
-    case Row::Amplitude: return draft_.settings.arbitrary() && wave_ ? PropertyKind::Info : PropertyKind::Number;
+    case Row::Level: return draft_.settings.arbitrary() && wave() ? PropertyKind::Info : PropertyKind::Choice; // AWG: the waveform's codes.
+    case Row::Amplitude: return draft_.settings.arbitrary() && wave() ? PropertyKind::Info : PropertyKind::Number;
     case Row::Shape: case Row::Preset: return PropertyKind::Choice;
-    case Row::File: return PropertyKind::Action; // MENU opens the AWG file list.
+    case Row::File: case Row::Layout: case Row::OutputSettings: return PropertyKind::Page; // The AWG file list, GENERATOR LAYOUT, OUTPUT SETTINGS.
     case Row::Drive: return drives(draft_.settings) ? PropertyKind::Choice : PropertyKind::Info;
     case Row::Duty: return Caps::duty(draft_.settings.shape) ? PropertyKind::Number : PropertyKind::Info;
     case Row::MinimumCode: case Row::MaximumCode: return PropertyKind::Number;
     case Row::Frequency: return PropertyKind::Info; // Set in the frequency editor.
-    case Row::Layout: return PropertyKind::Action;  // MENU opens GENERATOR LAYOUT.
     }
     return PropertyKind::Info;
 }
 TextId GeneratorEditor::nameId(unsigned index) const {
     static constexpr TextId names[] = {TextId::Wave, TextId::Duty, TextId::Level, TextId::Amplitude, TextId::DacMinimum, TextId::DacMaximum,
-                                       TextId::Preset, TextId::Frequency, TextId::SquareOut, TextId::AnalyzeLayout, TextId::AwgFile};
+                                       TextId::Preset, TextId::Frequency, TextId::SquareOut, TextId::AnalyzeLayout, TextId::AwgFile,
+                                       TextId::GeneratorOutputSettings};
     const Row r = row(index);
-    return r == Row::Frequency && wave_ && draft_.settings.arbitrary() ? TextId::CounterSampleRate : names[unsigned(r)];
+    return r == Row::Frequency && wave() && draft_.settings.arbitrary() ? TextId::CounterSampleRate : names[unsigned(r)];
 }
 unsigned GeneratorEditor::options(unsigned index) const {
     switch (row(index)) {
@@ -154,7 +169,7 @@ void GeneratorEditor::value(unsigned index, char *output, size_t capacity) const
     char requested[24], maximum[24];
     switch (row(index)) {
     case Row::Level:
-        if (wave_ && draft_.settings.arbitrary()) { i18n::copy(output, capacity, TextId::DacCodesRange); return; }
+        if (wave() && draft_.settings.arbitrary()) { i18n::copy(output, capacity, TextId::DacCodesRange); return; }
         PropertyList::value(index, output, capacity);
         return;
     case Row::Duty:
@@ -162,7 +177,7 @@ void GeneratorEditor::value(unsigned index, char *output, size_t capacity) const
         else i18n::copy(output, capacity, TextId::NotAvailable);
         return;
     case Row::Amplitude: { // Nominal: the module's output voltage is not calibrated.
-        if (wave_ && draft_.settings.arbitrary()) { i18n::copy(output, capacity, TextId::CodesAsBytes); return; } // Kept for the other shapes.
+        if (wave() && draft_.settings.arbitrary()) { i18n::copy(output, capacity, TextId::CodesAsBytes); return; } // Kept for the other shapes.
         const unsigned top = Caps::amplitudeLimitMillivolts(draft_.settings.shape, generator::Frequency::millihertz(draft_.settings.frequencyHz));
         char set[16], most[16];
         std::snprintf(set, sizeof set, "%u.%u", draft_.settings.amplitudeMillivolts / 1000, draft_.settings.amplitudeMillivolts % 1000 / 100);
@@ -176,20 +191,14 @@ void GeneratorEditor::value(unsigned index, char *output, size_t capacity) const
     case Row::Preset:
         plot::Format::quantity(draft_.settings.frequencyHz.value(), "Hz", output, capacity);
         return;
-    case Row::Layout: std::snprintf(output, capacity, ">"); return;
     case Row::File: // The loaded waveform and its file, or what MENU does.
         if (!arbitrary_.points) i18n::copy(output, capacity, TextId::AwgNone);
         else if (*arbitrary_.file) i18n::format<TextId::AwgFilePoints>(output, capacity, arbitrary_.file, i18n::Integer(long(arbitrary_.points)));
         else i18n::format<TextId::AwgUsbPoints>(output, capacity, i18n::Integer(long(arbitrary_.points)));
         return;
-    case Row::Drive: // The choice, then the path it gives at this frequency (or the path of any other output).
-        if (drives(draft_.settings))
-            i18n::format<TextId::DriveNow>(output, capacity, tr(generator::Levels::DriveTexts[unsigned(draft_.settings.squareDrive) & 1]),
-                                           generator::Levels::pwm(draft_.settings) ? "PWM" : "DAC");
-        else std::snprintf(output, capacity, "%s", generator::Levels::pwm(draft_.settings) ? "PWM" : "DAC");
-        return;
+    case Row::Drive: case Row::OutputSettings: driveText(output, capacity); return;
     case Row::Frequency:
-        if (wave_ && draft_.settings.arbitrary()) { // The rate, and the frequency it repeats the loaded points at.
+        if (wave() && draft_.settings.arbitrary()) { // The rate, and the frequency it repeats the loaded points at.
             plot::Format::quantity(draft_.settings.arbitrarySamplesPerSecond, "S/s", requested, sizeof requested);
             if (arbitrary_.points) {
                 plot::Format::quantity(double(draft_.settings.arbitrarySamplesPerSecond) / arbitrary_.points, "Hz", maximum, sizeof maximum);
@@ -203,5 +212,12 @@ void GeneratorEditor::value(unsigned index, char *output, size_t capacity) const
         return;
     default: PropertyList::value(index, output, capacity); return;
     }
+}
+// The choice, then the path it gives at this frequency (or the path of any other output).
+void GeneratorEditor::driveText(char *output, size_t capacity) const {
+    if (drives(draft_.settings))
+        i18n::format<TextId::DriveNow>(output, capacity, tr(generator::Levels::DriveTexts[unsigned(draft_.settings.squareDrive) & 1]),
+                                       generator::Levels::pwm(draft_.settings) ? "PWM" : "DAC");
+    else std::snprintf(output, capacity, "%s", generator::Levels::pwm(draft_.settings) ? "PWM" : "DAC");
 }
 } // namespace openosc::ui

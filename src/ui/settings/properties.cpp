@@ -1,4 +1,5 @@
 #include "openosc/ui/settings/properties.hpp"
+#include "openosc/ui/settings/key_guide.hpp"
 #include "openosc/acquisition/record_depths.hpp"
 #include "openosc/platform/idle_policy.hpp"
 #include "openosc/settings/run_mode.hpp"
@@ -10,6 +11,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace openosc::ui {
 namespace {
@@ -22,12 +24,7 @@ constexpr TextId Batteries[] = {TextId::BatteryIcon, TextId::BatteryVolts, TextI
 constexpr int32_t BatteryOffsetStepMv = 5;
 // Settings > Display > Scope shortcuts (ScopeKeys), in the order of their enums.
 constexpr TextId AutoKeys[] = {TextId::AutoKeyQuick, TextId::AutoKeyClassic};
-constexpr TextId ResetHolds[] = {TextId::ResetHomeView, TextId::ResetZoomPan};
-constexpr TextId Shortcuts[] = {TextId::ShortcutCursorSettings, TextId::ShortcutMeasurements, TextId::ShortcutAcquisition,
-                                TextId::SettingsRecordMemory, TextId::SettingsInterleaveCh1};
-static_assert(sizeof AutoKeys / sizeof *AutoKeys == unsigned(ScopeKeys::Auto::Count) &&
-              sizeof ResetHolds / sizeof *ResetHolds == unsigned(ScopeKeys::Reset::Count) &&
-              sizeof Shortcuts / sizeof *Shortcuts == unsigned(ScopeKeys::Shortcut::Count));
+static_assert(sizeof AutoKeys / sizeof *AutoKeys == unsigned(ScopeKeys::Auto::Count)); // F2/F4 holds: KeyGuide's names.
 // The F4 hold's options are the destinations this board offers, in their order (Interleave last).
 unsigned shortcutCount() {
     unsigned n = 0;
@@ -43,6 +40,10 @@ unsigned shortcutIndex(ScopeKeys::Shortcut shortcut) {
     unsigned n = 0;
     for (unsigned i = 0; i < unsigned(shortcut) && i < unsigned(ScopeKeys::Shortcut::Count); ++i) n += ScopeKeys::available(ScopeKeys::Shortcut(i));
     return n;
+}
+// Key guide's rows: KeyGuide's row of the action (KeyGuide::Rows for any other).
+unsigned guideRow(Action action) {
+    return action >= Action::GuideF1 && action <= Action::GuideAutoHold ? unsigned(action) - unsigned(Action::GuideF1) : KeyGuide::Rows;
 }
 // The Tooltips page's rows, in Tooltip order (TooltipUsage..TooltipAdvisory).
 bool tooltipRow(Action action) { return action >= Action::TooltipUsage && action <= Action::TooltipAdvisory; }
@@ -69,7 +70,7 @@ PropertyKind SettingsProperties::kind(unsigned row) const {
     if (CalibrationRows::handles(entry.action)) return calibration_.kind(entry.action);
     switch (entry.action) {
     case Action::Brightness: case Action::BatteryGain: case Action::BatteryOffset: return PropertyKind::Number;
-    case Action::SwapChannels: case Action::MeterRememberFunction: case Action::KeepScopeZoom:
+    case Action::SwapChannels: case Action::KeepScopeZoom:
     case Action::InvertScaleKeys: case Action::GeneratorReference: return PropertyKind::Toggle;
     case Action::AdjustmentPopups: case Action::ShowFps: case Action::ClockIndicator: case Action::PanDirection: case Action::MenuLeftKey: case Action::MenuContrast: case Action::HoldTime:
     case Action::BatteryDisplay: case Action::RunProfile: case Action::BufferSize:
@@ -77,18 +78,26 @@ PropertyKind SettingsProperties::kind(unsigned row) const {
     case Action::GeneratorStartup: case Action::UsbController: case Action::Interleave:
     case Action::AutoKey: case Action::AutoOffset: case Action::ResetHold: case Action::ShortcutHold: case Action::MeterReadingSize: case Action::Language:
         return PropertyKind::Choice;
-    case Action::TooltipCritical: return PropertyKind::Info; // Always on: nothing to choose.
-    default: return tooltipRow(entry.action) ? PropertyKind::Choice : PropertyKind::Action;
+    case Action::TooltipCritical: case Action::F1Hold: case Action::F3Hold: return PropertyKind::Info; // Nothing to choose.
+    // A way into another screen's editor or the Wireless Module menu: opened as a page, Back returns here.
+    case Action::ScopeLayout: case Action::ScopeColors: case Action::MeterAppearance: case Action::MeterFunctionKeys:
+    case Action::GeneratorLayout: case Action::Companion: return PropertyKind::Page;
+    default:
+        if (guideRow(entry.action) < KeyGuide::Rows) return PropertyKind::Info;
+        return tooltipRow(entry.action) ? PropertyKind::Choice : PropertyKind::Action;
     }
 }
 TextId SettingsProperties::nameId(unsigned row) const { return menu_.entry(row).name; }
+void SettingsProperties::name(unsigned row, char *output, size_t capacity) const {
+    if (const unsigned key = guideRow(action(row)); key < KeyGuide::Rows) KeyGuide::name(key, output, capacity); // The key as printed.
+    else PropertyList::name(row, output, capacity);
+}
 unsigned SettingsProperties::options(unsigned row) const {
     if (CalibrationRows::handles(action(row))) return calibration_.options(action(row));
     switch (action(row)) {
     case Action::Language: return i18n::languageCount();
     case Action::ShowFps: return 3;
-    case Action::ClockIndicator: case Action::SwapChannels: case Action::MeterReadingSize:
-    case Action::MeterRememberFunction: return 2;
+    case Action::ClockIndicator: case Action::SwapChannels: case Action::MeterReadingSize: return 2;
     case Action::AdjustmentPopups: return AdjustmentScreenCount;
     case Action::PanDirection: case Action::MenuLeftKey: case Action::KeepScopeZoom: case Action::InvertScaleKeys: case Action::GeneratorReference:
     case Action::AutoOffset: return 2;
@@ -117,7 +126,6 @@ unsigned SettingsProperties::option(unsigned row) const {
     case Action::ShowFps: return prefs_.showFps;
     case Action::ClockIndicator: return prefs_.clockIndicator;
     case Action::MeterReadingSize: return prefs_.meter.largeReading;
-    case Action::MeterRememberFunction: return prefs_.meterRememberFunction;
     case Action::KeepScopeZoom: return prefs_.scope.keys.keepZoom;
     case Action::InvertScaleKeys: return prefs_.scope.keys.invertScale;
     case Action::AutoOffset: return prefs_.scope.keys.keepOffset;
@@ -148,7 +156,12 @@ void SettingsProperties::optionName(unsigned row, unsigned index, char *output, 
     if (CalibrationRows::handles(action(row))) { calibration_.optionName(action(row), index, output, capacity); return; }
     const auto text = [&](TextId id) { i18n::copy(output, capacity, id); };
     switch (action(row)) {
-    case Action::Language: utf8::copy(output, capacity, i18n::nativeName(uint8_t(index))); break; // Each in its own name.
+    case Action::Language: { // Each in its own name and in English ("Deutsch / German").
+        const char *native = i18n::nativeName(uint8_t(index)), *english = tr(uint8_t(index), TextId::LanguageEnglishName, i18n::Variant::Full);
+        if (!std::strcmp(native, english)) utf8::copy(output, capacity, native);
+        else std::snprintf(output, capacity, "%s / %s", native, english);
+        break;
+    }
     case Action::BatteryDisplay: text(Batteries[index % 3]); break;
     case Action::ShowFps: { static constexpr TextId counters[] = {TextId::Off, TextId::CounterFps, TextId::CounterSampleRate}; text(counters[index % 3]); break; }
     case Action::PanDirection: text(index ? TextId::PanMoveWaveform : TextId::PanMoveView); break;
@@ -157,7 +170,7 @@ void SettingsProperties::optionName(unsigned row, unsigned index, char *output, 
     case Action::AutoOffset: text(index ? TextId::AutoOffsetKeepZero : TextId::Auto); break;
     case Action::MenuContrast: text(MenuContrastNames[index % MenuContrastCount]); break;
     case Action::AdjustmentPopups: text(IdleSettings::WakeNames[index % AdjustmentScreenCount]); break;
-    case Action::ClockIndicator: case Action::SwapChannels: case Action::MeterRememberFunction:
+    case Action::ClockIndicator: case Action::SwapChannels:
     case Action::KeepScopeZoom: case Action::InvertScaleKeys: case Action::GeneratorReference: case Action::TooltipUsage: case Action::TooltipUnavailable: case Action::TooltipProgress:
     case Action::TooltipDone: case Action::TooltipAdvisory: text(index ? TextId::On : TextId::Off); break;
     case Action::HoldTime: { static constexpr const char *holds[] = {"1 s", "1.5 s", "2 s"}; std::snprintf(output, capacity, "%s", holds[index % 3]); break; }
@@ -187,10 +200,10 @@ void SettingsProperties::optionName(unsigned row, unsigned index, char *output, 
              : index ? TextId::InterleaveOnAlone : TextId::Off);
         break;
     case Action::AutoKey: text(AutoKeys[index % unsigned(ScopeKeys::Auto::Count)]); break;
-    case Action::ResetHold: text(ResetHolds[index % unsigned(ScopeKeys::Reset::Count)]); break;
+    case Action::ResetHold: text(KeyGuide::resetName(ScopeKeys::Reset(index))); break;
     case Action::ShortcutHold: {
         const auto shortcut = shortcutAt(index);
-        if (shortcut < ScopeKeys::Shortcut::Count) text(Shortcuts[unsigned(shortcut)]);
+        if (shortcut < ScopeKeys::Shortcut::Count) text(KeyGuide::shortcutName(shortcut));
         else if (capacity) output[0] = 0;
         break;
     }
@@ -210,6 +223,8 @@ void SettingsProperties::value(unsigned row, char *output, size_t capacity) cons
     switch (action(row)) {
     case Action::Brightness: std::snprintf(output, capacity, "%lu%%", (unsigned long)prefs_.brightness); break;
     case Action::TooltipCritical: text(TextId::AlwaysOn); break;
+    case Action::F1Hold: text(TextId::HoldProbeOrMath); break;          // The selected channel's Probe, or MATH's settings.
+    case Action::F3Hold: text(TextId::HoldPretriggerAndLevel); break;   // Level 50 % where a record gives one (issue #123).
     case Action::BatteryGain: { // +1.5 %: 0.1 % steps.
         const int gain = prefs_.batteryGainPermille;
         std::snprintf(output, capacity, "%s%d.%d %%", gain < 0 ? "-" : gain ? "+" : "", std::abs(gain) / 10, std::abs(gain) % 10);
@@ -273,7 +288,10 @@ void SettingsProperties::value(unsigned row, char *output, size_t capacity) cons
         } else seconds(action(row) == Action::BacklightTimeout ? prefs_.idle.backlightSeconds : prefs_.idle.dimPercent,
                        action(row) == Action::BacklightTimeout ? "s" : "%", output, capacity);
         break;
-    default: PropertyList::value(row, output, capacity); break;
+    default:
+        if (const unsigned key = guideRow(action(row)); key < KeyGuide::Rows) KeyGuide::value(key, mode_, prefs_.scope.keys, output, capacity);
+        else PropertyList::value(row, output, capacity);
+        break;
     }
 }
 bool SettingsProperties::choose(unsigned row, unsigned index) {
@@ -284,7 +302,6 @@ bool SettingsProperties::choose(unsigned row, unsigned index) {
     case Action::ShowFps: prefs_.showFps = index; break;
     case Action::ClockIndicator: prefs_.clockIndicator = index; break;
     case Action::MeterReadingSize: prefs_.meter.largeReading = index != 0; break;
-    case Action::MeterRememberFunction: prefs_.meterRememberFunction = index != 0; break;
     case Action::KeepScopeZoom: prefs_.scope.keys.keepZoom = index != 0; break;
     case Action::InvertScaleKeys: prefs_.scope.keys.invertScale = index != 0; break;
     case Action::AutoOffset: prefs_.scope.keys.keepOffset = index != 0; break;

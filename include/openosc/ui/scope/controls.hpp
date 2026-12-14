@@ -50,20 +50,27 @@ public:
         CounterDecimals, // GitHub #229: Auto, or 2 to 6 digits after the decimal point.
         FftAverages,     // GitHub #335: Off, 4, 16 or 64 frames in the FFT's power mean.
         FftThd,
+        ResetPan,        // Zoom & pan: the horizontal shift back to the trigger reference (Analyze > Position & reset too).
         Section,
         Count
     };
-    enum class Group { View, Capture, Cursors, History, Fft, Counter, Count };
-    Group group = Group::View;
-    bool listing = true; // The section list (DisplayProperties); false: the group's own rows.
+    // Display's pages (GitHub #201 menu map), then Measurements > Frequency counter. Channel holds the
+    // view and the per-channel rows a host reaches (DISP:CONT); the keys edit those in Display's first
+    // row and in the Channel menu, so no list opens it.
+    enum class Group { Channel, Trace, Grid, Math, Zoom, Fft, Cursors, History, Counter, Count };
+    Group group = Group::Trace;
+    bool listing = true; // Display's own list (DisplayProperties); false: the group's own rows.
     // The rows of the group (Section past the last).
     unsigned count() const;
     unsigned row(unsigned index) const;
     unsigned index(unsigned row) const;
     void open(unsigned row); // The group holding `row`.
     const char *section() const;
-    static TextId groupId(unsigned group);
+    static TextId groupId(unsigned group); // Count: MATH, the same in every language (groupName).
     static const char *groupName(unsigned group);
+    // A channel's own view rows (Visible, Invert, Gain, Position), shared with the Channel menu.
+    static void adjustChannel(ChannelOptions &channel, unsigned row, int direction);
+    static bool channelValue(const ChannelOptions &channel, unsigned row, char *output, size_t capacity);
     Options options;
     int32_t savedPanPpb = 0; // An edit's exact pan (DisplayProperties: the list is rebuilt per key).
     unsigned channel = 0;

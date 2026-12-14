@@ -23,20 +23,37 @@ bool TriggerEditor::midpoint(const scope::FrameView &frame, scope::Channel chann
         code = m.zeroCode;
     return true;
 }
+TriggerEditor::Page TriggerEditor::page() const {
+    const bool video = settings_.type == TriggerType::Video;
+    if (page_ == Page::Video && video) return Page::Video;
+    return page_ == Page::Timing && settings_.qualified() && !video ? Page::Timing : Page::Root;
+}
+const char *TriggerEditor::title() const {
+    const auto shown = page();
+    return tr(shown == Page::Timing ? TextId::ScopeTriggerTiming : shown == Page::Video ? TextId::TriggerVideo : TextId::TriggerTitle);
+}
 unsigned TriggerEditor::rows(Field (&out)[Fields]) const {
     unsigned n = 0;
-    for (const Field f : {Type, Source, Slope, Level}) out[n++] = f;
-    if (settings_.type == TriggerType::Video) {
+    const bool video = settings_.type == TriggerType::Video;
+    switch (page()) {
+    case Page::Video:
         out[n++] = Standard; out[n++] = Event;
         if (settings_.videoEvent == scope::VideoEvent::Line) out[n++] = VideoLine;
-    } else if (settings_.qualified()) {
-        if (settings_.twoLevels()) out[n++] = Level2;
+        return n;
+    case Page::Timing: {
         out[n++] = Condition;
         const auto c = settings_.condition;
         if (c == TriggerCondition::Greater || windowed()) out[n++] = Lower;
         if (c == TriggerCondition::Less || windowed()) out[n++] = Upper;
+        return n;
     }
-    for (const Field f : {Mode, Pretrigger, Center, Reject, Midpoint}) out[n++] = f;
+    case Page::Root: break;
+    }
+    for (const Field f : {Source, Type, Slope, Level}) out[n++] = f;
+    if (!video && settings_.twoLevels()) out[n++] = Level2; // The band's two ends stay together.
+    for (const Field f : {Midpoint, Mode, Reject, Pretrigger, Center, Rearm}) out[n++] = f;
+    if (video) out[n++] = Video;
+    else if (settings_.qualified()) out[n++] = Timing;
     return n;
 }
 unsigned TriggerEditor::count() const { Field shown[Fields]; return rows(shown); }
@@ -58,7 +75,8 @@ int16_t TriggerEditor::levelValue(Field f) const { return primary(f) ? settings_
 PropertyKind TriggerEditor::kind(unsigned row) const {
     switch (field(row)) {
     case Level: case Level2: case Pretrigger: case Lower: case Upper: case VideoLine: return PropertyKind::Number;
-    case Center: case Midpoint: return PropertyKind::Action;
+    case Center: case Midpoint: case Rearm: return PropertyKind::Action;
+    case Timing: case Video: return PropertyKind::Page;
     case Reject: return PropertyKind::Toggle;
     default: return PropertyKind::Choice;
     }
@@ -67,7 +85,9 @@ TextId TriggerEditor::label(unsigned row) const {
     static constexpr TextId names[] = {TextId::TriggerType, TextId::TriggerSource, TextId::TriggerEdge, TextId::Level, TextId::Mode,
                                        TextId::TriggerPretrigger, TextId::TriggerCenter, TextId::TriggerNoiseReject, TextId::AnalyzeTriggerMidpoint,
                                        TextId::TriggerLowLevel, TextId::TriggerTime, TextId::TriggerLowerLimit, TextId::TriggerUpperLimit,
-                                       TextId::TriggerVideoStandard, TextId::TriggerVideoEvent, TextId::TriggerVideoLine};
+                                       TextId::TriggerVideoStandard, TextId::TriggerVideoEvent, TextId::TriggerVideoLine,
+                                       TextId::AnalyzeRearmSingle, TextId::ScopeTriggerTiming, TextId::TriggerVideo};
+    static_assert(sizeof names / sizeof *names == Fields);
     const Field f = field(row);
     if (f == Slope && settings_.qualified()) return settings_.type == TriggerType::Transition ? TextId::TriggerSlope : TextId::TriggerPolarity;
     if (f == Level && settings_.twoLevels()) return TextId::TriggerHighLevel;
@@ -109,6 +129,11 @@ unsigned TriggerEditor::option(unsigned row) const {
     default: return 0;
     }
 }
+TextId TriggerEditor::conditionName(unsigned index) {
+    static constexpr TextId conditions[] = {TextId::TriggerLessThan, TextId::TriggerMoreThan, TextId::TriggerBetween, TextId::TriggerOutside,
+                                            TextId::TriggerAny};
+    return index < 5 ? conditions[index] : TextId::Count;
+}
 TextId TriggerEditor::modeName(scope::TriggerMode mode) {
     static constexpr TextId modes[] = {TextId::Auto, TextId::TriggerNormal, TextId::TriggerSingle};
     return modes[unsigned(mode)];
@@ -118,8 +143,6 @@ void TriggerEditor::optionName(unsigned row, unsigned index, char *output, size_
                                        TextId::TriggerVideo};
     static constexpr TextId events[] = {TextId::TriggerVideoAnyField, TextId::TriggerVideoField1, TextId::TriggerVideoField2,
                                         TextId::TriggerVideoAnyLine, TextId::TriggerVideoLine};
-    static constexpr TextId conditions[] = {TextId::TriggerLessThan, TextId::TriggerMoreThan, TextId::TriggerBetween, TextId::TriggerOutside,
-                                            TextId::TriggerAny};
     const Field f = field(row);
     const bool positive = !index;
     if (f == Source) std::snprintf(output, capacity, "%s", view_.inputLabel(index));
@@ -130,7 +153,7 @@ void TriggerEditor::optionName(unsigned row, unsigned index, char *output, size_
     else if (f == Type && index < 5) i18n::copy(output, capacity, types[index]);
     else if (f == Standard) i18n::copy(output, capacity, index ? TextId::TriggerVideoNtsc : TextId::TriggerVideoPal);
     else if (f == Event && index < 5) i18n::copy(output, capacity, events[index]);
-    else if (f == Condition && index < 5) i18n::copy(output, capacity, conditions[index]);
+    else if (f == Condition && index < 5) i18n::copy(output, capacity, conditionName(index));
     else PropertyList::optionName(row, index, output, capacity); // Noise reject: Off/On.
 }
 void TriggerEditor::value(unsigned row, char *output, size_t capacity) const {
@@ -151,6 +174,8 @@ void TriggerEditor::value(unsigned row, char *output, size_t capacity) const {
         if (!plot::Format::quantity(ns * 1e-9, "s", output, capacity, 3)) std::snprintf(output, capacity, "%lu ns", (unsigned long)ns);
     } else if (f == Pretrigger) std::snprintf(output,capacity,"%u.%u%%",settings_.position/10,settings_.position%10);
     else if (f == VideoLine) std::snprintf(output, capacity, "%u", unsigned(settings_.videoLine));
+    else if (f == Timing) i18n::copy(output, capacity, conditionName((unsigned(settings_.condition) + 4) % 5)); // As Condition's option.
+    else if (f == Video) i18n::copy(output, capacity, settings_.videoStandard == scope::VideoStandard::Ntsc ? TextId::TriggerVideoNtsc : TextId::TriggerVideoPal);
     else PropertyList::value(row, output, capacity);
 }
 int32_t TriggerEditor::number(unsigned row) const {
