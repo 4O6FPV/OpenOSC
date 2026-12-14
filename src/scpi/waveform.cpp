@@ -31,13 +31,17 @@ scope::ReadoutSelection selection(unsigned c, scope::ReadoutBasis basis) {
     s.values[c][2] = unsigned(Measurement::PeakToPeak); s.values[c][3] = unsigned(Measurement::Duty);
     return s;
 }
+// The columns WAV:MEAS? SCReen reduces to: the active plot's (Backend::screenColumns), else the stock plot's.
+uint16_t plotColumns(unsigned columns) {
+    return uint16_t(columns >= 2 && columns <= plot::MaximumWidth ? columns : plot::PlotFrame::PlotWidth);
+}
 // WAV:MEAS? SCReen: START..STOP reduced to the plot's columns as the display's projection reduces its
 // window (each column's first code, its envelope's span, the extremes and the robust band), then the
 // Screen basis' own ScreenReadouts. It is the display's reading only when that window is the viewport's.
 struct ScreenJob {
     plot::ScreenSeries series;
     scope::BandEstimate band;
-    uint32_t first = 0, end = 0, column = 0;
+    uint32_t first = 0, end = 0, column = 0, width = plot::PlotFrame::PlotWidth;
     unsigned channel = 0;
     bool clipped = false;
     void add(int16_t low, int16_t high) {
@@ -48,7 +52,7 @@ struct ScreenJob {
     // At most budget record points (and one column); true once every column is in.
     bool step(const scope::FrameView &frame, uint32_t budget, bool &failed) {
         const unsigned c = channel;
-        const uint32_t n = end - first, width = plot::PlotFrame::PlotWidth;
+        const uint32_t n = end - first;
         if (!series.aggregated) { // At most a column's worth of points: each as it is.
             for (uint32_t i = first; i < end; ++i) {
                 int16_t code;
@@ -385,6 +389,7 @@ bool Engine::waveformCommand(const Command &c) {
             if (!*c.argument || Header::word(c.argument, "SCReen")) measureRecord_ = false;
             else if (Header::word(c.argument, "RECord")) measureRecord_ = true;
             else { error(-224, true); return true; }
+            measureColumns_ = plotColumns(backend_.screenColumns()); // A layout or grid change later leaves this query's.
         }
         if (otherOwner(this, now_)) { // Either basis (one job for every session): waited for, its lease kept, to the first job's bound.
             if (!ownerUntil_) ownerUntil_ = (measureUntil + 1000) | 1;
@@ -405,11 +410,11 @@ bool Engine::waveformCommand(const Command &c) {
         } else {
             screenJob = new (measureStorage) ScreenJob();
             auto &job = *screenJob;
-            job.first = s.first; job.end = s.end; job.channel = waveChannel_;
-            job.series.aggregated = s.end - s.first > plot::PlotFrame::PlotWidth;
+            job.first = s.first; job.end = s.end; job.channel = waveChannel_; job.width = plotColumns(measureColumns_);
+            job.series.aggregated = s.end - s.first > job.width;
             job.series.first = s.first; job.series.last = s.end; job.series.sequence = m.sequence;
             job.series.minimum[waveChannel_] = 127; job.series.maximum[waveChannel_] = -128;
-            job.series.samplesPerSecond = m.samplesPerSecond.value() * (job.series.aggregated ? double(plot::PlotFrame::PlotWidth) / (s.end - s.first) : 1.);
+            job.series.samplesPerSecond = m.samplesPerSecond.value() * (job.series.aggregated ? double(job.width) / (s.end - s.first) : 1.);
         }
         measureOwner = this; measuring_ = true; pin(m); deadline_ = measureUntil = now_ + MeasureMs;
         stepMeasure();

@@ -37,24 +37,13 @@ private:
         }
     }
     // A split lane (SplitHistory::word): lane offsets in runs that are contiguous in the capture ring
-    // or in the history; age falls by one per offset.
+    // or in the history.
     void splitLane(unsigned lane, uint32_t o, uint32_t end) {
-        const auto &s = frame_.split();
+        const uint16_t *const banks[4] = {frame_.bank(0), frame_.bank(1), frame_.bank(2), frame_.bank(3)};
         const uint32_t laneRing = m_.ring / (4 * group_);
         while (o < end) {
-            uint32_t age = s.end[lane] + laneRing - 1 - o;
-            if (age >= laneRing) age -= laneRing;
-            const uint16_t *run;
-            uint32_t length;
-            if (age < s.ahbWords) {
-                const uint32_t at = o & (s.ahbWords - 1);
-                run = frame_.bank(lane) + at; length = std::min(age + 1, s.ahbWords - at);
-            } else {
-                uint32_t index = s.newest[lane] + 2 * s.historyWords - age;
-                while (index >= s.historyWords) index -= s.historyWords;
-                run = s.older[lane] + index; length = std::min(age - s.ahbWords + 1, s.historyWords - index);
-            }
-            length = std::min(length, end - o);
+            uint32_t length = end - o;
+            const uint16_t *run = frame_.split().contiguous(banks, lane, o, laneRing, length);
             words(run, length, group_ * (4 * o + lane) + parity_, 4 * group_);
             o += length;
         }

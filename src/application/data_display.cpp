@@ -133,8 +133,6 @@ void ApplicationController::prepareColumns() {
     if (!rendering_ || state_.mode != MeasurementMode::Oscilloscope || panel_ != Panel::None || state_.settingsOpen || !uiReady_ ||
         data_.scopeHeld() || !view_.traceDrawn()) return;
     const auto &model = view_.waveform().model();
-    // Independent readout columns are reduced together with the raster during projection.
-    if (!model.sharesReadoutColumns()) return;
     if (!ahead_.valid()) {
         if (!data_.acquireScope(ahead_, false)) return;
     }

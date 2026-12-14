@@ -1,6 +1,6 @@
 #include "openosc/ui/scope/painter.hpp"
+#include "line_strip.hpp"
 #include "src/draw/lv_draw_private.h"
-#include "src/draw/sw/lv_draw_sw.h"
 
 namespace openosc::plot {
 namespace {
@@ -45,7 +45,7 @@ void Path::flush(bool keep) {
         descriptor_.point_cnt = descriptor_.width == 1 && descriptor_.opa == LV_OPA_COVER
             ? joinHorizontal(points_, count_) : count_;
         if (task_)
-            lv_draw_line_iterate(task_, &descriptor_, lv_draw_sw_line);
+            drawLineStrip(task_, descriptor_);
         else
             lv_draw_line(layer_, &descriptor_);
         ++statistics_.drawBatches;

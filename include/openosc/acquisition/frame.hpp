@@ -2,6 +2,7 @@
 #include "openosc/data/status.hpp"
 #include "openosc/acquisition/adc_bus_glitch.hpp"
 #include "openosc/acquisition/interleave_match.hpp"
+#include <algorithm>
 #include <cstddef>
 
 namespace openosc::scope {
@@ -107,12 +108,37 @@ struct SplitHistory {
     uint32_t newest[4]{}; // History index of the newest word (where it would be copied to).
     bool active() const { return historyWords != 0; }
     uint16_t word(const uint16_t *const *ahb, unsigned lane, uint32_t offset, uint32_t laneRing) const {
-        uint32_t age = end[lane] + laneRing - 1 - offset; // 0 is the newest word; offset < laneRing.
-        if (age >= laneRing) age -= laneRing;
-        if (age < ahbWords) return ahb[lane][offset & (ahbWords - 1)];
-        uint32_t index = newest[lane] + 2 * historyWords - age; // age < laneRing <= 2 * historyWords.
+        const uint32_t a = age(lane, offset, laneRing);
+        return a < ahbWords ? ahb[lane][offset & (ahbWords - 1)] : older[lane][historyIndex(lane, a)];
+    }
+    // The words of `lane` from `offset` on that follow each other in one buffer: the address of the
+    // first, and `length` cut to how many of the next `length` (at least one) lie there in order.
+    const uint16_t *contiguous(const uint16_t *const *ahb, unsigned lane, uint32_t offset, uint32_t laneRing,
+                               uint32_t &length) const {
+        const uint32_t a = age(lane, offset, laneRing);
+        // Age falls by one per offset: the newest word ends the capture ring part, and the youngest
+        // history word (age ahbWords) the history part; each buffer also ends at its own wrap.
+        if (a < ahbWords) {
+            const uint32_t at = offset & (ahbWords - 1);
+            length = std::min({length, a + 1, ahbWords - at});
+            return ahb[lane] + at;
+        }
+        const uint32_t at = historyIndex(lane, a);
+        length = std::min({length, a - ahbWords + 1, historyWords - at});
+        return older[lane] + at;
+    }
+
+private:
+    // 0 is the newest word; offset < laneRing.
+    __attribute__((always_inline)) uint32_t age(unsigned lane, uint32_t offset, uint32_t laneRing) const {
+        const uint32_t a = end[lane] + laneRing - 1 - offset;
+        return a >= laneRing ? a - laneRing : a;
+    }
+    // The history index of a word at `age` >= ahbWords (age < laneRing <= 2 * historyWords).
+    __attribute__((always_inline)) uint32_t historyIndex(unsigned lane, uint32_t age) const {
+        uint32_t index = newest[lane] + 2 * historyWords - age;
         while (index >= historyWords) index -= historyWords;
-        return older[lane][index];
+        return index;
     }
 };
 class FrameView {
@@ -343,19 +369,43 @@ public:
     template <class F> __attribute__((always_inline)) uint32_t run(uint32_t n, F &&f) {
         if (n > remaining_) n = remaining_;
         const uint16_t *const *banks = frame_.banks_;
-        if (frame_.split_.active()) {
-            const auto &split = frame_.split_;
-            const uint32_t laneRing = frame_.metadata_.ring >> 2;
-            loop(n, f, [&split, banks, laneRing](uint32_t p) __attribute__((always_inline)) {
-                return split.word(banks, p & 3, p >> 2, laneRing);
-            });
-        } else if (frame_.metadata_.layout == Layout::FourBanks)
+        if (frame_.split_.active())
+            runSplit(n, f);
+        else if (frame_.metadata_.layout == Layout::FourBanks)
             loop(n, f, [banks](uint32_t p) __attribute__((always_inline)) { return banks[p & 3][p >> 2]; });
         else
             loop(n, f, [bank = banks[0]](uint32_t p) __attribute__((always_inline)) { return bank[p]; });
         return n;
     }
 private:
+    // Split history in runs of positions with no ring end or uint32 origin wrap inside, each cut to
+    // rows of four points whose words are contiguous in every lane (SplitHistory::contiguous): their
+    // addresses are resolved once per run. A run's points before its first row start go through
+    // SplitHistory::word. The same words, order and callbacks as reading every point through it.
+    // Inline: the caller's one frame holds it, below the stack of a separate call.
+    template <class F> __attribute__((always_inline)) void runSplit(uint32_t n, F &f) {
+        const auto &split = frame_.split_;
+        const uint16_t *const *banks = frame_.banks_;
+        const uint32_t ring = frame_.metadata_.ring, laneRing = ring >> 2;
+        while (n) {
+            const uint32_t p = position_;
+            // The wrap distance needs 64 bits when logical_ is 0.
+            uint32_t count = uint32_t(std::min<uint64_t>({n, ring - p, (uint64_t(1) << 32) - logical_}));
+            if (p & 3) {
+                count = std::min(count, 4 - (p & 3));
+                loop(count, f, [&split, banks, laneRing](uint32_t q) __attribute__((always_inline)) {
+                    return split.word(banks, q & 3, q >> 2, laneRing);
+                });
+            } else {
+                uint32_t words = (count + 3) >> 2;
+                const uint16_t *rows[4];
+                for (unsigned lane = 0; lane < 4; ++lane) rows[lane] = split.contiguous(banks, lane, p >> 2, laneRing, words);
+                count = std::min(count, 4 * words);
+                loop(count, f, [&rows, p](uint32_t q) __attribute__((always_inline)) { return rows[q & 3][(q - p) >> 2]; });
+            }
+            n -= count;
+        }
+    }
     template <class F, class Read> __attribute__((always_inline)) void loop(uint32_t n, F &f, Read read) {
         const uint32_t ring = frame_.metadata_.ring;
         uint32_t index = index_, logical = logical_, position = position_; // Registers for the run.

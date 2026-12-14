@@ -102,6 +102,7 @@ public:
     int coreMhz(uint32_t mhz) override;
     bool counter(unsigned channel,scope::CounterReading &reading) const override;
     bool shortWindowCounter() const override;
+    unsigned screenColumns() const override;
     bool idleSettings(IdleSettings &) const override;
     int setIdle(const IdleSettings &) override;
     int16_t settingRead(const char *path, char *out, size_t size) override;                  // remote/settings.cpp.

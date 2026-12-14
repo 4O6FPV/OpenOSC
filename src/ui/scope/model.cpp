@@ -82,7 +82,6 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
         clear();
         return false;
     }
-    const unsigned readoutWidth = width;
     const bool square = options_.usesSquareGrid();
     const auto area = PlotFrame::fit(int(width), int(height), square);
     width = unsigned(area.width); height = unsigned(area.height);
@@ -124,7 +123,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     // the FFT's input: one calculation replaces the shown result. A plot geometry change does not.
     const bool spectrumInput = fresh || context || waterfallContext || fftMarkerChanged || m.origin != metadata_.origin || m.layout != metadata_.layout ||
         (options_.spectrum.fullRate && (m.triggered != metadata_.triggered || m.triggerIndex != metadata_.triggerIndex));
-    if (!fresh && !dirty_ && !reset && !alignment && !waterfallContext && !fftMarkerChanged && readoutWidth_ == readoutWidth)
+    if (!fresh && !dirty_ && !reset && !alignment && !waterfallContext && !fftMarkerChanged)
         return true;
     if (!fresh && alignment)
         reset = true;
@@ -153,7 +152,6 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
                             m.timebaseNs == metadata_.timebaseNs && m.samplesPerSecond.numerator == metadata_.samplesPerSecond.numerator &&
                             m.samplesPerSecond.denominator == metadata_.samplesPerSecond.denominator;
     viewport_ = next;
-    readoutWidth_ = uint16_t(readoutWidth);
     metadata_ = m;
     triggerX_ = int16_t(keepMarker ? viewport_.keptX(triggerPosition(), triggerX_) : viewport_.positionX(triggerPosition()));
     statistics_.sourceReads = statistics_.columns = 0;

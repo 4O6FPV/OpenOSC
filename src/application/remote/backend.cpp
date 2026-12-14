@@ -365,6 +365,12 @@ bool InstrumentBackend::counter(unsigned channel,scope::CounterReading &reading)
     return reading.valid;
 }
 bool InstrumentBackend::shortWindowCounter() const { return application_.prefs_.scope.measurements.shortWindowCounter; }
+unsigned InstrumentBackend::screenColumns() const {
+    const auto &a = application_;
+    if (!a.uiReady_) return 0;
+    const auto &model = a.view_.waveform().model();
+    return model.hasFrame() ? model.viewport().width : 0;
+}
 scope::CaptureProgress InstrumentBackend::captureProgress() const {
     const auto &data=application_.data_;
     return data.scopeEnabled() && !data.zeroBusy() ? data.scopeProgress() : scope::CaptureProgress{};

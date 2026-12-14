@@ -1,6 +1,18 @@
 #include "openosc/ui/scope/column_cache.hpp"
 
 namespace openosc::plot {
+void PairColumn::pack(const scope::ColumnStats (&stats)[2]) {
+    for (unsigned c = 0; c < 2; ++c) {
+        const auto &s = stats[c];
+        first[c] = int8_t(s.first); last[c] = int8_t(s.last); low[c] = int8_t(s.low); high[c] = int8_t(s.high);
+        sum[c] = s.sum; lowAt[c] = s.lowAt; highAt[c] = s.highAt;
+    }
+    count = stats[0].count; // The two channels of a pair record have the same points.
+}
+void PairColumn::unpack(scope::ColumnStats (&stats)[2]) const {
+    for (unsigned c = 0; c < 2; ++c)
+        stats[c] = {first[c], last[c], low[c], high[c], sum[c], lowAt[c], highAt[c], count};
+}
 bool ColumnCache::applies(const scope::FrameView &frame, const Options &options, const Viewport &viewport) {
     const auto *c = frame.metadata().channels;
     return (options.mode == Mode::Time || options.mode == Mode::SpectrumOverlay) && options.math == Math::Off &&
@@ -28,7 +40,9 @@ bool ColumnCache::prepare(const scope::FrameView &frame, const Options &options,
     while (done_ < viewport.width && read < points) {
         columns.next();
         const uint32_t last = columns.boundary();
-        if (!reduce(frame, first, last, stats_[done_])) { clear(); return true; }
+        scope::ColumnStats stats[2];
+        if (!reduce(frame, first, last, stats)) { clear(); return true; }
+        columns_[done_].pack(stats);
         read += last - first;
         ++done_;
         first = last;

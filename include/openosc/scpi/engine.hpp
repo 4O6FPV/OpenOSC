@@ -165,6 +165,7 @@ private:
     // slices a poll; endMeasure lets it go.
     static constexpr uint32_t MeasureMs = 10000; // A job's bound (then -230); another session waits to its bound + 1 s.
     bool measureRecord_ = false, measuring_ = false;
+    uint16_t measureColumns_ = 0; // SCReen: the plot's columns, taken with the query's basis.
     uint32_t ownerUntil_ = 0; // A wait for another session's job ends here (0: none this query).
     void stepMeasure();
     void endMeasure();

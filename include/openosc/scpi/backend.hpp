@@ -224,6 +224,10 @@ public:
     virtual bool counter(unsigned,scope::CounterReading &) const { return false; }
     // Analyze > Measurements > Short window f/T (GitHub #171): WAV:MEAS? applies it as the readouts do.
     virtual bool shortWindowCounter() const { return false; }
+    // The active Scope plot's columns as its last projection laid them out (the square grid's fitted
+    // width and the compact layouts included), from the plot model, never from LVGL; 0 while none is
+    // known. WAV:MEAS? SCReen reduces its window to them.
+    virtual unsigned screenColumns() const { return 0; }
     // SYST:POW:TIM, SYST:DISP:TIM/DIM: the Settings menu's idle choices, saved as it saves them (0 or the error).
     virtual bool idleSettings(IdleSettings &) const { return false; }
     virtual int setIdle(const IdleSettings &) { return -241; }

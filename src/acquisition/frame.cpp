@@ -440,6 +440,45 @@ __attribute__((noinline)) uint32_t pairRun(const FourBanksRead &read, uint32_t p
     block = {low, high, lowAt, highAt, at, {sum0, sum1}};
     return p;
 }
+// Split history: point p is word p >> 2 of lane p & 3 through SplitHistory::word.
+struct SplitRead {
+    const SplitHistory *split;
+    const uint16_t *const *banks;
+    uint32_t laneRing;
+    __attribute__((always_inline)) uint16_t operator()(uint32_t p) const { return split->word(banks, p & 3, p >> 2, laneRing); }
+};
+// Split history in rows of four points (one word of every lane): from a row start, the rows whose
+// words are contiguous in every lane go to the FourBanks loop above with each lane's address
+// resolved once; a row's remaining points, after a suspect point or at the start, go point by point.
+// The same points in the same order as the generic loop, which ends the run at a suspect point.
+__attribute__((noinline)) uint32_t pairRun(const SplitRead &read, uint32_t p, uint32_t end, PairBlock &block) {
+    while (p != end) {
+        if (p & 3) {
+            const uint32_t row = p + std::min(end - p, 4 - (p & 3));
+            const uint32_t stopped = pairRun<SplitRead>(read, p, row, block);
+            if (stopped != row) return stopped;
+            p = row;
+            continue;
+        }
+        uint32_t words = (end - p + 3) >> 2;
+        FourBanksRead rows;
+        for (unsigned lane = 0; lane < 4; ++lane)
+            rows.banks[lane] = read.split->contiguous(read.banks, lane, p >> 2, read.laneRing, words);
+        uint32_t points = std::min(end - p, 4 * words), q = 0;
+        // Lanes whose words share a 4-byte phase (every capture's) read eight points a load once
+        // aligned: a row that is not goes first, point by point.
+        if (points > 4 && ((uintptr_t(rows.banks[0]) & uintptr_t(rows.banks[1]) & uintptr_t(rows.banks[2]) &
+                            uintptr_t(rows.banks[3])) & 2)) {
+            q = pairRun(rows, 0, 4, block);
+            if (q != 4) return p + q;
+            for (auto &bank : rows.banks) ++bank;
+        }
+        const uint32_t stopped = q + pairRun(rows, 0, points - q, block);
+        p += stopped;
+        if (stopped != points) break;
+    }
+    return p;
+}
 // One point added to a block outside the hot loop (a seed's successor or a corrected point).
 inline void pairAdd(uint32_t c, PairBlock &b) {
     extremes(c, b.at, b.low, b.lowAt, b.high, b.highAt);
@@ -663,10 +702,8 @@ template <class Read> __attribute__((always_inline)) inline uint32_t FrameView::
 }
 __attribute__((noinline)) uint32_t FrameView::PairCursor::column(uint32_t n, ColumnStats (&out)[2]) {
     const auto &f = frame_;
-    if (f.split_.historyWords) { // Each word through the split mapping; the age is resolved per point.
-        const uint32_t lane = f.laneRing(); // Invariant of the record: no division per word.
-        return reduce(n, out, [&f, lane](uint32_t p) __attribute__((always_inline)) { return f.split_.word(f.banks_, p & 3, p >> 2, lane); });
-    }
+    if (f.split_.historyWords) // Contiguous rows of every lane resolved once (pairRun above).
+        return reduce(n, out, SplitRead{&f.split_, f.banks_, f.laneRing()});
     if (f.metadata_.layout == Layout::FourBanks)
         return reduce(n, out, FourBanksRead{{f.banks_[0], f.banks_[1], f.banks_[2], f.banks_[3]}});
     const uint16_t *bank = f.banks_[0];

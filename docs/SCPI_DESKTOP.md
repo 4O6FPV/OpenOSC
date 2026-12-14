@@ -258,7 +258,11 @@ the DMM.
 `WAV:MEAS? SCR` computes measurements for the sample window selected by
 `WAV:STAR` and `WAV:STOP`, using the scope's screen-resolution algorithm.
 This is also the default for `WAV:MEAS?`. Set both indices to match the
-desired view. `WAV:MEAS? REC` computes across the entire record. The
+desired view. `SCR` reduces that window to as many columns as the active
+Scope plot has: 300 on the stock layout, 291 with the square grid, fewer on
+compact layouts, and 300 until a waveform has been drawn. The width is taken
+when the query starts, so a layout or grid change during the query does not
+affect its result. `WAV:MEAS? REC` computes across the entire record. The
 selected channel is `WAV:SOUR`. Both modes use the session's leased frame.
 Use `WAV:SNAP` before a standalone measurement query to request a new
 acquisition in RUN.

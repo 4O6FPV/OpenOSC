@@ -27,9 +27,9 @@ Source::Source(const scope::FrameView &frame, const Options &options, Statistics
         compatible = std::isfinite(ratio) && ratio >= 1.0 / 16384 && ratio <= 16384 &&
                      std::abs(c[0].zeroCode) <= 32768 && std::abs(c[1].zeroCode) <= 32768;
         if (compatible) {
-            ratioQ24_ = int64_t(std::llround(ratio * 16777216));
-            zero1Q8_ = int32_t(std::lround(c[0].zeroCode * 256));
-            zero2Q8_ = int32_t(std::lround(c[1].zeroCode * 256));
+            combination_.ratioQ24 = int64_t(std::llround(ratio * 16777216));
+            combination_.zero1Q8 = int32_t(std::lround(c[0].zeroCode * 256));
+            combination_.zero2Q8 = int32_t(std::lround(c[1].zeroCode * 256));
         }
     } else if (compatible) {
         compatible = c[0].millivoltsPerDivision == c[1].millivoltsPerDivision &&
@@ -39,7 +39,7 @@ Source::Source(const scope::FrameView &frame, const Options &options, Statistics
     enabled_[2] = options.showsMath() && compatible;
     if (enabled_[2]) {
         read_[0] = read_[1] = true;
-        if (options.math == Math::Subtract) ratioQ24_ = -ratioQ24_;
+        if (options.math == Math::Subtract) combination_.ratioQ24 = -combination_.ratioQ24;
     }
 }
 double Source::mathDivisionQ8(int divisions) const {
