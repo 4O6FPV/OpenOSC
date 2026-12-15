@@ -9,6 +9,7 @@ bool DataAccess::retainScope() {
     if (holdPending_) { holdPending_ = false; stopCapture(false); }
     heldFrame_.release();
     if (!store_.hasFrame()) return true; // Nothing on show to come back to.
+    if (store_.readers()) frameHosts_.releaseWaveforms();
     if (store_.readers() || !store_.detach(retained_, retainedRegion_)) {
         if (held) store_.acquireLatest(heldFrame_);
         return false; // A USB transfer or a file export is reading it.

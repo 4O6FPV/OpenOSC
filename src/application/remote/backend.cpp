@@ -82,7 +82,7 @@ bool InstrumentBackend::forceTrigger() {
 uint32_t InstrumentBackend::frameSequence() const {
     const auto &a = application_;
     const auto &d = a.data_;
-    if (!d.scopeEnabled() || d.zeroBusy() || a.bodeOwns()) return 0;
+    if (!d.scopeEnabled() || d.zeroBusy() || a.bodeOwns() || a.autoBusy()) return 0;
     demand(); // ACQ:FRAME?: the host polls for the record it will read.
     if (!decodedRecords()) return d.scopeFrameSequence();
     // The decoder on (plan §5.3): the record record() serves: the decoded one kept for hosts, else the
@@ -98,6 +98,7 @@ bool InstrumentBackend::decodedRecords() const {
 }
 bool InstrumentBackend::record(scope::FrameLease &out) {
     auto &a = application_;
+    if (a.autoBusy()) return false; // A streaming host must not pin an Auto Setup trial between steps.
     if (!decodedRecords()) return a.data_.acquireScope(out);
     if (a.decoder_.takeHostRecord(out)) return true; // The decoded record kept for hosts.
     scope::FrameLease raw;

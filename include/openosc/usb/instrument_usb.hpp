@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/acquisition/background_reader.hpp"
 #include "openosc/scpi/tmc.hpp"
 #include "openosc/usb/address_watchdog.hpp"
 #include "openosc/usb/clock_policy.hpp"
@@ -9,10 +10,10 @@
 #include "usbd_core.h"
 
 namespace openosc {
-class InstrumentUsb {
+class InstrumentUsb : public scope::BackgroundReader {
 public:
     InstrumentUsb(scpi::Engine &tmc, scpi::Engine &serial) : tmcEngine_(tmc), serialEngine_(serial), tmc_(tmc) {}
-    void yieldFrames() { tmcEngine_.yieldFrame(); serialEngine_.yieldFrame(); } // Both sessions' kept record leases.
+    void revoke() override { tmcEngine_.yieldFrame(); serialEngine_.yieldFrame(); }
     InstrumentUsb(const InstrumentUsb &) = delete;
     InstrumentUsb &operator=(const InstrumentUsb &) = delete;
     // The data link runs where both allow it: the clock that runs (ClockPolicy, followClock) and the

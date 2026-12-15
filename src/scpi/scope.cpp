@@ -68,7 +68,7 @@ bool Engine::scopeCommand(const Command &c) {
         else number(reading.hertz);
     } else if (match("RUN") || match("SINGle") || match("STOP")) {
         if (c.query || *c.argument) error(-108, c.query);
-        else { backend_.releaseFrame(); if (match("STOP")) backend_.stop(); else if (!backend_.run(match("SINGle"))) error(-221); }
+        else { backend_.releaseFrame(); preambleChannels_ = 0; if (match("STOP")) backend_.stop(); else if (!backend_.run(match("SINGle"))) error(-221); }
     } else if (match("TFORce") || match("TRIGger:FORCe")) {
         if (c.query || *c.argument) error(-108, c.query);
         else if (!backend_.forceTrigger()) error(-221);
@@ -77,7 +77,7 @@ bool Engine::scopeCommand(const Command &c) {
         else reply("%lu", (unsigned long)backend_.frameSequence());
     } else if (match("AUToscale")) {
         if (c.query || *c.argument) error(-108,c.query);
-        else { backend_.releaseFrame(); if (!backend_.autoScale()) error(-221); }
+        else { backend_.releaseFrame(); preambleChannels_ = 0; if (!backend_.autoScale()) error(-221); }
     } else if (match("TRIGger:STATus")) {
         if (!c.query) error(-109);
         else reply("%s", backend_.held() ? "STOP" : backend_.waiting() ? "WAIT" : request.rolling() ? "RUN" : backend_.triggered() ? "TD" :

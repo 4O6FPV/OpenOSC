@@ -40,8 +40,7 @@ public:
     uint32_t outputGeneration() const { return generation_; } // Moves when pending output is dropped (reset, discard).
     bool expire(uint32_t now); // Output left unread 10 s is dropped (-410); true: output pending.
     void idle(uint32_t now); // Instead of poll() (no host, failed recovery): expire(); 10 s idle frees the lease and jobs.
-    // Frees a kept record lease now so a Bode sweep can capture. A block still being sent ends as on any
-    // read during the sweep (zero padding, -230).
+    // Release the host's record for a capture change. Unread data from a lost record is padded (-230).
     void yieldFrame();
     void closeFile(); // Foreground cleanup after a transfer, abort, or USB stop.
     void refill() { fillStage(); } // Foreground file refill after output, so the background pass can send it.
@@ -135,28 +134,32 @@ private:
     ScopeReply *scopeReply_ = nullptr;
     char response_[320]{}; // The grouped scope settings also use the tail.
     size_t responseSize_ = 0, responseAt_ = 0;
-    // WAV:DATA?/FRAMe?/ENVelope?/VIEW?: stride samples or a min/max pair per bucket.
+    // Preamble type and log2(bytes per point). ENV/VIEW always use Peak, POIN 0 always uses Stride for DATA/FRAME.
+    enum class PointMode : uint8_t { Stride = 0, Peak = 1, Mean = 2 };
+    enum class WaveQuery { Data, Envelope, Preview };
+    PointMode pointMode(WaveQuery query) const {
+        return query != WaveQuery::Data ? PointMode::Peak : wavePoints_ ? waveMode_ : PointMode::Stride;
+    }
     struct Segment { uint32_t first = 0, stride = 1, count = 0, end = 0; unsigned channel = 0; };
     Segment segments_[2];
     unsigned segmentCount_ = 0, segmentAt_ = 0;
     uint32_t pointAt_ = 0, binaryBytes_ = 0, binarySent_ = 0;
-    bool peakStream_ = false;
-    // Peak blocks: fillWave() reduces bounded slices of the pinned record in the foreground into a
-    // claimed stage (whole min/max pairs); read() only copies staged bytes, available() counts them.
+    PointMode streamMode_ = PointMode::Stride;
+    // Reduce whole buckets in bounded foreground slices. read() only copies staged bytes.
     static constexpr uint32_t WaveSliceSamples = 32768; // Maximum points scanned in a foreground pass.
     uint8_t *waveStage_ = nullptr; uint16_t waveAt_ = 0, waveEnd_ = 0;
     void fillWave();
+    template<bool Mean> void fillBuckets(const scope::FrameView &frame, size_t capacity);
     void endWave();
-    bool waveMore() const { return binary_ && peakStream_ && binarySent_ + uint32_t(waveEnd_ - waveAt_) < binaryBytes_; }
+    bool waveMore() const { return binary_ && waveStage_ && binarySent_ + uint32_t(waveEnd_ - waveAt_) < binaryBytes_; }
     // The record a block, its wait or a WAV:MEAS? job is pinned to: another one (or none) pads the
     // block or ends the job with -230.
     uint32_t pinnedSequence_ = 0; uint64_t pinnedTimestamp_ = 0;
     void pin(const scope::FrameMetadata &m) { pinnedSequence_ = m.sequence; pinnedTimestamp_ = m.timestampUs; }
     bool pinned(const scope::FrameView *f) const { return f && f->valid() && f->metadata().sequence == pinnedSequence_ && f->metadata().timestampUs == pinnedTimestamp_; }
     void lostBlock(); // The pinned record went mid-block: zeros complete it, -230, the lease goes.
-    bool prepareBlock(const scope::FrameMetadata &m, bool preview = false);
-    void openBlock();                                 // After it: the block follows, its first pairs staged.
-    enum class WaveQuery { Data, Envelope, Preview };
+    bool prepareBlock(const scope::FrameMetadata &m, WaveQuery query = WaveQuery::Data);
+    void openBlock();
     bool preamble(const scope::FrameMetadata &m, unsigned channel, bool exact, char *out, size_t size,
                   WaveQuery query = WaveQuery::Data) const;
     bool measured(const scope::Measurements &values, bool clipped, unsigned channel, char *out, size_t size); // WAV:MEAS?'s reply.
@@ -171,9 +174,12 @@ private:
     void endMeasure();
     static constexpr uint32_t EnvelopeBuckets = 1500, PreviewBuckets = 320, MaxPreviewBuckets = 1024;
     uint32_t waveBuckets_ = 0; // WAV:ENV?/VIEW? buckets of the query being served.
-    bool wavePeak_ = false; // WAV:POIN:MODE PEAK (only with WAV:POIN n).
+    PointMode waveMode_ = PointMode::Stride; // Session preference, independent of the current block.
     uint32_t padding_ = 0; // Zeros still owed to an announced block whose source went (then -230).
     uint32_t waveStart_ = 1, waveStop_ = 0, wavePoints_ = 0; // wavePoints_: WAV:POIN (0: every point).
+    // Bits 0 and 1 track channel preambles. A revoked snapshot cannot be continued
+    // with a different acquisition, even when only one channel was read so far.
+    static constexpr unsigned SnapshotLost = 1U << 2;
     unsigned waveChannel_ = 0, preambleChannels_ = 0;
     bool binary_ = false, suffix_ = false, profile_ = false, profileKnown_ = false;
     // SYSTem:PARallel as this engine follows it; kept across reset(): a new session in parallel gets

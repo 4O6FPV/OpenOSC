@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/acquisition/background_reader.hpp"
 #include <cstdint>
 
 namespace openosc {
@@ -14,6 +15,10 @@ public:
     static constexpr unsigned Capacity = 3;
     static constexpr uint32_t DemandMs = 2000, HoldMs = 2000;
     static constexpr unsigned None = Capacity;
+    // Only the SCPI sessions can give back a record on demand. Their leases are
+    // separate from the instrument's HOLD, file writers and diagnostic mailbox.
+    void attachWaveforms(scope::BackgroundReader &reader) { waveforms_ = &reader; }
+    void releaseWaveforms() { if (waveforms_) waveforms_->revoke(); }
     // A slot for one session's backend; None when every slot is taken (that host is then never owed).
     unsigned attach() { return attached_ < Capacity ? attached_++ : None; }
     // The host asks for records: ACQ:FRAME?, RUN, SINGle, TFORce, a waveform read.
@@ -49,6 +54,7 @@ public:
     }
 
 private:
+    scope::BackgroundReader *waveforms_ = nullptr;
     struct Host { uint32_t demandAt = 0, taken = 0; bool active = false, hasTaken = false; };
     Host hosts_[Capacity];
     unsigned attached_ = 0;

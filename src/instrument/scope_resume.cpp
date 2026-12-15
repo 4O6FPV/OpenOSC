@@ -12,8 +12,7 @@ bool DataAccess::resumeScope(const ScopeRequest &request) {
     // record leaves the store but its bytes stay until the first DMA transfer, and every refusal
     // comes before that, so a refused
     // RUN puts the same record back into HOLD.
-    if (recorder_.busy() || recordPending_ || store_.busy() || !validateScope(request) ||
-        store_.readers() != (heldFrame_.valid() ? 1U : 0U)) return false;
+    if (recorder_.busy() || recordPending_ || store_.busy() || !validateScope(request)) return false;
     const auto previous = request_;
     request_ = request;
     scope::SamplePlan plan;
@@ -22,6 +21,9 @@ bool DataAccess::resumeScope(const ScopeRequest &request) {
     const uint32_t budget = recordBufferBudget();
     request_ = previous;
     if (!planned) return false;
+    const unsigned own = heldFrame_.valid() ? 1U : 0U;
+    if (store_.readers() > own) frameHosts_.releaseWaveforms();
+    if (store_.readers() != own) return false;
 
     const auto configuration = configuration_;
     const auto trigger = heldTrigger_;

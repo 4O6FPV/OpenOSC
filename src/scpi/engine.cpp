@@ -55,6 +55,7 @@ void Engine::endScreen() {
 void Engine::discardOutput() {
     ++generation_;
     endMeasure(); backend_.releaseFrame();
+    preambleChannels_ = 0;
     endDecode(); endScreen(); endFile(); endWave();
     responseSize_ = responseAt_ = binaryBytes_ = binarySent_ = padding_ = screenAt_ = arbitraryAt_ = arbitraryBytes_ = 0;
     binary_ = suffix_ = waitingOperation_ = waitingReading_ = waitingWaveform_ = waitingGenerator_ = screenBinary_ = arbitraryBinary_ = false;
@@ -67,7 +68,7 @@ void Engine::reset() {
     binary_ = suffix_ = waitingOperation_ = waitingReading_ = false;
     waitingWaveform_ = waitingGenerator_ = screenBinary_ = arbitraryBinary_ = false;
     completion_ = Completion::None;
-    waveStart_ = 1; waveStop_ = 0; wavePoints_ = 0; wavePeak_ = false; waveChannel_ = preambleChannels_ = 0; ese_ = sre_ = 0;
+    waveStart_ = 1; waveStop_ = 0; wavePoints_ = 0; waveMode_ = PointMode::Stride; waveChannel_ = preambleChannels_ = 0; ese_ = sre_ = 0;
     profileKnown_ = false;
     generatorFaultsKnown_ = false; // A new session reports only the generator's stops from now on.
 }
@@ -78,7 +79,7 @@ size_t Engine::unstaged() const {
     return bytes + size_t(bytes && suffix_);
 }
 size_t Engine::available() const {
-    return responseSize_ - responseAt_ + (binary_ ? (peakStream_ ? waveEnd_ - waveAt_ : binaryBytes_ - binarySent_) : 0) +
+    return responseSize_ - responseAt_ + (binary_ ? (waveStage_ ? waveEnd_ - waveAt_ : binaryBytes_ - binarySent_) : 0) +
            (decodeBinary_ ? decodeTotal_ - decodeSent_ : 0) +
            (screenBinary_ ? ScreenBytes - screenAt_ : 0) + (arbitraryBinary_ ? arbitraryBytes_ - arbitraryAt_ : 0) + (fileBinary_ ? stageEnd_ - stageAt_ : 0) + padding_ + unsigned(suffix_ && !more()); // The LF only with the file's last bytes.
 }
@@ -88,9 +89,9 @@ size_t Engine::read(uint8_t *output, size_t capacity) {
     while (used < capacity && responseAt_ < responseSize_) output[used++] = response_[responseAt_++];
     // A definite block keeps its announced length: if its source goes while it is sent, zeros complete
     // it (padding_), the LF ends it and -230 is queued; the lease goes back once, the session stays.
-    // Raw points come from the pinned record here; peak pairs only from the stage fillWave() made.
+    // Raw points come from the pinned record here; staged buckets only from the stage fillWave() made.
     if (binary_ && used < capacity && responseAt_ == responseSize_ && binarySent_ < binaryBytes_) {
-        if (peakStream_) {
+        if (waveStage_) {
             const size_t n = std::min<size_t>(waveEnd_ - waveAt_, capacity - used);
             if (n) { std::memcpy(output + used, waveStage_ + waveAt_, n); used += n; waveAt_ = uint16_t(waveAt_ + n); binarySent_ += uint32_t(n); }
         } else {
@@ -163,8 +164,22 @@ void Engine::idle(uint32_t now) {
 }
 void Engine::yieldFrame() {
     if (!backend_.leased()) return;
+    // Finish a dependent request now. Retrying frame(false) after release
+    // could take the first record of the new acquisition for the old request.
+    if (binary_ && (waveStage_ ? waveMore() : binarySent_ < binaryBytes_)) {
+        preambleChannels_ = 0;
+        lostBlock();
+        return;
+    }
     backend_.releaseFrame();
-    preambleChannels_ = 0;
+    if (measuring_) {
+        preambleChannels_ = 0;
+        endMeasure();
+        error(-230, true);
+        return;
+    }
+    // An entirely staged reply is still valid. Flag only a later continuation.
+    preambleChannels_ |= SnapshotLost;
 }
 void Engine::poll(uint32_t now) {
     now_ = now;
@@ -187,7 +202,7 @@ void Engine::poll(uint32_t now) {
         abortInput();
     }
     fillStage(); // The next file bytes, here in the foreground.
-    fillWave();  // And the next peak pairs.
+    fillWave();  // And the next staged buckets.
     if (expire(now)) return;
     if (waitingDecode_) { // The CSV's size, a bounded slice a pass; then the definite block's header.
         const int known = backend_.decodeMeasure(decodeTicket_, decodeTotal_);
@@ -317,6 +332,7 @@ bool Engine::apply(const ScopeRequest &request, bool level) {
     return true;
 }
 const scope::FrameView *Engine::frame(bool refresh) {
+    if (!refresh && (preambleChannels_ & SnapshotLost)) return nullptr;
     const auto *value = backend_.frame(refresh); frameAt_ = now_;
     return value && value->valid() ? value : nullptr;
 }

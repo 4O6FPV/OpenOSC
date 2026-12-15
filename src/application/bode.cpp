@@ -36,7 +36,6 @@
 #include "openosc/application/controller.hpp"
 #include "openosc/application/menu_rows.hpp"
 #include "openosc/application/scpi_backend.hpp"
-#include "openosc/usb/instrument_usb.hpp"
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/acquisition/bode.hpp"
@@ -711,7 +710,7 @@ void ApplicationController::serviceBode(uint32_t now) {
     }
     decoder_.dropHostRecord(); // A host's decoded record would hold the capture's one slot.
     // A USB host keeps the record it last read leased for 10 s, and that lease makes the sweep's capture fail.
-    if (usb_) usb_->yieldFrames();
+    data_.frameHosts().releaseWaveforms();
     Instrument port(data_, s);
     s.sweep.step(port);
     if (s.sweep.index() != s.measured) {

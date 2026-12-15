@@ -87,6 +87,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
     // CDC engine Other while it lends it to the wireless link (takeCompanionSerial).
     scpi::Engine tmcEngine(tmcBackend, scpi::Engine::Transport::Usb), serialEngine(serialBackend, scpi::Engine::Transport::Usb);
     InstrumentUsb usb(tmcEngine,serialEngine); usb_ = &usb;
+    data_.frameHosts().attachWaveforms(usb);
 #ifdef OPENOSC_DIAG_MAILBOX
     // Diagnostic builds: the SWD mailbox, served through a backend of its own (local_control.hpp).
     InstrumentBackend localBackend(*this);

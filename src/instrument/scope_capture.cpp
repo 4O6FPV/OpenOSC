@@ -67,9 +67,12 @@ bool DataAccess::configureScopeCore(const ScopeRequest &r,bool force,bool preser
         return false;
     }
     const bool retain = !force && !preserveRecord && retainsShown(r);
-    if (!stopCapture(false) || (!preserveRecord && !retain && !store_.cancel())) {
-        status_ = DataStatus::Busy;
-        return false;
+    if (!stopCapture(false)) { status_ = DataStatus::Busy; return false; }
+    if (!preserveRecord && !retain) {
+        // A host can keep its last record for ten seconds. Only interrupt that
+        // snapshot if the new plan actually needs to discard the record.
+        if (store_.readers()) frameHosts_.releaseWaveforms();
+        if (!store_.cancel()) { status_ = DataStatus::Busy; return false; }
     }
     // An admitted change ends a running interleave offset measurement here (its records would mix
     // conditions); the new capture takes the profile in force. An identical restart (the measurement's
@@ -198,6 +201,7 @@ bool DataAccess::selectInterleave(scope::InterleaveMode mode) {
     if (!board::Current::Features.interleaveControl()) return mode == Mode::Off;
     if (mode == interleaveMode_) return true;
     if (zeroBusy() || internalCapture() || recorder_.busy()) return false;
+    if (!scopeHeld_) revokeBackground();
     const auto previous = interleaveMode_;
     const bool previousHeadroom = interleaveHeadroom_;
     interleaveMode_ = mode;
