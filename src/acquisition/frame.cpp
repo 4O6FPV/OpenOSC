@@ -522,9 +522,11 @@ struct BankWords {
     static constexpr uint32_t index(uint32_t group, unsigned lane) {
         return (group & ~3U) * 4 + (group & 3U) + lane * 4;
     }
+    __attribute__((always_inline)) uint32_t word(unsigned bank, uint32_t offset) const {
+        return load32(reinterpret_cast<const uint8_t *>(banks[bank]) + offset);
+    }
     __attribute__((always_inline)) uint32_t operator()(uint32_t p) const {
-        const auto *bank = reinterpret_cast<const uint8_t *>(banks[(p >> 2) & 3]);
-        return load32(bank + startByte + (p >> 4) * 4);
+        return word((p >> 2) & 3, startByte + (p >> 4) * 4);
     }
     // Suspect codes need their neighbours in time, not the adjacent bytes in the word.
     [[gnu::cold, gnu::noinline]] uint32_t corrected(uint32_t p, uint32_t word) const {
@@ -576,13 +578,7 @@ uint32_t monoRun(Read read, uint32_t p, uint32_t end, uint32_t correction, MonoB
                  FrameView::Cursor::Histogram *histogram) {
     uint32_t low = block.low, high = block.high, lowAt = 0, highAt = 0, sums = 0, last = 0;
     uint32_t at = 0;
-    for (; p != end; p += 4, at += 0x01010101U) {
-        uint32_t raw = read(p);
-        if (__builtin_expect(suspectPair(raw), 0)) {
-            if constexpr (std::is_same_v<Read, BankWords>) raw = read.corrected(p, raw);
-            else break;
-        }
-        const uint32_t code = Correct ? __qadd8(raw, correction) : raw;
+    const auto accumulate = [&](uint32_t code, bool first) __attribute__((always_inline)) {
         if constexpr (Count) {
             ++histogram->hits[uint8_t(code)];
             ++histogram->hits[uint8_t(code >> 8)];
@@ -593,8 +589,36 @@ uint32_t monoRun(Read read, uint32_t p, uint32_t end, uint32_t correction, MonoB
         __SSUB8(high, code); high = __SEL(high, code); highAt = __SEL(highAt, at);
         // Bias four signed codes to [0,255], sum into one 32-bit accumulator.
         sums = __usada8(code ^ 0x80808080U, 0, sums);
-        if (!at) block.first = code;
+        if (first) block.first = code;
         last = code;
+        at += 0x01010101U;
+    };
+    if constexpr (std::is_same_v<Read, BankWords> && Count) {
+        // One complete tile at a time. The four independent bank loads
+        // can overlap the DSP operations on the preceding word.
+        for (; p != end; p += 16) {
+            const uint32_t offset = read.startByte + (p >> 2);
+            const auto take = [&](unsigned bank, uint32_t word) __attribute__((always_inline)) {
+                if (__builtin_expect(suspectPair(word), 0)) word = read.corrected(p + 4 * bank, word);
+                accumulate(word, bank == 0 && !at);
+            };
+            const uint32_t a = read.word(0, offset), b = read.word(1, offset);
+            take(0, a);
+            const uint32_t c = read.word(2, offset);
+            take(1, b);
+            const uint32_t d = read.word(3, offset);
+            take(2, c);
+            take(3, d);
+        }
+    } else {
+        for (; p != end; p += 4) {
+            uint32_t raw = read(p);
+            if (__builtin_expect(suspectPair(raw), 0)) {
+                if constexpr (std::is_same_v<Read, BankWords>) raw = read.corrected(p, raw);
+                else break;
+            }
+            accumulate(Correct ? __qadd8(raw, correction) : raw, !at);
+        }
     }
     block.low = low; block.high = high; block.lowAt = lowAt; block.highAt = highAt;
     block.sums = sums; block.last = last;
@@ -645,11 +669,16 @@ uint32_t FrameView::Cursor::packedColumn(uint32_t n, ColumnStats &out, Read read
         // Neither a physical ring wrap nor the uint32 origin wrap can be inside a group.
         uint32_t points = std::min(n - out.count, ring - position_);
         if (logical_) points = std::min(points, uint32_t(0) - logical_);
-        const uint32_t groupPoints = std::min(points & ~3U, 4 * MonoBlock::Groups);
+        uint32_t groupPoints = std::min(points & ~3U, 4 * MonoBlock::Groups);
         unsigned scalar = 1;
         if (!(position_ & 3) && groupPoints) {
             MonoBlock block;
             if constexpr (std::is_same_v<Read, MonoBytesRead>) {
+                // Four banks advance a byte every four samples. Peel up to
+                // three groups on long columns to align all subsequent
+                // word reads on the non-cacheable capture buses.
+                if (histogram && groupPoints >= 128 && (position_ & 15U))
+                    groupPoints = 16 - (position_ & 15U);
                 // Complete tiles only. Short tails use consecutive samples below.
                 if (groupPoints >= 16) {
                     const uint32_t count = groupPoints & ~15U;

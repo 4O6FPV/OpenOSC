@@ -27,7 +27,7 @@ public:
     bool phosphor(unsigned channel) const { return channel < 2 && (phosphor_ & (1U << channel)); }
     bool accumulates() const { return graded_ != phosphor_; }
     void clearPhosphor(unsigned channel) { if (phosphor(channel)) clearPlane(channel); }
-    void writePhosphor(unsigned channel, unsigned x, unsigned top, unsigned bottom, const uint8_t *levels);
+    void writePhosphor(unsigned channel, unsigned word, unsigned top, unsigned bottom, uint32_t *strip);
     // Density levels: 0 never crossed; a first crossing sets 2, and level n counts about 2^(n-2)
     // crossings. Each fresh record draws one gate (3..15, gate g with probability 2^-(g-2)): every
     // pixel it crosses below the gate steps up by one. So a path every record crosses climbs one

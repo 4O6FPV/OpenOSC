@@ -81,8 +81,15 @@ void Persistence::clearPlane(unsigned c) {
     if (c<2) peak_[c]=0;
     const auto bit=uint8_t(1U<<c);
     if (!(activeChannels_&bit)) return;
-    std::memset(words_+rowOffset(c,0),0,MaximumHeight*FiniteStride*sizeof *words_);
-    for (auto &row : activeRows_) row &= uint8_t(~bit);
+    // Phosphor replaces its plane on every projection. Only the band
+    // touched by the previous sweep needs clearing in uncached AXI RAM.
+    unsigned first=0, end=MaximumHeight;
+    if (phosphor(c)) {
+        while (first<end && !(activeRows_[first]&bit)) ++first;
+        while (end>first && !(activeRows_[end-1]&bit)) --end;
+    }
+    std::memset(words_+rowOffset(c,first),0,(end-first)*FiniteStride*sizeof *words_);
+    for (unsigned y=first; y<end; ++y) activeRows_[y] &= uint8_t(~bit);
     activeChannels_ &= uint8_t(~bit);
 }
 void Persistence::clear() { clearPixels(); duration_=0; }

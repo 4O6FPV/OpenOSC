@@ -42,6 +42,9 @@ struct SpectrumStorage {
     struct Distributions {
         FrameView::Cursor::Histogram counts[2];
         uint8_t row[2][256];
+        // Transient time-view raster data. A row index fits in a byte.
+        uint16_t rowQ4[2][256];
+        uint32_t strip[2][256], rows[256];
     };
     static_assert(sizeof(Distributions) <= Capacity * sizeof(float));
     union {

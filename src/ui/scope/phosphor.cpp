@@ -3,13 +3,16 @@
 #include <cmath>
 #include <cstring>
 #include <new>
+#if defined(__ARM_FEATURE_DSP)
+#include <arm_acle.h>
+#endif
 
 namespace openosc::plot {
 namespace {
 // The faintest visible vector joins samples. A square-root response preserves
 // low counts while distinguishing the dwell at the crests of a sine wave.
 constexpr uint8_t Intensity[] = {
-    2, 4, 4, 5, 5, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 8,
+    2, 3, 4, 5, 5, 6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 8,
     9, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11,
     11, 11, 11, 12, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13, 13,
     13, 13, 13, 14, 14, 14, 14, 14, 14, 14, 14, 14, 15, 15, 15, 15, 15
@@ -26,24 +29,71 @@ uint32_t spread(uint32_t *rows, int top, int bottom) {
     }
     return peak;
 }
+// Two weighted positions and two squared positions per pair on Cortex-M7.
+// With d <= 181 both coefficients fit signed halfwords. Even if every row
+// has 1024 hits, the second moment is <= 1024 * sum(0..181 squared) < 2^31.
+struct Moments {
+    float mass = 0, sum = 0, squares = 0;
+};
+Moments moments(const uint32_t *rows, int lo, int hi, uint32_t peak) {
+    if (hi <= 181 && peak <= 1024) {
+        uint32_t mass = 0, sum = 0, squares = 0;
+        int d = lo;
+#if defined(__ARM_FEATURE_DSP)
+        for (; d < hi; d += 2) {
+            const uint32_t pair = rows[d] | (rows[d + 1] << 16);
+            const uint32_t next = d + 1;
+            mass += rows[d] + rows[d + 1];
+            sum = __smlad(pair, d | (next << 16), sum);
+            squares = __smlad(pair, d * d | ((next * next) << 16), squares);
+        }
+#endif
+        for (; d <= hi; ++d) {
+            mass += rows[d];
+            sum += rows[d] * d;
+            squares += rows[d] * d * d;
+        }
+        return {float(mass), float(sum), float(squares)};
+    }
+    Moments result;
+    for (int d = lo; d <= hi; ++d) {
+        const float weight = float(rows[d]);
+        result.mass += weight;
+        result.sum += weight * d;
+        result.squares += weight * d * d;
+    }
+    return result;
+}
+
 // Soft emphasises the centre of the distribution. Estimate the spread again
 // without distant outliers, keeping their actual extent visible at low intensity.
-void soft(const uint32_t *rows, int top, int bottom, uint8_t *levels) {
+bool soft(const uint32_t *rows, int top, int bottom, uint32_t peak, uint32_t *strip, unsigned shift, int bridge) {
     int lo = top, hi = bottom;
     float centre = 0, variance = 0;
     for (unsigned pass = 0; pass < 2; ++pass) {
-        float mass = 0, sum = 0, squares = 0;
-        for (int y = lo; y <= hi; ++y) {
-            const float weight = float(rows[y]), d = float(y - top);
-            mass += weight;
-            sum += weight * d;
-            squares += weight * d * d;
-        }
+        const auto [mass, sum, squares] = moments(rows + top, lo - top, hi - top, peak);
         if (!mass) break;
         const float scale = 1.f / mass;
         centre = sum * scale;
         variance = std::max(1.f, squares * scale - centre * centre);
         if (pass) break;
+        // A bell between two pulse levels makes the rare transition samples
+        // brighter than either rail. Use actual dwell for a hollow centre.
+        const int quarter = (bottom - top) / 4;
+        if (quarter >= 2) {
+            uint32_t middle = 0;
+            for (int y = top + quarter; y <= bottom - quarter; ++y) middle += rows[y];
+            if (float(middle) * 8 < mass) {
+                // Ignore isolated outliers even with very long records.
+                const auto limit = std::max<uint32_t>(1, uint32_t(mass) >> 8);
+                uint32_t upper = 0, lower = 0;
+                for (int i = 0; i < quarter; ++i) {
+                    upper += rows[top + i];
+                    lower += rows[bottom - i];
+                }
+                if (upper > limit && lower > limit) return false;
+            }
+        }
         const float radius = 3.f * std::sqrt(variance);
         lo = std::max(top, top + int(centre - radius + .5f));
         hi = std::min(bottom, top + int(centre + radius + .5f));
@@ -52,16 +102,25 @@ void soft(const uint32_t *rows, int top, int bottom, uint8_t *levels) {
     // 1 + round(14 * exp(-i / 8)). Empty portions of a pulse stay faint.
     static constexpr uint8_t bell[] = {15,13,12,11,9,8,8,7,6,6,5,5,4,4,3,3,3,3,2,2,2,2,2,2,2,2,2};
     const float scale = 6.25f / variance;
+    int next = top;
     for (int y = top; y <= bottom; ++y) {
-        // Bridge isolated empty rows while leaving real gaps dim.
-        if (!rows[y] && (y == top || y == bottom || !rows[y - 1] || !rows[y + 1])) {
-            levels[y] = 1;
-            continue;
+        if (!rows[y] && y >= next) {
+            if (!bridge) continue;
+            // Connect adjacent ADC codes even when magnified. Longer gaps
+            // stay faint. Interpolated pixels never contribute to moments.
+            next = y + 1;
+            while (next <= bottom && !rows[next]) ++next;
+            if (y == top || next > bottom || next - y > bridge) {
+                for (; y < next; ++y) strip[y] |= 1U << shift;
+                --y;
+                continue;
+            }
         }
         const float d = float(y - top) - centre;
         const unsigned i = unsigned(d * d * scale);
-        levels[y] = i < sizeof bell ? bell[i] : 1;
+        strip[y] |= uint32_t(i < sizeof bell ? bell[i] : 1) << shift;
     }
+    return true;
 }
 } // namespace
 
@@ -87,8 +146,19 @@ Phosphor::Phosphor(Persistence &plane, scope::SpectrumStorage &scratch, const Op
         if (!plane_.phosphor(c)) continue;
         if (plane_.hasPixels(c)) lit_ |= 1U << c;
         plane_.clearPhosphor(c);
-        for (int code = -128; code < 128; ++code)
-            work_.row[c][uint8_t(code)] = uint8_t(1 + std::clamp<int>(axes[c].pixel(code * 256), -1, view.height));
+        std::memset(work_.strip[c], 0, view.height * sizeof(uint32_t));
+        const auto &axis = axes[c];
+        // At most one pixel per code. The Q32 factor then fits in 26 signed bits.
+        if (options.style == Style::Vectors && options.channels[c].grade != Grade::PhosphorSoft &&
+            std::abs(axis.factor) <= (1 << 24))
+            fractional_ |= 1U << c;
+        for (int code = -128; code < 128; ++code) {
+            work_.row[c][uint8_t(code)] = uint8_t(1 + std::clamp<int>(axis.pixel(code * 256), -1, view.height));
+            if (fractional_ & (1U << c)) {
+                const int64_t y = int64_t(axis.origin) * (1LL << 32) - (code * 256 - axis.zeroQ8) * axis.factor;
+                work_.rowQ4[c][uint8_t(code)] = uint16_t(std::clamp<int64_t>((y + (1 << 27)) >> 28, 0, view.height * 16));
+            }
+        }
     }
 }
 
@@ -111,6 +181,7 @@ bool Phosphor::dense(unsigned c, const ScreenSeries &screen) const {
 bool Phosphor::finish(const scope::FrameView &frame, const ScreenSeries &screen,
                       const Trace *traces, Statistics &statistics) {
     for (unsigned c = 0; c < 2; ++c) {
+        flush(c);
         if (options_.channels[c].grade != Grade::PhosphorAuto || !traces[c].enabled) continue;
         if (traces[c].mean || !dense(c, screen)) {
             plane_.clearPhosphor(c);
@@ -131,6 +202,7 @@ bool Phosphor::finish(const scope::FrameView &frame, const ScreenSeries &screen,
             statistics.sourceReads += last - first;
             first = last;
         }
+        flush(c);
     }
     return true;
 }
@@ -164,53 +236,96 @@ void Phosphor::beginPair() {
     bottom = std::min(bottom, int(view_.height) - 1);
     if (top > bottom) return;
 
+    // Combine eight columns in DTCM before touching each packed AXI word once.
+    constexpr unsigned group = Persistence::FinitePixelsPerWord;
+    auto &span = strip_[c];
+    if (span.word != x / group) {
+        flush(c);
+        span.word = x / group;
+    }
+    span.top = std::min(span.top, unsigned(top));
+    span.bottom = std::max(span.bottom, unsigned(bottom));
+    const unsigned shift = (x % group) * 4;
+    auto *strip = work_.strip[c];
     const unsigned height = unsigned(bottom - top + 1);
-    uint8_t levels[MaximumHeight];
-    uint32_t rows[MaximumHeight];
     if (height == 1 && a == b && a == top) {
-        levels[top] = Persistence::TopLevel;
-        plane_.writePhosphor(c, x, unsigned(top), unsigned(top), levels);
+        strip[top] |= Persistence::TopLevel << shift;
         return;
     }
-    std::memset(rows + top, 0, height * sizeof *rows);
-    // Merge codes that share a row before normalising. At high vertical zoom
-    // one code covers several rows, with no artificial stripes between codes.
+    const bool beam = options_.style == Style::Vectors && n >= height && height >= 4;
+    const bool centre = options_.channels[c].grade == Grade::PhosphorSoft;
     const bool points = options_.style == Style::Points;
-    int edge = top;
+    auto *rows = work_.rows;
+    std::memset(rows + top, 0, (height + 1) * sizeof *rows);
     uint32_t peak = 0;
-    for (int i = 0; i <= high - low; ++i) {
-        const uint8_t byte = uint8_t(a <= b ? low + i : high - i);
-        const int y = int(map[byte]) - 1;
-        if (y < 0 || y > bottom) continue;
-        const uint32_t count = histogram.hits[byte];
-        if (!points && i && edge < y)
-            std::fill(rows + edge, rows + y, count);
-        edge = y + 1;
-        rows[y] += count;
-        peak = std::max(peak, rows[y]);
+    if (beam && !centre && (fractional_ & (1U << c)) && a >= 0 && b >= 0 && a < view_.height && b < view_.height) {
+        // Split the dwell between adjacent rows, stopping at the measured
+        // extrema. The final zero share can land on the scratch guard row.
+        const auto *position = work_.rowQ4[c];
+        const int lo = std::min(a, b) * 16, hi = std::max(a, b) * 16;
+        for (int code = low; code <= high; ++code) {
+            const uint32_t count = histogram.hits[uint8_t(code)];
+            const int pos = std::clamp<int>(position[uint8_t(code)], lo, hi);
+            const uint32_t share = count * (pos & 15);
+            rows[pos >> 4] += 16 * count - share;
+            rows[(pos >> 4) + 1] += share;
+        }
+    } else {
+        // Merge codes at the same row. Track the longest gap between
+        // consecutive codes at high vertical zoom.
+        int edge = top, gap = 0;
+        for (int i = 0; i <= high - low; ++i) {
+            const uint8_t byte = uint8_t(a <= b ? low + i : high - i);
+            const int y = int(map[byte]) - 1;
+            if (y < 0 || y > bottom) continue;
+            const uint32_t count = histogram.hits[byte];
+            if (i) gap = std::max(gap, y - edge);
+            edge = y + 1;
+            rows[y] += count;
+            peak = std::max(peak, rows[y]);
+        }
+        if (centre && soft(rows, top, bottom, peak, strip, shift, points ? 0 : std::max(1, gap))) return;
+        // Expand adjacent populated codes only after Soft has inspected the
+        // real counts. Do not extend a rail into a gap or past an endpoint.
+        if (!points && gap) {
+            int previous = top;
+            for (int y = top + 1; y <= bottom; ++y) {
+                if (!rows[y]) continue;
+                if (y > previous + 1 && y - previous - 1 <= gap && rows[previous])
+                    std::fill(rows + previous + 1, rows + y, std::min(rows[previous], rows[y]));
+                previous = y;
+            }
+        }
     }
-    if (options_.channels[c].grade == Grade::PhosphorSoft) soft(rows, top, bottom, levels);
-    else {
-        if (options_.style == Style::Vectors && n >= height && height >= 4)
-            peak = spread(rows, top, bottom);
-        // One division per column. The product fits 32 bits even for a
-        // one-column 512K record.
-        const uint32_t scale = (64U << 24) / std::max<uint32_t>(peak, 1);
-        for (int y = top; y <= bottom; ++y)
-            levels[y] = Intensity[(rows[y] * scale + (1U << 23)) >> 24];
+    if (beam) peak = spread(rows, top, bottom);
+    // A 512K record times 16 substeps and the beam still fits in 32 bits.
+    const uint32_t scale = (64U << 24) / std::max<uint32_t>(peak, 1);
+    for (int y = top; y <= bottom; ++y) {
+        if (points && !rows[y]) continue;
+        const uint32_t level = centre && !rows[y] ? 1 : Intensity[(rows[y] * scale + (1U << 23)) >> 24];
+        strip[y] |= level << shift;
     }
-    if (points)
-        for (int y = top; y <= bottom; ++y) if (!rows[y]) levels[y] = 0;
-    plane_.writePhosphor(c, x, unsigned(top), unsigned(bottom), levels);
 }
 
-void Persistence::writePhosphor(unsigned c, unsigned x, unsigned top, unsigned bottom, const uint8_t *levels) {
-    if (!phosphor(c) || x >= width_ || top > bottom || bottom >= height_) return;
+void Phosphor::flush(unsigned c) {
+    auto &span = strip_[c];
+    if (span.top > span.bottom) return;
+    plane_.writePhosphor(c, span.word, span.top, span.bottom, work_.strip[c]);
+    span.top = MaximumHeight;
+    span.bottom = 0;
+}
+
+void Persistence::writePhosphor(unsigned c, unsigned word, unsigned top, unsigned bottom, uint32_t *strip) {
+    if (top > bottom || bottom >= MaximumHeight) return;
+    if (!phosphor(c) || word >= FiniteStride || bottom >= height_) {
+        std::fill(strip + top, strip + bottom + 1, 0U);
+        return;
+    }
     const uint8_t bit = uint8_t(1U << c);
-    const unsigned shift = (x % FinitePixelsPerWord) * 4;
-    auto *plane = words_ + rowOffset(c, 0) + x / FinitePixelsPerWord;
+    auto *plane = words_ + rowOffset(c, 0) + word;
     for (unsigned y = top; y <= bottom; ++y) {
-        plane[y * FiniteStride] |= uint32_t(levels[y]) << shift;
+        plane[y * FiniteStride] = strip[y];
+        strip[y] = 0;
         activeRows_[y] |= bit;
     }
     activeChannels_ |= bit;
