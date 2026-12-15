@@ -60,8 +60,7 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
         item["visible"] = c.visible;
         item["invert"] = c.invert;
         item["trace_brightness"] = c.brightness;
-        static constexpr const char *grades[] = {"off", "colors", "mono"};
-        item["grade"] = grades[unsigned(c.grade) % 3];
+        item["grade"] = Grades[unsigned(c.grade) % unsigned(plot::Grade::Count)];
         if (c.gradeColor != plot::ChannelOptions::InheritColor) item["grade_color"] = ColorCatalog::swatch(c.gradeColor).key;
         if (c.densityDuration) item["density_duration_ms"] = c.densityDurationMs();
     }

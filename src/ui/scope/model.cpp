@@ -22,6 +22,7 @@ void Model::reset() {
     spectrum_.windowCount=0;
 }
 void Model::clearHistory() {
+    if (storage_.persistence.phosphor()) dirty_ = true; // Redraw a held distribution after clearing trails.
     storage_.persistence.clear();
     std::memset(storage_.averageValid, 0, sizeof storage_.averageValid);
     for (auto &trace : storage_.peaks)
@@ -72,7 +73,8 @@ bool Model::configure(const Options &options) {
     if (spectrumCurrent()) updateSpectrumThd(); // A held FFT can show THD immediately.
     // Graded channels in a time view only (X-Y and the FFT keep their own drawing): a change clears.
     const bool time = options.mode == Mode::Time || options.mode == Mode::SpectrumOverlay;
-    storage_.persistence.grade(time ? uint8_t(options.channels[0].graded() | options.channels[1].graded() << 1) : 0);
+    storage_.persistence.grade(time ? uint8_t(options.channels[0].graded() | options.channels[1].graded() << 1) : 0,
+                               uint8_t(options.channels[0].phosphor() | options.channels[1].phosphor() << 1));
     dirty_ = true;
     return true;
 }
@@ -163,20 +165,21 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
         }
     spectrumDirty_ = spectrumDirty_ || spectrumInput;
     storage_.persistence.resize(width,height); // Before any projection: a new size clears the waterfall too.
+    storage_.persistence.advance(now, options_.persistenceMs);
     if (fresh && held_) resetAdaptive(); // A record taken while held (Single) has no stream behind it.
     bool success = true;
     if (options_.mode == Mode::XY) success = projectXY(frame);
+    else if (storage_.persistence.phosphor()) success = projectPhosphor(frame, fresh, now, cache);
     else if (!options_.spectrumOnly()) success = projectTime(frame, fresh, now, cache);
     if (options_.showsSpectrum())
         success = success && projectSpectrum(frame, spectrumDirty_, fresh && !context && !waterfallContext);
-    storage_.persistence.advance(now, options_.persistenceMs);
     if (!success) {
         clear();
         return false;
     }
     positionOffsets_[0] = positionOffsets_[1] = 0;
     // Fresh records only: a repaint or a held view never counts again (GitHub #85).
-    if ((options_.persistenceMs || storage_.persistence.graded(0) || storage_.persistence.graded(1)) && fresh &&
+    if ((options_.persistenceMs || storage_.persistence.accumulates()) && fresh &&
         !options_.spectrumOnly()) accumulate(now);
     if (fresh) ++statistics_.frames;
     dirty_ = false;

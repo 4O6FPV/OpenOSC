@@ -929,6 +929,9 @@
             "short": "Час згасання"
         },
         "density_mono": "Моно",
+        "density_phosphor": "Люмінофор",
+        "density_phosphor_auto": "Люмінофор авто",
+        "density_phosphor_soft": "М’який люмінофор",
         "channel_on_points": "Увімк., {points} точ.",
         "channel_off_other_points": "Вимк., CH{channel} {points} точ.",
         "xy_needs_both": "Для X-Y потрібні CH1 і CH2",

@@ -21,7 +21,9 @@ enum class Focus : uint8_t { Scale, Position, Trigger, Cursor, Zoom };
 enum class CursorLine : uint8_t { None, TimeA, TimeB, LevelA, LevelB };
 // Density grading (GitHub #85): a channel drawn by how often its recent fresh records crossed each
 // pixel (Persistence keeps the levels), in heat colours or one colour's intensity.
-enum class Grade : uint8_t { Off, Colors, Mono };
+// Phosphor grades the distribution within the displayed record. The first three
+// values are the original channel menu and remote control indices.
+enum class Grade : uint8_t { Off, Colors, Mono, Phosphor, PhosphorAuto, PhosphorSoft, Count };
 struct DensityDuration {
     static constexpr uint8_t Tenths[] = {0, 1, 2, 3, 10, 30};
     static constexpr unsigned Count = sizeof Tenths;
@@ -57,12 +59,15 @@ struct ChannelOptions {
     // projection; the held samples, calibration and acquisition metadata retain their values.
     float heldMillivoltsAtTip = 0;
     Grade grade = Grade::Off;
-    uint8_t gradeColor = InheritColor; // Mono's colour: the channel's own, else a ColorCatalog swatch.
+    uint8_t gradeColor = InheritColor; // Mono and Phosphor use the channel colour or a swatch.
     // Its trace's shade (Brightness, GitHub #86): trace, Peak Hold, Persistence, Glow, X-Y and
     // density alike; opacity stays the older see-through alpha of the settings file.
     uint8_t brightness = Brightness::Full;
     uint8_t densityDuration = 0; // DensityDuration choice for Colors. Zero follows Persistence.
     bool graded() const { return grade != Grade::Off; }
+    bool phosphor() const { return grade >= Grade::Phosphor; }
+    bool fixedPhosphor() const { return grade == Grade::Phosphor || grade == Grade::PhosphorSoft; }
+    bool singleColor() const { return grade == Grade::Mono || phosphor(); }
     bool hasDensityDuration() const { return grade == Grade::Colors && densityDuration != 0; }
     uint16_t densityDurationMs() const { return DensityDuration::Tenths[densityDuration] * 100U; }
 };

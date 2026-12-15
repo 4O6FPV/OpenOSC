@@ -136,6 +136,7 @@ void ApplicationController::prepareColumns() {
     if (!rendering_ || state_.mode != MeasurementMode::Oscilloscope || panel_ != Panel::None || state_.settingsOpen || !uiReady_ ||
         data_.scopeHeld() || !view_.traceDrawn()) return;
     const auto &model = view_.waveform().model();
+    if (model.storage().persistence.phosphor() && model.phosphorMask()) return;
     if (!ahead_.valid()) {
         if (!data_.acquireScope(ahead_, false)) return;
     }

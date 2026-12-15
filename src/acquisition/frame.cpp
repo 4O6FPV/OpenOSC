@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <initializer_list>
+#include <type_traits>
 #if defined(__ARM_FEATURE_DSP)
 #include "stm32h7xx.h" // CMSIS-Core: the Cortex-M7 SIMD intrinsics.
 #include <arm_acle.h>  // ACLE: the same instructions, not volatile, for those that leave the GE flags unread.
@@ -313,7 +314,7 @@ __attribute__((always_inline)) inline uint32_t suspectBytes(uint32_t words) {
 #endif
 }
 __attribute__((always_inline)) inline bool suspectPair(uint32_t words) { return suspectBytes(words) != 0; }
-__attribute__((always_inline)) inline uint32_t load32(const uint16_t *at) {
+__attribute__((always_inline)) inline uint32_t load32(const void *at) {
     uint32_t v;
     __builtin_memcpy(&v, at, 4);
     return v;
@@ -509,20 +510,52 @@ __attribute__((always_inline)) inline void addPoint(ColumnStats &out, int16_t co
 }
 
 #if defined(OPENOSC_PAIR_SIMD)
-// The four bytes are consecutive points of one channel. Each lane tracks the earliest
-// extreme at its phase in the group, with the group number stored in one byte.
+// A tile holds 16 points. Reading one word per bank gives offsets
+// 0,4,8,12 then 1,5,9,13 etc. Each SIMD lane still advances in time.
+struct BankWords {
+    const uint16_t *const *banks;
+    uint32_t startByte;
+    const FrameView &frame;
+    uint32_t first;
+    Channel channel;
+
+    static constexpr uint32_t index(uint32_t group, unsigned lane) {
+        return (group & ~3U) * 4 + (group & 3U) + lane * 4;
+    }
+    __attribute__((always_inline)) uint32_t operator()(uint32_t p) const {
+        const auto *bank = reinterpret_cast<const uint8_t *>(banks[(p >> 2) & 3]);
+        return load32(bank + startByte + (p >> 4) * 4);
+    }
+    // Suspect codes need their neighbours in time, not the adjacent bytes in the word.
+    [[gnu::cold, gnu::noinline]] uint32_t corrected(uint32_t p, uint32_t word) const {
+        for (unsigned lane = 0; lane < 4; ++lane) {
+            const unsigned shift = lane * 8;
+            uint8_t code = uint8_t(word >> shift);
+            if (!AdcBusGlitch::suspect(code)) continue;
+            frame.code(channel, first + index(p >> 2, lane), code);
+            word = (word & ~(0xffU << shift)) | (uint32_t(code) << shift);
+        }
+        return word;
+    }
+};
+
+// Each lane tracks the earliest extreme at its phase in the group, with the
+// group number stored in one byte.
 struct MonoBlock {
-    static constexpr uint32_t Groups = 128; // Two signed bytes/group/halfword sum, down to -32768.
+    static constexpr uint32_t Groups = 256;
     uint32_t low = 0x7f7f7f7f, high = 0x80808080, lowAt = 0, highAt = 0;
     uint32_t sums = 0, last = 0;
 
-    void merge(ColumnStats &out, uint32_t count) const {
+    template <bool Banked = false> void merge(ColumnStats &out, uint32_t count) const {
         if (!out.count) out.first = int8_t(first);
         for (unsigned phase = 0; phase < 4; ++phase) {
             const unsigned shift = 8 * phase;
             const int16_t lo = int8_t(low >> shift), hi = int8_t(high >> shift);
-            const uint32_t loAt = out.count + 4 * uint8_t(lowAt >> shift) + phase;
-            const uint32_t hiAt = out.count + 4 * uint8_t(highAt >> shift) + phase;
+            const auto position = [&](uint8_t group) {
+                return out.count + (Banked ? BankWords::index(group, phase) : 4 * group + phase);
+            };
+            const uint32_t loAt = position(uint8_t(lowAt >> shift));
+            const uint32_t hiAt = position(uint8_t(highAt >> shift));
             // Different phases are merged out of record order, so ties compare their indexes.
             if ((!out.count && !phase) || lo < out.low || (lo == out.low && loAt < out.lowAt)) {
                 out.low = lo; out.lowAt = loAt;
@@ -532,23 +565,34 @@ struct MonoBlock {
             }
         }
         out.last = int8_t(last >> 24);
-        out.sum += int16_t(sums) + (int32_t(sums) >> 16);
+        out.sum += int32_t(sums) - 128 * int32_t(count);
         out.count += count;
     }
     uint32_t first = 0;
 };
 
-template <class Read, bool Correct> __attribute__((noinline))
-uint32_t monoRun(Read read, uint32_t p, uint32_t end, uint32_t correction, MonoBlock &block) {
+template <class Read, bool Correct, bool Count> __attribute__((noinline))
+uint32_t monoRun(Read read, uint32_t p, uint32_t end, uint32_t correction, MonoBlock &block,
+                 FrameView::Cursor::Histogram *histogram) {
     uint32_t low = block.low, high = block.high, lowAt = 0, highAt = 0, sums = 0, last = 0;
     uint32_t at = 0;
     for (; p != end; p += 4, at += 0x01010101U) {
-        const uint32_t raw = read(p);
-        if (__builtin_expect(suspectPair(raw), 0)) break;
+        uint32_t raw = read(p);
+        if (__builtin_expect(suspectPair(raw), 0)) {
+            if constexpr (std::is_same_v<Read, BankWords>) raw = read.corrected(p, raw);
+            else break;
+        }
         const uint32_t code = Correct ? __qadd8(raw, correction) : raw;
+        if constexpr (Count) {
+            ++histogram->hits[uint8_t(code)];
+            ++histogram->hits[uint8_t(code >> 8)];
+            ++histogram->hits[uint8_t(code >> 16)];
+            ++histogram->hits[code >> 24];
+        }
         __SSUB8(code, low); low = __SEL(low, code); lowAt = __SEL(lowAt, at);
         __SSUB8(high, code); high = __SEL(high, code); highAt = __SEL(highAt, at);
-        sums = add16(sums, add16(evenCodes(code), oddCodes(code)));
+        // Bias four signed codes to [0,255], sum into one 32-bit accumulator.
+        sums = __usada8(code ^ 0x80808080U, 0, sums);
         if (!at) block.first = code;
         last = code;
     }
@@ -587,58 +631,90 @@ struct MonoInterleavedRead {
 
 #if defined(OPENOSC_PAIR_SIMD)
 template <class Read> __attribute__((noinline))
-uint32_t FrameView::Cursor::packedColumn(uint32_t n, ColumnStats &out, Read read, uint32_t correction) {
+uint32_t FrameView::Cursor::packedColumn(uint32_t n, ColumnStats &out, Read read, uint32_t correction,
+                                         Histogram *histogram) {
     const uint32_t ring = frame_.metadata_.ring;
+    const auto advance = [&](uint32_t count) {
+        index_ += count;
+        logical_ += count;
+        remaining_ -= count;
+        position_ += count;
+        if (!logical_ || position_ == ring) position_ = 0;
+    };
     while (out.count < n) {
         // Neither a physical ring wrap nor the uint32 origin wrap can be inside a group.
         uint32_t points = std::min(n - out.count, ring - position_);
         if (logical_) points = std::min(points, uint32_t(0) - logical_);
         const uint32_t groupPoints = std::min(points & ~3U, 4 * MonoBlock::Groups);
+        unsigned scalar = 1;
         if (!(position_ & 3) && groupPoints) {
             MonoBlock block;
+            if constexpr (std::is_same_v<Read, MonoBytesRead>) {
+                // Complete tiles only. Short tails use consecutive samples below.
+                if (groupPoints >= 16) {
+                    const uint32_t count = groupPoints & ~15U;
+                    BankWords words{read.banks, position_ >> 2, frame_, index_, Channel(channel_)};
+                    if (histogram) monoRun<BankWords, false, true>(words, 0, count, 0, block, histogram);
+                    else monoRun<BankWords, false, false>(words, 0, count, 0, block, nullptr);
+                    block.merge<true>(out, count);
+                    advance(count);
+                    continue;
+                }
+            }
             const uint32_t end = position_ + groupPoints;
-            const uint32_t stopped = correction ? monoRun<Read, true>(read, position_, end, correction, block)
-                                                : monoRun<Read, false>(read, position_, end, 0, block);
+            const uint32_t stopped = histogram
+                ? (correction ? monoRun<Read, true, true>(read, position_, end, correction, block, histogram)
+                              : monoRun<Read, false, true>(read, position_, end, 0, block, histogram))
+                : (correction ? monoRun<Read, true, false>(read, position_, end, correction, block, nullptr)
+                              : monoRun<Read, false, false>(read, position_, end, 0, block, nullptr));
             const uint32_t reduced = stopped - position_;
             if (reduced) {
                 block.merge(out, reduced);
-                index_ += reduced; logical_ += reduced; remaining_ -= reduced;
-                position_ = !logical_ || stopped == ring ? 0 : stopped;
+                advance(reduced);
             }
             if (stopped == end) continue;
             // A possible ADC bus glitch needs the original neighbours and their calibration.
-            for (unsigned i = 0; i < 4; ++i) {
-                int16_t code = 0;
-                next(code);
-                addPoint(out, code);
-            }
-        } else {
+            scalar = 4;
+        }
+        do {
             int16_t code = 0;
             next(code);
+            if (histogram) ++histogram->hits[uint8_t(code)];
             addPoint(out, code);
-        }
+        } while (--scalar);
     }
     return n;
 }
 #endif
 
 __attribute__((noinline)) uint32_t FrameView::Cursor::column(uint32_t n, ColumnStats &out) {
+    return reduceColumn<false>(n, out, nullptr);
+}
+__attribute__((noinline)) uint32_t FrameView::Cursor::column(uint32_t n, ColumnStats &out, Histogram &histogram) {
+    std::memset(histogram.hits, 0, sizeof histogram.hits);
+    return reduceColumn<true>(n, out, &histogram);
+}
+template <bool Count> __attribute__((always_inline)) inline
+uint32_t FrameView::Cursor::reduceColumn(uint32_t n, ColumnStats &out, Histogram *histogram) {
 #if defined(OPENOSC_PAIR_SIMD)
     n = std::min(n, remaining_);
     if (n >= 8 && !frame_.split_.active() && !frame_.metadata_.interleaveMatch) {
         if (frame_.metadata_.layout == Layout::FourByteBanks) {
             out = {};
-            return packedColumn(n, out, MonoBytesRead{frame_.banks_}, 0);
+            return packedColumn(n, out, MonoBytesRead{frame_.banks_}, 0, histogram);
         }
         if (frame_.metadata_.layout == Layout::InterleavedCh1) {
             const uint32_t correction = uint8_t(frame_.evenShift_) * 0x00010001U;
             out = {};
-            return packedColumn(n, out, MonoInterleavedRead{frame_.banks_}, correction);
+            return packedColumn(n, out, MonoInterleavedRead{frame_.banks_}, correction, histogram);
         }
     }
 #endif
     ColumnStats scalar;
-    const uint32_t count = run(n, [&](int16_t code) __attribute__((always_inline)) { addPoint(scalar, code); });
+    const uint32_t count = run(n, [&](int16_t code) __attribute__((always_inline)) {
+        if constexpr (Count) ++histogram->hits[uint8_t(code)];
+        addPoint(scalar, code);
+    });
     out = scalar;
     return count;
 }

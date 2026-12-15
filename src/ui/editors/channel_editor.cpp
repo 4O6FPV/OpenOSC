@@ -54,10 +54,10 @@ unsigned ChannelEditor::options(unsigned row) const {
     case Probe: return scope::ProbeAttenuation::Count;
     case Scale: return scope::VoltageRanges::Count;
     case TraceBrightness: return plot::Brightness::choices(plot::Brightness::LowestTrace);
-    case Density: return 3;
+    case Density: return unsigned(plot::Grade::Count);
     case DensityDetail:
         if (plot_.channels[channel_].grade == plot::Grade::Colors) return plot::DensityDuration::Count;
-        return plot_.channels[channel_].grade == plot::Grade::Mono ? 1 + ColorCatalog::Swatches : 0;
+        return plot_.channels[channel_].singleColor() ? 1 + ColorCatalog::Swatches : 0;
     default: return 0;
     }
 }
@@ -101,8 +101,10 @@ void ChannelEditor::optionName(unsigned row, unsigned index, char *output, size_
         break;
     }
     case Density: {
-        static constexpr TextId grades[] = {TextId::Off, TextId::DensityColors, TextId::DensityMono};
-        i18n::copy(output, capacity, grades[index % 3]);
+        static constexpr TextId grades[] = {TextId::Off, TextId::DensityColors, TextId::DensityMono,
+                                            TextId::DensityPhosphor, TextId::DensityPhosphorAuto, TextId::DensityPhosphorSoft};
+        static_assert(sizeof grades / sizeof *grades == unsigned(plot::Grade::Count));
+        i18n::copy(output, capacity, grades[index % unsigned(plot::Grade::Count)]);
         break;
     }
     case DensityDetail:
@@ -121,7 +123,7 @@ void ChannelEditor::optionName(unsigned row, unsigned index, char *output, size_
     }
 }
 bool ChannelEditor::optionSwatch(unsigned row, unsigned option, uint32_t &rgb) const {
-    if (row != DensityDetail || plot_.channels[channel_].grade != plot::Grade::Mono ||
+    if (row != DensityDetail || !plot_.channels[channel_].singleColor() ||
         !option || option > ColorCatalog::Swatches) return false;
     rgb = ColorCatalog::swatch(option - 1).rgb;
     return true;

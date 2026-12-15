@@ -300,8 +300,14 @@ public:
     // The next n points reduced into one column (the projection's inner loop): out of line so the
     // reduction keeps its state in registers. Returns the points read.
     uint32_t column(uint32_t n, ColumnStats &out);
+    // Same reduction, also counting every corrected code by its byte representation.
+    // A column can contain the entire record when zooming out in HOLD.
+    struct Histogram { uint32_t hits[256]; };
+    uint32_t column(uint32_t n, ColumnStats &out, Histogram &histogram);
 private:
-    template <class Read> uint32_t packedColumn(uint32_t n, ColumnStats &out, Read read, uint32_t correction);
+    template <bool Count> uint32_t reduceColumn(uint32_t n, ColumnStats &out, Histogram *histogram);
+    template <class Read> uint32_t packedColumn(uint32_t n, ColumnStats &out, Read read,
+                                              uint32_t correction, Histogram *histogram);
     struct AsCaptured {
         __attribute__((always_inline)) uint8_t operator()(uint8_t raw, uint32_t) const { return raw; }
     };

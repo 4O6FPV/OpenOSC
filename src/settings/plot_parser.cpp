@@ -122,8 +122,7 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
                 !flag(input, "invert", c.invert) || !integer(input, "trace_brightness", c.brightness))
                 return false;
             // GitHub #85: absent in older themes (Off, the channel's colour).
-            static constexpr const char *grades[] = {"off", "colors", "mono"};
-            if (!choice(input, "grade", c.grade, grades)) return false;
+            if (!choice(input, "grade", c.grade, Grades)) return false;
             uint16_t densityMs = 0;
             if (!integer(input, "density_duration_ms", densityMs)) return false;
             c.densityDuration = uint8_t(plot::DensityDuration::choice(densityMs));

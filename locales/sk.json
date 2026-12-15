@@ -836,6 +836,9 @@
         "density_colors": "Farby",
         "density_duration": "Trvanie hustoty",
         "density_mono": "Mono",
+        "density_phosphor": "Luminofor",
+        "density_phosphor_auto": "Luminofor auto",
+        "density_phosphor_soft": "Jemný luminofor",
         "channel_on_points": "Zap., {points} b.",
         "channel_off_other_points": {
             "full": "Vyp., CH{channel} {points} b."

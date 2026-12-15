@@ -10,6 +10,7 @@
 namespace openosc::plot {
 class Source;
 class ColumnCache;
+class Phosphor;
 // The screen's compact view of a time projection, for the fast readouts. Extrema are exact over
 // every record point the window covers; the series holds one record sample per display column
 // (its first point), or every point when the window shows fewer points than columns.
@@ -95,6 +96,8 @@ public:
     bool hasReference() const { return reference_; }
     int referenceOffset() const { return referenceOffset_; }
     unsigned xyCount() const { return xyCount_; }
+    // The next projection needs the samples themselves when grading is active.
+    unsigned phosphorMask() const;
     bool agePersistence(uint32_t now);
     // HOLD (GitHub #85): no record steps or ages a density plane, and the time held ages nothing after.
     void hold(bool held, uint32_t now);
@@ -138,7 +141,9 @@ private:
         if (!metadata_.triggered && metadata_.pretriggerKnown) return int64_t(metadata_.pretrigger) * 65536;
         return int64_t(metadata_.triggerIndex) * 65536 - viewport_.phaseQ16;
     }
-    bool projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache);
+    bool projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache,
+                     Phosphor *light = nullptr);
+    bool projectPhosphor(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache);
     // Reduction::Adaptive: each trace's columns become their averages unless they hold a whole
     // swing or a narrow excursion (excursion: the largest high - low - |last - first| of a column).
     void adapt(const int32_t (&excursion)[2], bool fresh, uint32_t now);

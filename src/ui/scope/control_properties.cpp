@@ -182,7 +182,9 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
     case CounterEstimate: take(estimates, 2); break;
     case CounterTimed: take(timings, 2); break;
     case Persistence: {
-        const auto autoDensity = [](const ChannelOptions &channel) { return channel.graded() && !channel.hasDensityDuration(); };
+        const auto autoDensity = [](const ChannelOptions &channel) {
+            return channel.graded() && !channel.phosphor() && !channel.hasDensityDuration();
+        };
         if (i < choices(row) && Persistences[i] == InfinitePersistence) i18n::copy(text, capacity, T::ControlsInfinite);
         // A graded channel (GitHub #85) keeps its density for the persistence, or this with none.
         else if (i == 0 && options.graded() && (autoDensity(options.channels[0]) || autoDensity(options.channels[1])))

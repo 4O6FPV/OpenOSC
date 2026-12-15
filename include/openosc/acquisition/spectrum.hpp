@@ -35,7 +35,20 @@ struct SpectrumStorage {
     static constexpr unsigned Capacity=2048, MinimumCount=Capacity;
     // real: the windowed input (the FFT works in place on it), then this frame's magnitudes while they
     // join the mean; imaginary: the packed FFT output; amplitude: the shown magnitudes (their power mean).
-    float real[Capacity],imaginary[Capacity],weights[Capacity],amplitude[Capacity/2+1];
+    float real[Capacity];
+    // The time-domain pass finishes before the FFT, including in overlay mode.
+    // Only the packed transform output is transient. Keep the window and the
+    // accumulated amplitudes intact for repeated and averaged transforms.
+    struct Distributions {
+        FrameView::Cursor::Histogram counts[2];
+        uint8_t row[2][256];
+    };
+    static_assert(sizeof(Distributions) <= Capacity * sizeof(float));
+    union {
+        float imaginary[Capacity];
+        Distributions distributions;
+    };
+    float weights[Capacity],amplitude[Capacity/2+1];
     SpectrumResult result;
     unsigned windowCount=0;
     SpectrumWindow cachedWindow=SpectrumWindow::Rectangular;

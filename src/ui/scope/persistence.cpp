@@ -86,11 +86,19 @@ void Persistence::clearPlane(unsigned c) {
     activeChannels_ &= uint8_t(~bit);
 }
 void Persistence::clear() { clearPixels(); duration_=0; }
-void Persistence::grade(uint8_t channels) {
+void Persistence::grade(uint8_t channels, uint8_t phosphor) {
     channels &= 3;
-    if (channels==graded_) return;
-    clearPixels();
+    phosphor &= channels;
+    if (channels != graded_) clearPixels();
+    else if (phosphor != phosphor_) {
+        const unsigned changed = phosphor ^ phosphor_;
+        for (unsigned c = 0; c < 2; ++c) if (changed & (1U << c)) {
+            clearPlane(c);
+            restartDensityClock(c);
+        }
+    }
     graded_=channels;
+    phosphor_=phosphor;
 }
 bool Persistence::advance(uint32_t now, uint16_t duration) {
     if (duration_ != duration) {
@@ -201,7 +209,7 @@ void Persistence::clearDensity() {
     densityClock_=0;
 }
 bool Persistence::advanceDensity(unsigned c, uint32_t now, uint16_t history) {
-    if (!graded(c) || history == InfinitePersistence) return false;
+    if (!graded(c) || phosphor(c) || history == InfinitePersistence) return false;
     const auto bit = uint8_t(1U << c);
     if (!(densityClock_ & bit)) {
         densityClock_ |= bit;
@@ -219,11 +227,11 @@ bool Persistence::advanceDensity(unsigned c, uint32_t now, uint16_t history) {
     return true;
 }
 void Persistence::densityRecord(uint32_t now, uint16_t history1, uint16_t history2) {
-    if (!graded_) return;
+    if (!accumulates()) return;
     advanceDensity(0, now, history1);
     advanceDensity(1, now, history2);
     for (unsigned c=0; c<2; ++c)
-        if (graded(c) && peak_[c]>=TopLevel) halveDensity(c); // Saturated: room for the path every record crosses.
+        if (graded(c) && !phosphor(c) && peak_[c]>=TopLevel) halveDensity(c); // Leave room for the most frequent path.
     // The record's gate: FirstLevel + 1 plus the trailing zeros of a 32-bit xorshift (never 0).
     random_ ^= random_<<13; random_ ^= random_>>17; random_ ^= random_<<5;
     gate_=uint8_t(std::min<unsigned>(TopLevel,FirstLevel+1+unsigned(__builtin_ctz(random_))));
@@ -328,7 +336,7 @@ void Model::accumulate(uint32_t now) {
         if (c==2 && !p.bits()) continue; // Math keeps only an infinite trail, with no graded channel.
         const auto &trace=storage_.traces[c];
         if (p.graded(c)) {
-            if (trace.enabled && !held_) p.record(c,trace,viewport_.width,options_.style); // HOLD: the levels stay.
+            if (trace.enabled && !held_ && !p.phosphor(c)) p.record(c,trace,viewport_.width,options_.style);
             continue;
         }
         if (!trace.enabled || !options_.persistenceMs) continue;

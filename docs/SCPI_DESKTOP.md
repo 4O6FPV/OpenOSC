@@ -47,6 +47,35 @@ Before a Bode sweep captures its first point, USBTMC and the current CDC or
 Wireless Module session give back their waveform record leases. An interrupted
 waveform block keeps its announced length and queues `-230`.
 
+### Channel trace density
+
+Use **Channel → Trace → Density** independently for each input. The default is
+**Off**. For example, `CHAN1:CONT DENSITY,3` enables Phosphor on CH1.
+`CHAN1:CONT? DENSITY` reports the selection. `CHAN1:CONT:OPT? DENSITY` lists
+the options supported by the installed firmware.
+
+| Index | Selection | What determines brightness |
+| --- | --- | --- |
+| 0 | Off | Ordinary trace |
+| 1 | Colors | Repeated crossings over recent acquisitions, in heat colors |
+| 2 | Mono | Repeated crossings over recent acquisitions, in one color |
+| 3 | Phosphor | Samples per row within each column of the displayed record |
+| 4 | Phosphor auto | Phosphor for dense signals, ordinary trace for resolved waveforms |
+| 5 | Phosphor soft | A bell-shaped brightness profile around the local mean |
+
+Phosphor works in Y-T and Y-T + FFT, including HOLD. Its brightest row in
+each column uses the selected trace brightness. Use **Density color** for
+the channel color or a custom swatch. In Phosphor and Phosphor auto, dense
+vectors spread intensity to the adjacent pixel above and below within
+the trace. Select Points to see only rows where samples landed. Soft
+emphasizes the center of a band.
+
+Zooming in to individual samples, selecting HD mean explicitly or enabling
+frame averaging displays the corresponding ordinary trace. Phosphor uses
+the current record independently of Persistence. The setting leaves raw
+waveform transfers and measurements unchanged. Select Off before saving
+a theme for firmware that predates these choices.
+
 ### Settings paths
 
 | Command | Result |

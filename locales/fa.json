@@ -1504,6 +1504,15 @@
         "density_mono": {
             "full": "تک‌رنگ"
         },
+        "density_phosphor": {
+            "full": "فسفر"
+        },
+        "density_phosphor_auto": {
+            "full": "فسفر خودکار"
+        },
+        "density_phosphor_soft": {
+            "full": "فسفر نرم"
+        },
         "dial_thousand_counts": {
             "full": "x1000 شمارش"
         },

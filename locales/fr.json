@@ -815,6 +815,9 @@
         "density_colors": "Couleurs",
         "density_duration": "Durée densité",
         "density_mono": "Mono",
+        "density_phosphor": "Phosphore",
+        "density_phosphor_auto": "Phosphore auto",
+        "density_phosphor_soft": "Phosphore doux",
         "channel_on_points": "Actif, {points} pts",
         "channel_off_other_points": {
             "full": "Inactif, CH{channel} {points} pts"

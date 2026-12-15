@@ -1,6 +1,7 @@
 #include "openosc/ui/scope/source.hpp"
 #include "openosc/ui/scope/column_cache.hpp"
 #include "openosc/ui/scope/math_scale.hpp"
+#include "phosphor.hpp"
 #include <algorithm>
 #include <optional>
 
@@ -35,11 +36,12 @@ struct Bucket {
 // MATH of a pairs() record over n points: both inputs read once per point. The inputs' extremes and
 // sums are kept in codes and MATH's in Q8, all in locals, then written once as the buckets push()
 // would leave them; a hidden input's bucket stays empty. The last MATH value is that of the last pair.
-template <class Combine>
+template <bool Count = false, class Combine>
 __attribute__((noinline)) bool pairedMath(scope::FrameView::PairCursor &reader, uint32_t n, const Combine combine,
-                                          bool showFirst, bool showSecond, Bucket (&bucket)[3]) {
+                                          bool showFirst, bool showSecond, Bucket (&bucket)[3], Phosphor *light = nullptr) {
     int16_t firstA, firstB;
     if (!reader.next(firstA, firstB)) return false;
+    if constexpr (Count) light->countPair(firstA, firstB);
     const int32_t firstM = combine(firstA * 256, firstB * 256);
     int32_t lowA = firstA, highA = firstA, lowB = firstB, highB = firstB, lowM = firstM, highM = firstM;
     int32_t sumA = firstA, sumB = firstB, lastA = firstA, lastB = firstB; // 2^19 points of 128 fit.
@@ -47,6 +49,7 @@ __attribute__((noinline)) bool pairedMath(scope::FrameView::PairCursor &reader, 
     uint32_t lowAtA = 0, highAtA = 0, lowAtB = 0, highAtB = 0, lowAtM = 0, highAtM = 0, at = 0;
     if (n > 1 && reader.run(n - 1, [&](int16_t a, int16_t b) __attribute__((always_inline)) {
             ++at;
+            if constexpr (Count) light->countPair(a, b);
             const int32_t m = combine(a * 256, b * 256);
             if (a < lowA) { lowA = a; lowAtA = at; }
             if (a > highA) { highA = a; highAtA = at; }
@@ -67,7 +70,7 @@ __attribute__((noinline)) bool pairedMath(scope::FrameView::PairCursor &reader, 
 // Storage: the AXI SRAM that shares the capture arena has no room left.
 int16_t means[3][MaximumWidth];
 } // namespace
-bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache) {
+bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache, Phosphor *light) {
     Source source(frame, options_, statistics_);
     constexpr unsigned math = MathView::TraceIndex;
     constexpr int DcLimit = 4096, AcLimit = 16384;
@@ -118,7 +121,27 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
     const auto collect = [&](unsigned x, uint32_t first, uint32_t last, Bucket (&bucket)[3]) {
         // Plain traces reduce channel pairs together, one visit per word. With MATH, use its
         // sample reader so the combined trace and the two inputs see the same samples.
-        if (options_.math == Math::Off) {
+        if (light && (pairsMath || (showFirst && showSecond && frame.pairs()))) {
+            // Count both bytes of each pair in the same pass as the two traces
+            // and any MATH result. No second traversal of the acquisition.
+            const uint32_t n = last - first;
+            if (n) {
+                light->beginPair();
+                auto reader = frame.pairCursor(first);
+                const auto combine = [pairsMath, op = source.combination()](int32_t a, int32_t b) __attribute__((always_inline)) {
+                    if (!pairsMath) return int32_t(0);
+                    return op.narrowRatio() ? op.narrow(a, b) : op(a, b);
+                };
+                if (!pairedMath<true>(reader, n, combine, showFirst, showSecond, bucket, light)) return false;
+                if (!pairsMath) bucket[math] = {};
+                statistics_.sourceReads += 2 * n;
+            }
+            for (unsigned c = 0; c < 2; ++c) {
+                const auto &b = bucket[c];
+                if (light->active(c))
+                    light->shade(c, x, int16_t(b.low / 256), int16_t(b.high / 256), int16_t(b.last / 256), b.count);
+            }
+        } else if (options_.math == Math::Off || light) {
             if (showFirst && showSecond && frame.pairs()) {
                 scope::ColumnStats columns[2];
                 if (x < ready) cache->columns(x, columns);
@@ -128,7 +151,9 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
             } else for (unsigned c = 0; c < 2; ++c) if (source.enabled(c)) {
                 auto reader = frame.cursor(scope::Channel(c), first);
                 scope::ColumnStats column;
-                if (reader.column(last - first, column) != last - first) return false;
+                if (light && light->active(c)) {
+                    if (!light->column(reader, c, x, last - first, column)) return false;
+                } else if (reader.column(last - first, column) != last - first) return false;
                 bucket[c].take(column);
                 statistics_.sourceReads += last - first;
             }
@@ -294,7 +319,9 @@ void Model::adapt(const int32_t (&excursion)[2], bool fresh, uint32_t now) {
         // choice holds across records (AdaptiveChoice).
         mean[c] = adaptive_[c].update(noise, band, excursion[c], fresh, now);
     }
-    mean[2] = mean[0] && mean[1]; // Math: averaged only where both of its channels are.
+    mean[2] = mean[0] && mean[1]; // Preserve MATH's independent reduction decision.
+    for (unsigned c = 0; c < 2; ++c)
+        if (options_.channels[c].fixedPhosphor()) mean[c] = false; // Explicit intensity takes precedence over Auto HD.
     for (unsigned c = 0; c < 3; ++c) {
         auto &trace = storage_.traces[c];
         trace.mean = mean[c];
