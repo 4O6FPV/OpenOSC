@@ -157,19 +157,22 @@ bool Engine::common(const Command &c) {
         else reply("%u,%u,%u,%u,%u,%u",unsigned(f.valid),unsigned(f.identity),unsigned(f.gainWord[0]),unsigned(f.gainWord[1]),
                    unsigned(f.scale[0]),unsigned(f.scale[1]));
     } else if (match("SYSTem:CALibration:ZERO")) { // HARDware | SOFTware: the menu's zero, no confirmation.
-        if (c.query) error(-108,true);
-        else if (!*c.argument) error(-109);
+        if (c.query) {
+            if (const char *zero=backend_.calibrationZero()) reply("%s",zero);
+            else error(-230,true);
+        } else if (!*c.argument) error(-109);
         else if (Header::word(c.argument,"HARDware")) { if (const int e=backend_.calibrate(Backend::Calibration::HardwareZero)) error(e); }
         else if (Header::word(c.argument,"SOFTware")) { if (const int e=backend_.calibrate(Backend::Calibration::SoftwareZero)) error(e); }
         else error(-224);
     } else if (match("SYSTem:CALibration:GAIN")) { // <ch>,<V/div at the input>,<reference V at the tip>
-        // Three fields: fewer is a missing parameter, more an extra one, a field that is no number a data error.
+        // Both forms address the same input range. Only a calibration start takes a reference.
+        const unsigned expected=c.query ? 2 : 3;
         double value[3]={};
         unsigned fields=1;
         for (const char *p=c.argument;*p;++p) fields+=*p==',';
-        int problem=c.query ? -108 : fields<3 ? -109 : fields>3 ? -108 : 0;
+        int problem=fields<expected ? -109 : fields>expected ? -108 : 0;
         const char *at=c.argument;
-        for (unsigned i=0;i<3 && !problem;++i) {
+        for (unsigned i=0;i<expected && !problem;++i) {
             const char *comma=std::strchr(at,',');
             size_t n=comma ? size_t(comma-at) : std::strlen(at);
             const char *next=comma ? comma+1 : at+n;
@@ -181,8 +184,16 @@ bool Engine::common(const Command &c) {
         }
         unsigned range=0;
         if (problem) error(int16_t(problem),c.query);
-        else if ((value[0]!=1 && value[0]!=2) || !voltageRange(value[1]*1000,range)) error(-222);
-        else if (const int e=backend_.calibrate(Backend::Calibration::Gain,unsigned(value[0])-1,range,value[2])) error(e);
+        else if ((value[0]!=1 && value[0]!=2) || !voltageRange(value[1]*1000,range)) error(-222,c.query);
+        else {
+            const unsigned channel=unsigned(value[0])-1;
+            if (c.query) {
+                Backend::CalibrationGain gain;
+                char text[16]; // Eight decimal places preserve the stored float over 0.8 to 1.25.
+                if (!backend_.calibrationGain(channel,range,gain) || !Decimal::fixed(gain.factor,8,text,sizeof text)) error(-230,true);
+                else reply("%s,%u",text,unsigned(gain.enabled));
+            } else if (const int e=backend_.calibrate(Backend::Calibration::Gain,channel,range,value[2])) error(e);
+        }
     } else if (match("SYSTem:CALibration:GAIN:PROCeed")) { // The reference is on the tip (WAIT).
         if (c.query || *c.argument) error(-108,c.query);
         else if (!backend_.calibrationProceed()) error(-221);

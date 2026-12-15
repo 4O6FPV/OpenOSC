@@ -188,6 +188,10 @@ public:
     // settings change) and the resolved format (LONG, COMPACT, AMBIGUOUS; INVALID without a record).
     struct FactoryRecordReading { const char *policy = "AUTO", *format = "INVALID"; };
     virtual bool factoryRecordFormat(FactoryRecordReading &) const { return false; }
+    // Loaded profiles, independent of the last calibration run. Keep the stored factor even when disabled.
+    struct CalibrationGain { float factor = 1; bool enabled = false; };
+    virtual bool calibrationGain(unsigned, unsigned, CalibrationGain &) const { return false; }
+    virtual const char *calibrationZero() const { return nullptr; } // HARD, SOFT or FACT.
     // SYST:CAL (fork, docs/SCPI_DESKTOP.md): the menu's scope calibrations without its confirmation.
     // calibrate: 0 or the SCPI error (-221 refused now, -222 a gain span outside 40..110 codes).
     enum class Calibration : uint8_t { None, HardwareZero, SoftwareZero, Gain, Interleave };

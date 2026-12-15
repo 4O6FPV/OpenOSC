@@ -455,6 +455,16 @@ bool InstrumentBackend::factoryRecordFormat(FactoryRecordReading &f) const {
     f.format = record.valid() ? factoryRecordName(record.format()) : "INVALID";
     return true;
 }
+bool InstrumentBackend::calibrationGain(unsigned channel, unsigned range, CalibrationGain &reading) const {
+    if (channel >= calibration::GainProfile::Channels || range >= calibration::GainProfile::Ranges) return false;
+    const auto &profile = application_.data_.scopeCalibration().gain();
+    reading = {profile.gain[channel][range], profile.enabled};
+    return true;
+}
+const char *InstrumentBackend::calibrationZero() const {
+    if (application_.data_.scopeCalibration().pwmActive()) return "HARD";
+    return application_.data_.zeroFile().values().enabled ? "SOFT" : "FACT";
+}
 // SYST:CAL: the menu's starts without their confirmation, from the measurement view only.
 int InstrumentBackend::calibrate(Calibration kind, unsigned channel, unsigned range, double referenceVolts) {
     auto &a = application_;

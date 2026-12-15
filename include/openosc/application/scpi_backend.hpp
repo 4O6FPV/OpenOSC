@@ -88,6 +88,8 @@ public:
     size_t screenRead(uint32_t ticket, uint32_t offset, uint8_t *out, size_t size) override;
     bool factoryCalibration(FactoryCalibration &) const override;
     bool factoryRecordFormat(FactoryRecordReading &) const override;
+    bool calibrationGain(unsigned channel, unsigned range, CalibrationGain &) const override;
+    const char *calibrationZero() const override;
     int calibrate(Calibration kind, unsigned channel, unsigned range, double referenceVolts) override;
     bool calibrationProceed() override;
     bool calibrationSave() override;

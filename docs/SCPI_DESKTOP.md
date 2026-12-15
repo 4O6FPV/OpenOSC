@@ -110,7 +110,28 @@ than requested.
 
 ## Scope calibration
 
-These commands run the procedures from Settings > Device > Scope calibration. The client asks the
+### Read the current calibration
+
+These queries read the profiles loaded at startup or updated since then. They work even when
+`SYST:CAL:STAT?` returns `NONE,IDLE,NONE,0,0`. They leave acquisition, input settings and calibration
+files unchanged. During `REVIEW`, `SYST:CAL:STAT?` shows the proposed gain and `SYST:CAL:GAIN?`
+continues to report the stored value until you save the new one.
+
+| Query | Result |
+| --- | --- |
+| `SYST:CAL:GAIN? <ch>,<V/div>` | `gain,enabled` for channel 1 or 2. The stored factor is 1 for an unmeasured range. When `enabled` is 1, the profile applies to both channels and all ranges. **Use factory gain** sets it to 0 and keeps the stored factors. |
+| `SYST:CAL:ZERO?` | `HARD` for hardware zero, `SOFT` for software zero or `FACT` for factory zero. Hardware zero takes precedence when both user profiles are enabled. |
+
+Use the range at the instrument input, excluding the probe multiplier. The supported ranges are
+20, 40, 50, 100, 200 and 500 mV/div and 1, 2, 2.5, 5 and 10 V/div. An invalid channel or range
+returns `NAN` and queues `-222` for `SYST:ERR?`.
+
+For example, `SYST:CAL:GAIN? 2,500mV` and `SYST:CAL:GAIN? 2,0.5` read the same CH2 range, even if
+CH2 is off. A reply of `0.98750001,0` means the instrument retains that factor and uses factory gain.
+
+### Run a calibration
+
+The following commands run the procedures from Settings > Device > Scope calibration. The client asks the
 user to prepare the inputs before starting. The instrument shows the regular calibration progress and
 outcome. Use `SYST:CAL:ABOR` to cancel from the client. The gain progress panel also has a Cancel row.
 See [Calibration](https://github.com/bve/OpenOSC/wiki/Calibration).
