@@ -823,11 +823,14 @@ void DataAccess::serviceScopeCapture(uint32_t now) {
         uint32_t(now - configuredAt_) < ConfigQuietMs || capturePaused_) return;
 #if defined(__arm__)
     auto &link = companion::link();
-    if (!holdPending_ && !internalCapture() && link.deferCapture(now)) {
+    // Give wireless SCPI its bounded window between calibration records, including
+    // while gain calibration waits for the user. AutoSetup still runs uninterrupted.
+    if (!holdPending_ && !trials_ && link.deferCapture(now)) {
         scope::SamplePlan plan;
         scope::CaptureBuffer buffer;
         bool rolling = false;
-        if (link.state() == companion::Link::State::Stopping || !planCapture(plan, buffer, rolling) ||
+        // Even a slow calibration trial takes exclusive use of the bus in startCapture().
+        if (zeroTrial() || link.state() == companion::Link::State::Stopping || !planCapture(plan, buffer, rolling) ||
             fastTransfers(plan.rate.value(), buffer.pointsPerTransfer())) return;
     }
 #endif
