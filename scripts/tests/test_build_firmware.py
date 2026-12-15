@@ -33,9 +33,20 @@ class PanelBundle(unittest.TestCase):
                         self.assertEqual((current.st_ino, current.st_mtime_ns), (previous.st_ino, previous.st_mtime_ns))
                     previous = current
 
+    def test_panel_limit_is_256_kib_inclusive(self):
+        # Gzip permits zero padding, so both inputs are valid bundles.
+        panel = self.panel.ljust(256 * 1024, b"\0")
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            with patch.object(fw, "urlopen", return_value=BytesIO(panel)):
+                self.assertEqual(fw.download_panel(output), panel)
+            with patch.object(fw, "urlopen", return_value=BytesIO(panel + b"\0")):
+                with self.assertRaisesRegex(ValueError, "exceeds 262,144 bytes"):
+                    fw.download_panel(output)
+            self.assertEqual((output / fw.PANEL_ASSET).read_bytes(), panel)
+
     def test_failed_download_cannot_reuse_or_replace_a_previous_bundle(self):
-        malformed = (b"<html>Not a gzip response</html>", gzip.compress(b"not HTML"),
-                     self.panel[:-3], b"x" * (fw.PANEL_SIZE_LIMIT + 1))
+        malformed = (b"<html>Not a gzip response</html>", gzip.compress(b"not HTML"), self.panel[:-3])
         with TemporaryDirectory() as directory:
             output = Path(directory)
             asset = output / fw.PANEL_ASSET

@@ -67,7 +67,7 @@ ESP32S3 = EspTarget("esp32s3", "ESP32-S3", 0x0009)
 ESP_TARGETS = (ESP32C3, ESP32S3)
 PANEL_ASSET = "openosc-panel.html.gz"
 PANEL_RELEASES = "https://github.com/Fyfar/openosc-panel/releases"
-PANEL_SIZE_LIMIT = 218_000  # The upstream CI limit for the companion bundle.
+PANEL_SIZE_LIMIT = 256 * 1024  # Maximum compressed bundle size in bytes.
 STM32_BUILDS = (
     ("zt703s", "recovery", "firmware"),
     ("zt706s", "zt706s_recovery", "zt706s_firmware"),
