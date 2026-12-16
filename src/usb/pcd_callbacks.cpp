@@ -9,6 +9,7 @@ extern "C" void HAL_PCD_SetupStageCallback(PCD_HandleTypeDef* handle) {
     __DMB(); // Acquire the SETUP packet written by the USB DMA master.
 #ifdef OPENOSC_APPLICATION
     ++openosc::boot_diagnostics.usbReads; // Control requests, useful even before class configuration.
+#endif
     // A new SETUP aborts the previous EP0 transaction. The HAL dispatches OUT
     // before IN: an old IN XFRC must not complete the response we are about to arm.
     auto *in = reinterpret_cast<USB_OTG_INEndpointTypeDef*>(reinterpret_cast<uintptr_t>(handle->Instance) + USB_OTG_IN_ENDPOINT_BASE);
@@ -18,7 +19,6 @@ extern "C" void HAL_PCD_SetupStageCallback(PCD_HandleTypeDef* handle) {
         deviceRegisters->DIEPEMPMSK &= ~1U;
         HAL_PCD_EP_Flush(handle,0x80);
     }
-#endif
     auto* setup = reinterpret_cast<uint8_t*>(handle->Setup);
     if ((setup[0] & 31U) == USB_REQ_RECIPIENT_ENDPOINT
         && (setup[5] || (setup[4] & 0x70U) || setup[4] == 2U || (setup[4] & 15U) >

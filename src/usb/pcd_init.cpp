@@ -14,11 +14,9 @@ extern "C" void HAL_PCD_MspInit(PCD_HandleTypeDef* handle) {
 #endif
     HAL_PWREx_EnableUSBVoltageDetector();
     __HAL_RCC_USB1_OTG_HS_CLK_ENABLE();
-#ifdef OPENOSC_APPLICATION
     __HAL_RCC_USB1_OTG_HS_FORCE_RESET();
     __DSB();
     __HAL_RCC_USB1_OTG_HS_RELEASE_RESET();
-#endif
     GPIO_InitTypeDef gpio{};
     gpio.Pin = GPIO_PIN_11 | GPIO_PIN_12;
     gpio.Mode = GPIO_MODE_AF_PP;
