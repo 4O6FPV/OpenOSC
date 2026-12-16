@@ -19,7 +19,7 @@ constexpr Action Scope[KeyGuide::Rows] = {
 constexpr Action Meter[KeyGuide::Rows] = {
     {T::Count, "V DC / AC"}, {T::NoneValue}, {T::KeyGuideDmmResistance}, {T::NoneValue}, {T::Count, "A DC / AC"}, {T::NoneValue},
     {T::KeyGuideDmmLow}, {T::NoneValue}, {T::WakeScope}, {T::SettingsGenerator}, {T::MeterMeasurement}, {T::SettingsPath},
-    {T::KeyGuideHoldReading}, {T::KeyGuideScreenshot}, {T::MeterRelative}, {T::ConfirmPowerOff}, {T::MeterRangeRow}, {T::RangeAuto}};
+    {T::KeyGuideHoldReading}, {T::KeyGuideScreenshot}, {T::KeyGuideRelStop}, {T::ConfirmPowerOff}, {T::MeterRangeRow}, {T::RangeAuto}};
 constexpr Action Generator[KeyGuide::Rows] = {
     {T::Wave}, {T::NoneValue}, {T::Frequency}, {T::NoneValue}, {T::CardParameters}, {T::NoneValue},
     {T::CardOutput}, {T::NoneValue}, {T::WakeScope}, {T::WakeMeter}, {T::Frequency}, {T::SettingsPath},

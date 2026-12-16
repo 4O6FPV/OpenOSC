@@ -425,6 +425,26 @@ colors from the current appearance.
 The warning depends on the selected measurement function and data reported by the meter. Use a
 suitable measurement procedure to verify the absence of voltage.
 
+## Multimeter 4-20 mA current loop
+
+| Command | Units and choices |
+| --- | --- |
+| `SYST:DMM:CONT[?] LOOPPRESET` | `0` Custom, then the 11 presets (`SYST:DMM:CONT:OPT? LOOPPRESET`) |
+| `SYST:DMM:CONT[?] LOOPLOW` | Value at 4 mA (0 mA with a 0-20 mA input), in tenths, -1000000 to 1000000 |
+| `SYST:DMM:CONT[?] LOOPHIGH` | Value at 20 mA, in tenths, -1000000 to 1000000 |
+| `SYST:DMM:CONT[?] LOOPUNIT` | `0` Auto, then `%`, `°F`, `°C`, `psi`, `bar`, `Pa`, `kPa`, `"WC`, `CFM`, `GPM`, `ppm`, `%RH`, `Hz`, `A`, `kW` |
+| `SYST:DMM:CONT[?] LOOPRES` | `0` 0.1, `1` whole units |
+| `SYST:DMM:CONT[?] LOOPINPUT` | `0` 4-20 mA, `1` 0-20 mA |
+| `SYST:DMM:CONT[?] LOOPXFER` | `0` Linear, `1` Square root |
+| `SYST:DMM:CONT[?] LOOPNAMUR` | `0` Off, `1` On (NAMUR NE43 FAULT LO and FAULT HI) |
+| `SYST:DMM:CONT[?] LOOPDIGITS` | `0` mA, `1` the scaled value in the large digits |
+| `SYST:DMM:CONT LOOPRESET` | Every row back to its default |
+
+Use `CONF:LOOP` to select the loop view. `FUNC?` returns `"LOOP"`. The first field of
+`SYST:DMM:RES?` is `14` in loop mode. Codes 0–12 keep their previous meanings and `13`
+still means an unknown function. The measured current is in amperes.
+The settings match [Measurement → 4-20 mA loop](DMM_CURRENT_LOOP.md).
+
 ## Multimeter temperature
 
 | Command | Units and choices |

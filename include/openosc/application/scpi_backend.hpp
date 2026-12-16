@@ -40,6 +40,7 @@ public:
     int16_t decodeSave() override;
     const char *decodeSaved() const override;
     const dmm::Result &meter() const override;
+    dmm::Function meterFunction() const override;
     DataStatus meterStatus() const override;
     bool selectFunction(dmm::Function) override;
     dmm::TemperatureSettings meterTemperature() const override;

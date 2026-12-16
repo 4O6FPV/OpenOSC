@@ -54,10 +54,15 @@ void fill(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b, lv_poin
     d.p[0] = a; d.p[1] = b; d.p[2] = c;
     lv_draw_triangle(layer, &d);
 }
+// The 4-20 mA loop's sign on the function row (GitHub #276): the span ("4-20" or "0-20") in the row's
+// font and "mA" after it in the small UI font on the same baseline, so it fits beside the jacks.
+constexpr unsigned LoopUnitSize = 14;
+const char *loopSpan(S s) { return s == S::CurrentLoopZero ? "0-20" : "4-20"; }
+bool loop(S s) { return s == S::CurrentLoop || s == S::CurrentLoopZero; }
 // Fixed warning colors for the electricity pictogram, independent of the theme.
 constexpr uint32_t SafetyYellow = 0xffcc00, SafetyBlack = 0x000000;
 } // namespace
-FunctionSymbols::Symbol FunctionSymbols::of(dmm::Function f, bool beeper) {
+FunctionSymbols::Symbol FunctionSymbols::of(dmm::Function f, bool beeper, bool zeroBased) {
     using F = dmm::Function;
     switch (f) {
     case F::VoltageDc: return S::VoltsDc;
@@ -73,6 +78,7 @@ FunctionSymbols::Symbol FunctionSymbols::of(dmm::Function f, bool beeper) {
     case F::Diode: return beeper ? S::DiodeBeeper : S::Diode;
     case F::Capacitance: return S::Capacitor;
     case F::Temperature: return S::Temperature;
+    case F::CurrentLoop: return zeroBased ? S::CurrentLoopZero : S::CurrentLoop;
     default: return S::Unknown;
     }
 }
@@ -82,22 +88,30 @@ int FunctionSymbols::width(Symbol s, int height, bool bare) {
     if (quantity(s, q)) return Elements::textWidth(q.letters, fontSize(height)) + height / 8 + markWidth(height);
     if (s == S::DiodeBeeper) return 2 * height;
     if (s == S::Temperature) return temperatureWidth(temperatureFont(height));
+    if (loop(s)) {
+        if (!bare) return Elements::textWidth("%", fontSize(height));
+        return Elements::textWidth(loopSpan(s), fontSize(height)) + Elements::textWidth("mA", LoopUnitSize);
+    }
     if (s == S::Unknown) return Elements::textWidth("?", fontSize(height));
     return height;
 }
 void FunctionSymbols::draw(lv_layer_t *layer, Symbol s, int x, int y, int height, lv_color_t color, bool bare) {
     const Pen pen{layer, float(x), float(y), height / 24.f, color};
     Quantity q;
-    const auto text = [&](const char *value) {
+    // `size`: a UI font size other than the row's, drawn on the row font's baseline from `left`.
+    const auto text = [&](const char *value, int left = -1, unsigned size = 0) {
         const bool temperature = s == S::Temperature;
         lv_draw_label_dsc_t d;
         ui::TextDirection::init(d);
-        d.font = temperature ? temperatureFont(height) : Elements::font(fontSize(height));
+        const auto *rowFont = temperature ? temperatureFont(height) : Elements::font(fontSize(height));
+        d.font = size ? Elements::font(size) : rowFont;
         d.color = color; d.text = value; d.text_local = 1;
         const int line = lv_font_get_line_height(d.font);
-        const int width = temperature ? temperatureWidth(d.font) : Elements::textWidth(value, fontSize(height));
-        const int top = y + (height - line) / 2;
-        const lv_area_t area = {x, top, x + width, top + line - 1};
+        const int width = temperature ? temperatureWidth(d.font) : Elements::textWidth(value, size ? size : fontSize(height));
+        const int rowTop = y + (height - lv_font_get_line_height(rowFont)) / 2;
+        const int top = size ? rowTop + (lv_font_get_line_height(rowFont) - rowFont->base_line) - (line - d.font->base_line) : rowTop;
+        const int from = left < 0 ? x : left;
+        const lv_area_t area = {from, top, from + width, top + line - 1};
         lv_draw_label(layer, &d, &area);
     };
     if (bare && quantity(s, q)) { text(q.ac ? "AC" : "DC"); return; }
@@ -136,6 +150,11 @@ void FunctionSymbols::draw(lv_layer_t *layer, Symbol s, int x, int y, int height
     case S::DiodeBeeper: diode(pen); sounder({layer, float(x + height), float(y), height / 24.f, color}); break;
     case S::Capacitor: capacitor(pen); break;
     case S::Temperature: text(TemperatureGlyph); break;
+    case S::CurrentLoop: case S::CurrentLoopZero:
+        if (!bare) { text("%"); break; }
+        text(loopSpan(s));
+        text("mA", x + Elements::textWidth(loopSpan(s), fontSize(height)), LoopUnitSize);
+        break;
     default: text("?"); break;
     }
 }

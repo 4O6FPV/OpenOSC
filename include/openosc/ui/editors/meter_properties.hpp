@@ -1,6 +1,7 @@
 #pragma once
 #include "openosc/board/current.hpp"
 #include "openosc/ui/editors/property_list.hpp"
+#include "openosc/measurement/dmm/current_loop.hpp"
 #include "openosc/measurement/dmm/hold.hpp"
 #include "openosc/measurement/dmm/result.hpp"
 #include "openosc/measurement/dmm/temperature.hpp"
@@ -14,12 +15,13 @@ public:
     // The DMM's fields in one flat list, the numbering SYST:DMM:CONT and the controller bind to; the
     // menu shows them in groups (MeterMenu). Hold: its own list (MeterHoldProperties), the mode as its
     // value. VoltageWarning: its own list (MeterVoltageWarningProperties), On/Off as its value.
+    // CurrentLoop: its own list (MeterCurrentLoopProperties), its span summary as its value.
     // ReadingSize, RememberFunction and F2Priority are preferences also reached from Settings.
     // SerialOutput and DiodeTones (GitHub #49) are the board's own rows, last: shown only where the
     // board has them.
     enum Row { Range, Display, Colors, Digits, Appearance, Layout, Statistics, BarGraph, BarUnit, Relative, Hold, VoltageWarning,
-               ResetStatistics, Logging, SessionLog, ThermocoupleType, JunctionSource, ColdJunction, TemperatureUnit, ReadingSize,
-               RememberFunction, F2Priority, SerialOutput, DiodeTones, Count };
+               CurrentLoop, ResetStatistics, Logging, SessionLog, ThermocoupleType, JunctionSource, ColdJunction, TemperatureUnit,
+               ReadingSize, RememberFunction, F2Priority, SerialOutput, DiodeTones, Count };
     static constexpr auto Features = board::Current::Features;
     static_assert(!Features.diodeTones || Features.dmmSerialOutput, "the shown rows are a prefix of Row");
     static constexpr unsigned VisibleRows = Features.diodeTones ? Count : Features.dmmSerialOutput ? DiodeTones : SerialOutput;
@@ -51,6 +53,7 @@ public:
     unsigned f2Priority() const { return f2Priority_; } // MeterPreferences::f2Priority.
     MeterProperties &f2Priority(unsigned priority) { f2Priority_ = uint8_t(priority); return *this; }
     MeterProperties &voltageWarning(bool enabled) { warning_ = enabled; return *this; } // Voltage warning's value.
+    MeterProperties &currentLoop(const dmm::CurrentLoopSettings &settings) { currentLoop_ = settings; return *this; }
     bool diodeTones() const { return diodeTones_; }
     MeterProperties &diodeTones(bool enabled) { diodeTones_ = enabled; return *this; }
     // Diode tones on, but no Wireless Module buzzer to play them: its value says so.
@@ -89,6 +92,7 @@ private:
     uint32_t elapsedS_ = 0;
     const Theme *theme_;
     dmm::HoldMode hold_;
+    dmm::CurrentLoopSettings currentLoop_;
     dmm::TemperatureSettings temperature_;
     std::optional<int16_t> mcuJunction_;
 };

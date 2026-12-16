@@ -29,7 +29,7 @@ unsigned MeterCards::signs(unsigned index, S (&output)[MaximumSigns]) const {
     case 1: output[0] = S::Ohm; output[1] = S::Continuity; output[2] = S::Diode; output[3] = S::Capacitor; return 4;
     case 2: output[0] = S::AmpsDc; output[1] = S::AmpsAc; return 2;
     case 3:
-        if (currentInput_) { output[0] = S::MilliampsDc; output[1] = S::MilliampsAc; return 2; }
+        if (currentInput_) { output[0] = S::MilliampsDc; output[1] = S::MilliampsAc; output[2] = S::CurrentLoop; return 3; }
         output[0] = S::MillivoltsDc; output[1] = S::MillivoltsAc; output[2] = S::Temperature;
         return 3;
     default: return 0;

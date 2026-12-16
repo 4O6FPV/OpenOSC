@@ -49,7 +49,7 @@ public:
 
 private:
     void feed(const dmm::Result &result, DataStatus status, const dmm::RelativeReading *relative); // Bar or dial target.
-    void reading(const char *text, DataStatus state);
+    void reading(const char *text, DataStatus state, bool standalone = false);
     // The DMM's look (palette, face, overrides): resolved and applied only when it changes.
     void style(unsigned face, unsigned palette, const MeterAppearance &appearance);
     void layout(bool analog);
@@ -64,9 +64,11 @@ private:
     bool analog_ = false, held_ = false, styled_ = false;
     bool statistics_ = true; // The measurements block has its statistics' rows (or the trend).
     bool recording_ = false;
-    bool bar_ = true, largeReading_ = true, trend_ = false;
+    bool bar_ = true, largeReading_ = true, trend_ = false, currentLoop_ = false;
+    dmm::CurrentLoopSettings loopSettings_; // The bar's and dial's span with currentLoop_ (GitHub #276).
     dmm::TemperatureAxis temperatureAxis_;
     DataStatus shownState_ = DataStatus::NoData; // Of the reading shown (its row is placed again on a layout).
+    bool standalone_ = false; // Centred without a unit (OL, or OPEN in scaled-primary 4-20 mA mode).
     lv_area_t readingBox_{}; // The reading row's box (MeterReading::showRow): the theme's, in its block.
     int detailsWidth_ = 0, detailsX_ = 0; // The jacks' line as meta() left it.
     int readingBottom_ = 0, readingY_ = 0, unitY_ = 0, readingBaseline_ = 0; // centre(): the block's end, showRow's places.

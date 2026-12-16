@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/measurement/dmm/current_loop.hpp"
 #include "openosc/measurement/dmm/session.hpp"
 #include "openosc/settings/meter_appearance.hpp"
 
@@ -28,5 +29,8 @@ struct MeterContext {
     bool voltageWarning = false;
     uint8_t warningColor = ColorValue::Inherit;
     const dmm::Result *gauge = nullptr; // Bar, dial and range when Auto-Hold keeps older digits.
+    // 4-20 mA current-loop mode (GitHub #276): active when Session::currentLoop() is on for mA DC.
+    bool currentLoop = false;
+    dmm::CurrentLoopSettings loopSettings{};
 };
 } // namespace openosc::ui

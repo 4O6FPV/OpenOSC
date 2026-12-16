@@ -108,6 +108,8 @@ constexpr SettingsEntry usb[] = {
 constexpr SettingsEntry clearFiles[] = {
     {TextId::SettingsClearScreenshots, Action::ClearImages},
     {TextId::SettingsClearWaveforms, Action::ClearCaptures},
+    {TextId::LogCsvFiles, Action::ClearCsvLogs},
+    {TextId::LogSavedSessions, Action::ClearSessions},
     {TextId::Back, Action::Back},
 };
 constexpr SettingsEntry device[] = {

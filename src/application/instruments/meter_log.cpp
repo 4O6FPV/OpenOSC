@@ -94,7 +94,10 @@ void ApplicationController::serviceMeterLog(uint32_t now) {
         }
         if (panel_ == Panel::MeterLog) { logEditor_ = meterLogProperties(); view_.properties(logEditor_, navigator_); }
         refreshMeterPanel();
-        if (sessions_ && panel_ == Panel::Sessions && !sessions_->viewing()) { sessions_->refresh(0); showSessions(); }
+        if (sessions_ && panel_ == Panel::Sessions && !sessions_->csv() && !sessions_->viewing() && !logsClearing()) {
+            sessions_->refresh(0);
+            showSessions();
+        }
     }
     if (panel_ == Panel::MeterLog && session.active() && navigator_.mode() == ui::PropertyNavigator::Mode::Browse &&
         uint32_t(now - logShownAt_) >= 1000) {
@@ -109,24 +112,34 @@ void ApplicationController::serviceMeterLog(uint32_t now) {
         refreshMeterPanel();
     }
     if (!sessions_) return;
-    if (panel_ != Panel::Sessions && !(panel_ == Panel::Confirmation && confirmationSessions_)) { closeSessions(false); return; }
-    if (panel_ == Panel::Sessions && sessions_->service() && sessions_->viewing() && uiReady_)
-        view_.sessionTrend(sessions_->name(), sessions_->view(), sessions_->trend());
+    if (panel_ == Panel::Confirmation && (confirmationSessions_ || confirmationHandler_ == &ApplicationController::clearLogs)) return;
+    if (panel_ != Panel::Sessions) { closeSessions(false); return; }
+    if (logsClearing()) { serviceClearLogs(now); return; }
+    if (sessions_->service() && sessions_->viewing() && uiReady_) {
+        if (sessions_->csv()) showSessions();
+        else view_.sessionTrend(sessions_->name(), sessions_->view(), sessions_->trend());
+    }
 }
-void ApplicationController::openSessions(uint32_t now) {
+bool ApplicationController::prepareSessions(dmm::LogFileKind kind, uint32_t now) {
+    if (sessions_ && sessions_->catalog().kind() != kind) closeSessions(false);
     if (!sessions_) {
         void *memory = lv_malloc(sizeof(SessionBrowser));
-        if (!memory) { view_.notify(Tooltip::Critical, tr(TextId::MsgNotEnoughMemoryForTheSessionList), now); return; }
-        sessions_ = new (memory) SessionBrowser(fs_);
+        if (!memory) { view_.notify(Tooltip::Critical, tr(TextId::MsgNotEnoughMemoryForTheSessionList), now); return false; }
+        sessions_ = new (memory) SessionBrowser(fs_, kind);
+    }
+    sessions_->close();
+    return sessions_->refresh(sessionNumber(data_.meterSession().active() ? data_.meterSession().path() : nullptr));
+}
+void ApplicationController::openSessions(uint32_t now, dmm::LogFileKind kind) {
+    if (!prepareSessions(kind, now)) {
+        if (!sessions_) return;
+        if (sessions_->catalog().error()) view_.notify(Tooltip::Critical, sessions_->catalog().error(), now);
     }
     panel_ = Panel::Sessions;
-    sessions_->close();
-    if (!sessions_->refresh(sessionNumber(data_.meterSession().active() ? data_.meterSession().path() : nullptr)) &&
-        sessions_->catalog().error())
-        view_.notify(Tooltip::Critical, sessions_->catalog().error(), now);
     showSessions();
 }
 void ApplicationController::closeSessions(bool toPanel) {
+    const bool csv = sessions_ && sessions_->csv();
     if (sessions_) {
         if (uiReady_) view_.sessionsClosed(); // Its LVGL object goes before the view it draws from.
         sessions_->~SessionBrowser(); // Closes its file.
@@ -134,27 +147,34 @@ void ApplicationController::closeSessions(bool toPanel) {
         sessions_ = nullptr;
     }
     confirmationSessions_ = false;
-    const bool logging = sessionsFromLogging_;
-    sessionsFromLogging_ = false;
+    const bool logging = sessionsFromLogging_, settings = sessionsFromSettings_;
+    sessionsFromLogging_ = sessionsFromSettings_ = false;
     if (!toPanel) return;
-    if (logging) openMeterMenu(ui::MeterMenu::Page::Logging, ui::MeterMenu::SavedSessions); // Back to Logging's row.
+    if (settings) returnToSettings();
+    else if (logging) openMeterMenu(ui::MeterMenu::Page::Logging, csv ? ui::MeterMenu::CsvFiles : ui::MeterMenu::SavedSessions);
     else openMeterLog(ui::MeterLogProperties::Sessions);
 }
 void ApplicationController::showSessions() {
     if (!sessions_ || !uiReady_) return;
-    if (sessions_->viewing()) view_.sessionTrend(sessions_->name(), sessions_->view(), sessions_->trend(), true);
+    if (sessions_->csv()) view_.sessions(sessions_->list(), sessions_->viewing() ? sessions_->name() : tr(TextId::LogCsvFiles));
+    else if (sessions_->viewing()) view_.sessionTrend(sessions_->name(), sessions_->view(), sessions_->trend(), true);
     else view_.sessions(sessions_->list());
 }
-// The list: Up/Down select, MENU, Right or F1 open, F3 delete (confirmed), F4 back to Session log. The trend:
+// The list: Up/Down select, MENU, Right or F1 open, F2 clear, F3 delete, F4 back. The trend:
 // Left/Right the cursor (a held key eight columns a step; past an edge the view pans), Up/F1 zoom in,
 // Down/F2 out, F3 the whole session, F4 the list. MODE leaves for the next instrument (onKeys).
 void ApplicationController::sessionKeys(const KeyEvents &events, uint32_t keys, uint32_t now) {
     if (!keys || !sessions_) return;
     auto &browser = *sessions_;
+    if (logsClearing()) {
+        if (keys & Keypad::F4) serviceClearLogs(now, true);
+        return;
+    }
     if (!browser.viewing()) {
         if (keys & Keypad::F4) { closeSessions(true); return; }
-        if ((keys & Keypad::F3) && browser.catalog().count()) {
-            confirmOperation(ui::Confirmation(tr(TextId::MsgDeleteThisSession), tr(TextId::MsgDeleteSelectedSession)), &ApplicationController::deleteSession);
+        if ((keys & Keypad::F2) && browser.catalog().saved()) { confirmClearLogs(browser.catalog().kind(), now); return; }
+        if ((keys & Keypad::F3) && browser.catalog().current()) {
+            confirmOperation(ui::Confirmation(browser.catalog().current()->name, tr(TextId::MsgDelete)), &ApplicationController::deleteSession);
             return;
         }
         if (keys & (Keypad::Up | Keypad::Down)) {
@@ -175,6 +195,14 @@ void ApplicationController::sessionKeys(const KeyEvents &events, uint32_t keys, 
         showSessions();
         return;
     }
+    if (browser.csv()) {
+        const int page = dmm::CsvReadings::PageSize * (events.repeat & (Keypad::Left | Keypad::Right) ? 10 : 1);
+        const int delta = keys & Keypad::F3 ? (browser.atLastReading() ? -INT32_MAX : INT32_MAX) :
+                          keys & (Keypad::Left | Keypad::F1) ? -page : keys & (Keypad::Right | Keypad::F2) ? page :
+                          keys & Keypad::Up ? -1 : keys & Keypad::Down ? 1 : 0;
+        if (delta && browser.moveReading(delta) && !browser.busy()) showSessions();
+        return;
+    }
     bool changed = false;
     if (keys & (Keypad::Left | Keypad::Right)) {
         const int step = (events.repeat & (Keypad::Left | Keypad::Right)) ? 8 : 1;
@@ -190,18 +218,87 @@ void ApplicationController::deleteSession(uint32_t now) {
     confirmationSessions_ = false;
     panel_ = Panel::Sessions;
     if (sessions_ && !sessions_->catalog().eraseSelected())
-        view_.notify(Tooltip::Critical, sessions_->catalog().error() ? sessions_->catalog().error() : tr(TextId::MsgCannotDeleteSession), now);
+        view_.notify(Tooltip::Critical, sessions_->catalog().error() ? sessions_->catalog().error() : tr(TextId::LogDeleteFailed), now);
     showSessions();
+}
+bool ApplicationController::logWriterActive(dmm::LogFileKind kind) {
+    return kind == dmm::LogFileKind::Csv ? data_.meterLogger().active() : data_.meterSession().active();
+}
+void ApplicationController::confirmClearLogs(dmm::LogFileKind kind, uint32_t now) {
+    if (logWriterActive(kind)) {
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishActiveOperationsFirst), now);
+        return;
+    }
+    const bool settings = state_.settingsOpen;
+    if (settings && !prepareSessions(kind, now)) {
+        if (sessions_) {
+            view_.notify(Tooltip::Critical, sessions_->catalog().error(), now);
+            closeSessions(false);
+        }
+        return;
+    }
+    const auto &files = sessions_->catalog();
+    if (!files.saved()) {
+        view_.notify(Tooltip::Unavailable, tr(files.csv() ? TextId::MsgNoCsvFiles : TextId::MsgNoDmmSessions), now);
+        if (settings) closeSessions(false);
+        return;
+    }
+    sessionsFromSettings_ = settings;
+    i18n::format<TextId::LogDeleteNotice>(confirmationText_, sizeof confirmationText_, i18n::Integer(long(files.saved())),
+                                          files.csv() ? "DMM#####.CSV" : "SES#####.CSV");
+    confirmOperation(ui::Confirmation(tr(files.csv() ? TextId::LogCsvFiles : TextId::LogSavedSessions),
+                                      tr(TextId::LogDeleteAll), confirmationText_), &ApplicationController::clearLogs);
+}
+void ApplicationController::clearLogs(uint32_t now) {
+    auto &files = sessions_->catalog();
+    if (logWriterActive(files.kind()) || !files.beginClear()) {
+        view_.notify(Tooltip::Unavailable, files.error() ? files.error() : tr(TextId::MsgFinishActiveOperationsFirst), now);
+        leaveConfirmation(now);
+        return;
+    }
+    confirmationHandler_ = nullptr;
+    confirmationSessions_ = false;
+    panel_ = Panel::Sessions;
+    showSessions();
+}
+void ApplicationController::serviceClearLogs(uint32_t now, bool stop) {
+    auto &files = sessions_->catalog();
+    const unsigned previous = files.erased(), total = files.saved();
+    const bool busy = logWriterActive(files.kind());
+    if (stop || busy) files.cancelClear();
+    const bool ok = files.clearStep();
+    if (files.clearing() && files.erased() == previous) return;
+    const char *error = busy ? tr(TextId::MsgFinishActiveOperationsFirst) : ok ? nullptr : files.error();
+    char text[80];
+    i18n::format<TextId::LogDeleted>(text, sizeof text, i18n::Integer(long(files.erased())), i18n::Integer(long(total)));
+    const bool done = !files.clearing();
+    if (done) {
+        if (!sessions_->refresh(sessionNumber(data_.meterSession().active() ? data_.meterSession().path() : nullptr)) && !error)
+            error = files.error();
+        showSessions();
+    }
+    view_.notify(error ? Tooltip::Critical : stop ? Tooltip::Advisory : done ? Tooltip::Done : Tooltip::Progress,
+                 error ? error : text, now);
 }
 ui::SoftKeys ApplicationController::sessionSoftKeys() const {
     ui::SoftKeys keys;
     keys.keys[3] = {TextId::Back, "", true};
     if (!sessions_) return keys;
+    if (logsClearing()) { keys.keys[3] = {TextId::MsgStop, "", true}; return keys; }
     if (!sessions_->viewing()) {
         if (sessions_->catalog().count()) {
             keys.keys[0] = {TextId::MsgOpen, "MENU", true};
+            keys.keys[1] = {TextId::MsgDelete, TextId::MsgAll, sessions_->catalog().saved() != 0};
             keys.keys[2] = {TextId::MsgDelete, "", true};
         }
+        return keys;
+    }
+    if (sessions_->csv()) {
+        const auto &scan = sessions_->scan();
+        const auto &rows = scan.readings();
+        keys.keys[0] = {TextId::KeyPreviousPage, "", !scan.busy() && rows.first > 0};
+        keys.keys[1] = {TextId::KeyNextPage, "", !scan.busy() && rows.first + rows.visible < scan.records()};
+        keys.keys[2] = {TextId::MsgJump, sessions_->atLastReading() ? "|<" : ">|", !scan.busy() && scan.records() > 1};
         return keys;
     }
     keys.keys[0] = {TextId::MsgZoom, TextId::MsgIn, true};

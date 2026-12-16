@@ -29,6 +29,7 @@
 #include "openosc/ui/editors/meter_appearance_properties.hpp"
 #include "openosc/ui/editors/meter_hold_properties.hpp"
 #include "openosc/ui/editors/meter_log_properties.hpp"
+#include "openosc/ui/editors/meter_current_loop_properties.hpp"
 #include "openosc/ui/editors/meter_voltage_warning_properties.hpp"
 #include "openosc/application/session_browser.hpp"
 #include "openosc/ui/editors/arrangement_properties.hpp"
@@ -472,6 +473,9 @@ private:
     ui::MeterVoltageWarningProperties meterVoltageWarning() const;
     void meterVoltageWarningKeys(uint32_t keys, uint32_t now);
     void applyMeterVoltageWarning(const ui::MeterVoltageWarningProperties &editor, uint32_t now);
+    ui::MeterCurrentLoopProperties meterCurrentLoop() const;
+    void meterCurrentLoopKeys(uint32_t keys, uint32_t now);
+    void applyMeterCurrentLoop(const dmm::CurrentLoopSettings &settings, uint32_t now);
     bool meterTemperatureSettings(dmm::TemperatureSettings settings, uint32_t now);
     // Measurement > Session log (GitHub #144, meter_log.cpp): its panel, the start/stop action, the saved
     // sessions' list and trend. The browser (SessionBrowser) exists only while the list is open: it is
@@ -482,7 +486,13 @@ private:
     void meterLogAction(uint32_t now);
     // Out of line, as the other per-pass services' buffers: off run()'s frame (the deepest chain, stack budget).
     [[gnu::noinline]] void serviceMeterLog(uint32_t now); // The session's end said; the open panel's clock; the browser's reading.
-    void openSessions(uint32_t now);
+    bool prepareSessions(dmm::LogFileKind kind, uint32_t now);
+    void openSessions(uint32_t now, dmm::LogFileKind kind = dmm::LogFileKind::Session);
+    void confirmClearLogs(dmm::LogFileKind kind, uint32_t now);
+    void clearLogs(uint32_t now);
+    void serviceClearLogs(uint32_t now, bool stop = false);
+    bool logsClearing() const { return sessions_ && sessions_->catalog().clearing(); }
+    bool logWriterActive(dmm::LogFileKind kind);
     void closeSessions(bool toPanel);   // toPanel: back to Session log on its Saved sessions row.
     [[gnu::noinline]] void sessionKeys(const KeyEvents &events, uint32_t keys, uint32_t now);
     void showSessions();
@@ -596,7 +606,7 @@ private:
     bool restoreAuto();
     void serviceInstruments(uint32_t now);
     void queuePlotSave(uint32_t now);
-    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterVoltageWarning, MeterLog, Sessions, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion };
+    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion };
     Panel panel_ = Panel::None;
     // Menus over SCPI (GitHub #333, remote/menus.cpp): a host reads a menu's row by its token and sets it
     // through the panel's own list and apply path (MenuRows), and runs Analyze's and the Bode panel's
@@ -615,6 +625,7 @@ private:
     int16_t remoteMeterLog(const char *name, const MenuRequest &request, uint32_t now);
     int16_t remoteMeterLook(const char *name, const MenuRequest &request, uint32_t now);
     int16_t remoteMeterWarning(const char *name, const MenuRequest &request, uint32_t now);
+    int16_t remoteMeterCurrentLoop(const char *name, const MenuRequest &request, uint32_t now);
     int16_t remoteMeterLayout(const char *name, const MenuRequest &request, uint32_t now);
     int16_t remoteColors(const char *name, const MenuRequest &request, uint32_t now);
     template<class Block> int16_t remoteLayout(const char *name, const char *prefix, const MenuRequest &request, TextId title,
@@ -692,10 +703,11 @@ private:
     ui::MeterMenu::Page meterSettingsPage_ = ui::MeterMenu::Page::Count; // The page Settings opened (Count: none).
     uint8_t meterRootRow_ = 0;       // The first page's row a group or shortcut left from.
     bool meterDigitsShortcut_ = false; // F2 Digits' size list is open: its end returns to the first page.
-    bool sessionsFromLogging_ = false; // Saved sessions opened from Logging: its Back returns there.
+    bool sessionsFromLogging_ = false, sessionsFromSettings_ = false;
     ui::MeterAppearanceProperties appearanceEditor_;
     ui::MeterHoldProperties holdEditor_;
     ui::MeterVoltageWarningProperties warningEditor_;
+    ui::MeterCurrentLoopProperties currentLoopEditor_;
     ui::MeterLogProperties logEditor_;
     ui::ArrangementProperties<ScopeBlock> scopeLayout_;
     ui::ArrangementProperties<GeneratorBlock> generatorLayout_;
@@ -792,7 +804,7 @@ private:
     double lastMeterCharge_ = 0;
     // The high-voltage warning (GitHub #327) on the latest reading, also under HOLD: a change redraws.
     dmm::VoltageWarningState meterWarning_;
-    bool lastMeterWarning_ = false;
+    bool lastMeterWarning_ = false, lastMeterCurrentLoop_ = false;
 #if defined(__arm__) && OPENOSC_BOARD == 703
     dmm::DiodeTones diodeTones_;
     uint32_t diodeHoldAt_ = 0;

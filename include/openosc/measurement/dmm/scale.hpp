@@ -35,6 +35,9 @@ inline constexpr CountScale CapacitanceScale{10000, 2};
 // 0.1 V and a number every 1.1 V (0, 1.1, 2.2, 3.3); overload pegs at 3.3 V.
 inline constexpr CountScale DiodeScale{3300, 11, 0, 100};
 inline constexpr unsigned DiodeDecimals = 3;
+// 4-20 mA current loop (GitHub #276): 0..100% in tenths (0, 20, 40, 60, 80, 100 %; 25 minor ticks).
+inline constexpr CountScale CurrentLoopScale{1000, 5, 0, 40};
+inline constexpr unsigned CurrentLoopDecimals = 1;
 // The scale of a reading of `quantity` on this board: its function's own counts.
 constexpr CountScale scaleFor(Quantity quantity) { return quantity == Quantity::Capacitance ? CapacitanceScale : BoardScale; }
 // The same for a packet: the diode by its kind (with or without the beeper flag), also before it
@@ -43,8 +46,9 @@ constexpr CountScale scaleFor(const Result &result) {
     return functionKind(result.kind) == Kind::Diode ? DiodeScale : scaleFor(result.primary.quantity);
 }
 // The most labels any of this board's scales has (fixed label storage in the bar and the dial).
-inline constexpr int MaxScaleLabels = std::max({BoardScale.labels(), CapacitanceScale.labels(), DiodeScale.labels()});
+inline constexpr int MaxScaleLabels = std::max({BoardScale.labels(), CapacitanceScale.labels(), DiodeScale.labels(), CurrentLoopScale.labels()});
 static_assert(BoardScale.fullScale % 1000 == 0 && BoardScale.ticks() % BoardScale.major == 0, "whole labelled ticks");
 static_assert(CapacitanceScale.fullScale % 1000 == 0 && CapacitanceScale.ticks() % CapacitanceScale.major == 0, "whole labelled ticks");
 static_assert(DiodeScale.fullScale % DiodeScale.tickStep == 0 && DiodeScale.ticks() % DiodeScale.major == 0, "labelled ends");
+static_assert(CurrentLoopScale.fullScale % CurrentLoopScale.tickStep == 0 && CurrentLoopScale.ticks() % CurrentLoopScale.major == 0, "labelled ends");
 } // namespace openosc::dmm

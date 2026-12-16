@@ -26,8 +26,9 @@ void ApplicationView::restoreMenuOrder() {
     lv_obj_move_to_index(menu_, previewMenuIndex_);
     previewMenuIndex_ = -1;
 }
-void ApplicationView::sessions(const ui::ImageList &list) {
-    menuFrame(TextId::SessionsTitle);
+void ApplicationView::sessions(const ui::ImageList &list, const char *title) {
+    if (title) menuFrame(title);
+    else menuFrame(TextId::SessionsTitle);
     imageBrowser_.list(menu_,menuPalette_,list);
 }
 void ApplicationView::awgFiles(const ui::ImageList &list) {

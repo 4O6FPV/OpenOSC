@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/measurement/dmm/current_loop.hpp"
 #include "openosc/measurement/dmm/ranges.hpp"
 #include "openosc/measurement/dmm/relative.hpp"
 #include "openosc/measurement/dmm/resolution.hpp"
@@ -15,7 +16,8 @@ struct BarReading {
     CountScale scale = BoardScale;
     int counts = 0;
     DataStatus status = DataStatus::NoData;
-    bool temperature = false;
+    // Temperature and current-loop scales can share all tick positions but use different units.
+    bool temperature = false, loopPercent = false;
     // Position within the scale. Temperature counts are measured from its signed lower bound.
     float fraction() const { return float(std::abs(counts)) / float(scale.fullScale); }
     // The decimals the dial numbers this scale with (AnalogDial::scale; 255: unknown): fixed for the
@@ -23,13 +25,17 @@ struct BarReading {
     // takes its range's.
     unsigned decimals(const Result &result) const {
         if (temperature) return TemperatureAxis::Decimals;
+        if (loopPercent) return CurrentLoopDecimals;
         if (scale == DiodeScale) return DiodeDecimals;
         if (result.primary.status == DataStatus::Overload)
             if (const auto *range = Ranges::current(result)) return range->decimals;
         return result.primary.valid() ? Resolution::decimals(result) : result.decimals;
     }
     // The unit of those numbers: the diode's are volts, also before a packet carries its unit.
-    const char *unit(const Result &result) const { return scale == DiodeScale ? "V" : result.unit; }
+    const char *unit(const Result &result) const {
+        if (loopPercent) return "%";
+        return scale == DiodeScale ? "V" : result.unit;
+    }
 
     // The scale of a reading in its range (GitHub #141): scaleFor's counts, or, where the reading's range
     // ends before them (Ranges' manual full scale: 1000 V DC, 750 V AC and 10 A on both boards, the
@@ -51,9 +57,14 @@ struct BarReading {
                                            : CountScale{limit, Minor, 0, limit / (Divisions * Minor)};
     }
     static BarReading from(const Result &result, DataStatus health,
-                           const RelativeReading *relative = nullptr, TemperatureAxis *axis = nullptr) {
+                           const RelativeReading *relative = nullptr, TemperatureAxis *axis = nullptr,
+                           const CurrentLoopSettings *currentLoop = nullptr) {
         BarReading bar;
-        bar.scale = rangeScale(result);
+        const bool loop = currentLoop && !result.peerRelative &&
+                          !(relative && relative->matches(result)) &&
+                          Functions::identify(result) == Function::MilliampsDc;
+        bar.loopPercent = loop;
+        bar.scale = loop ? CurrentLoopScale : rangeScale(result);
         bar.temperature = result.primary.quantity == Quantity::Temperature;
         bar.status = health == DataStatus::Ok ? result.primary.status : health;
         const bool delta = relative && relative->matches(result);
@@ -79,6 +90,12 @@ struct BarReading {
         }
         if (bar.status != DataStatus::Ok) return bar;
         if (!result.primary.valid()) { bar.status = DataStatus::Unsupported; return bar; }
+        if (loop) {
+            const double percent = currentLoop->fraction(result.primary.si * 1000.0) * 100.0;
+            if (!std::isfinite(percent)) { bar.status = DataStatus::Unsupported; return bar; }
+            bar.counts = int(std::lround(std::clamp(percent * 10.0, 0.0, double(full))));
+            return bar;
+        }
         double magnitude = result.rawMagnitude;
         bool negative = result.primary.si < 0;
         if (bar.scale == DiodeScale) { // The physical volts, whatever decimals the display uses.

@@ -32,9 +32,9 @@ lv_obj_t *FunctionIcon::create(lv_obj_t *parent) {
     }, LV_EVENT_DELETE, this);
     return object_;
 }
-void FunctionIcon::show(dmm::Function function, bool beeper, uint32_t color) {
-    if (function == function_ && beeper == beeper_ && color == color_) return;
-    function_ = function; beeper_ = beeper; color_ = color;
+void FunctionIcon::show(dmm::Function function, bool beeper, uint32_t color, bool loopZeroBased) {
+    if (function == function_ && beeper == beeper_ && color == color_ && loopZeroBased == loopZeroBased_) return;
+    function_ = function; beeper_ = beeper; color_ = color; loopZeroBased_ = loopZeroBased;
     if (object_) lv_obj_invalidate(object_);
 }
 void FunctionIcon::warning(bool shown) {
@@ -43,7 +43,7 @@ void FunctionIcon::warning(bool shown) {
     if (object_) lv_obj_invalidate(object_);
 }
 int FunctionIcon::sign() const {
-    return std::min(Width, FunctionSymbols::width(FunctionSymbols::of(function_, beeper_), Height, true));
+    return std::min(Width, FunctionSymbols::width(FunctionSymbols::of(function_, beeper_, loopZeroBased_), Height, true));
 }
 int FunctionIcon::ink() const { return sign() + (warning_ ? WarningGap + FunctionSymbols::dangerWidth(warningRows().height) : 0); }
 void FunctionIcon::draw(lv_event_t *event) {
@@ -51,7 +51,7 @@ void FunctionIcon::draw(lv_event_t *event) {
     lv_area_t area;
     lv_obj_get_coords(self.object_, &area);
     auto *layer = lv_event_get_layer(event);
-    FunctionSymbols::draw(layer, FunctionSymbols::of(self.function_, self.beeper_), area.x1, area.y1, Height, lv_color_hex(self.color_), true);
+    FunctionSymbols::draw(layer, FunctionSymbols::of(self.function_, self.beeper_, self.loopZeroBased_), area.x1, area.y1, Height, lv_color_hex(self.color_), true);
     if (!self.warning_) return;
     const auto rows = warningRows();
     FunctionSymbols::danger(layer, area.x1 + self.sign() + WarningGap, area.y1 + rows.top, rows.height);

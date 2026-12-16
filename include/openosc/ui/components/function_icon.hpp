@@ -8,10 +8,12 @@ namespace openosc::ui {
 // voltage (GitHub #327) the high-voltage sign follows it (FunctionSymbols::danger).
 class FunctionIcon {
 public:
-    static constexpr int Width = 56, Height = 26;
+    // Width: the widest sign, the 4-20 mA loop's "4-20mA" (GitHub #276).
+    static constexpr int Width = 80, Height = 26;
     static constexpr int WarningGap = 6; // Between the sign's ink and the high-voltage sign.
     lv_obj_t *create(lv_obj_t *parent);
-    void show(dmm::Function function, bool beeper, uint32_t color);
+    // loopZeroBased: the 4-20 mA loop on a 0-20 mA input span ("0-20mA").
+    void show(dmm::Function function, bool beeper, uint32_t color, bool loopZeroBased = false);
     void warning(bool shown);
     void visible(bool value) { if (object_) lv_obj_set_hidden(object_, !value); }
     void place(int x, int y) { if (object_) lv_obj_set_pos(object_, x, y); }
@@ -26,7 +28,7 @@ private:
     int sign() const; // The sign's own ink, at most Width.
     lv_obj_t *object_ = nullptr;
     dmm::Function function_ = dmm::Function::Unknown;
-    bool beeper_ = false, warning_ = false;
+    bool beeper_ = false, warning_ = false, loopZeroBased_ = false;
     uint32_t color_ = 0xffffff;
 };
 } // namespace openosc::ui

@@ -100,6 +100,7 @@ public:
     // any claim on records it has not read yet go.
     virtual void endSession() { releaseFrame(); }
     virtual const dmm::Result &meter() const = 0;
+    virtual dmm::Function meterFunction() const { return dmm::Functions::identify(meter()); }
     virtual DataStatus meterStatus() const = 0;
     virtual bool selectFunction(dmm::Function) = 0;
     virtual dmm::TemperatureSettings meterTemperature() const { return {}; }

@@ -6,7 +6,7 @@ class Terminals {
 public:
     static const char *forFunction(Function function) {
         if (function==Function::CurrentDc || function==Function::CurrentAc) return "COM+10A";
-        if (function==Function::MilliampsDc || function==Function::MilliampsAc) return "COM+mA";
+        if (function==Function::MilliampsDc || function==Function::MilliampsAc || function==Function::CurrentLoop) return "COM+mA";
         return function<Function::Unknown ? "COM+V" : "";
     }
 };

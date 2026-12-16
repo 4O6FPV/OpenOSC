@@ -51,6 +51,7 @@ PreferencesResult ApplicationController::applyDataPreferences() {
     if (result.generator) InstrumentState::capture(data_.generator().settings(),prefs_);
     result.meterRequested = data_.meterEnabled();
     data_.meter().configureTemperature(prefs_.meter.temperature, data_.nowUs());
+    data_.meter().configureCurrentLoop(prefs_.meter.currentLoop);
     if (result.meterRequested) {
         result.meter = data_.selectDmmFunction(dmm::Function(prefs_.meterFunction));
         meterRestore_.arm(result.meter);
@@ -331,6 +332,7 @@ bool ApplicationController::applyGenerator(const generator::Settings &settings, 
     case Panel::MeterAppearance: meterAppearanceKeys(keys, now); break;
     case Panel::MeterHold: meterHoldKeys(keys, now); break;
     case Panel::MeterVoltageWarning: meterVoltageWarningKeys(keys, now); break;
+    case Panel::MeterCurrentLoop: meterCurrentLoopKeys(keys, now); break;
     case Panel::MeterLog: meterLogKeys(keys, now); break;
     case Panel::Sessions: break; // onKeys hands it its keys (sessionKeys).
     case Panel::MeterLayout: meterLayoutKeys(keys, now); break;

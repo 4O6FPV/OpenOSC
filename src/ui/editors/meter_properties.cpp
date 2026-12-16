@@ -1,4 +1,5 @@
 #include "openosc/ui/editors/meter_properties.hpp"
+#include "openosc/ui/editors/meter_current_loop_properties.hpp"
 #include "openosc/ui/editors/meter_hold_properties.hpp"
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/i18n/text.hpp"
@@ -28,8 +29,8 @@ PropertyKind MeterProperties::kind(unsigned row) const {
     case F2Priority: return PropertyKind::Choice;
     case ColdJunction: return PropertyKind::Number;
     case ResetStatistics: return PropertyKind::Action;
-    case Appearance: case Layout: case Hold: case VoltageWarning: case SessionLog:
-        return PropertyKind::Page; // Own lists (MeterAppearance/MeterHold/MeterVoltageWarning/MeterLog/ArrangementProperties).
+    case Appearance: case Layout: case Hold: case VoltageWarning: case CurrentLoop: case SessionLog:
+        return PropertyKind::Page; // Own lists (MeterAppearance/MeterHold/MeterVoltageWarning/MeterCurrentLoop/MeterLog/ArrangementProperties).
     default: return PropertyKind::Toggle;
     }
 }
@@ -37,11 +38,12 @@ TextId MeterProperties::nameId(unsigned row) const {
     using T = TextId;
     static constexpr T names[] = {T::MeterRangeRow, T::AnalyzeDisplay, T::MeterBaseColors, T::MeterBaseDigits, T::SettingsAppearance, T::AnalyzeLayout,
                                   T::MeterStatistics, T::MeterBarGraph, T::MeterBarUnit, T::MeterRelative, T::HoldRow, T::VoltageWarningRow,
-                                  T::MeterResetStatistics,
+                                  T::CurrentLoopRow, T::MeterResetStatistics,
                                   T::MeterCsvLogging, T::MeterSessionLog, T::MeterThermocoupleType, T::MeterJunctionSource, T::MeterManualJunction,
                                   T::MeterTemperatureUnits, T::SettingsReadingDigitsSize, T::MeterRememberFunction, T::MeterF2Priority,
                                   T::MeterSerial, T::MeterDiodeTones};
     static_assert(sizeof names / sizeof *names == Count);
+    if (row == CurrentLoop && currentLoop_.zeroBased()) return T::CurrentLoopZeroRow;
     return row < Count ? names[row] : T::Count;
 }
 unsigned MeterProperties::options(unsigned row) const {
@@ -119,6 +121,7 @@ void MeterProperties::value(unsigned row, char *output, size_t capacity) const {
     else if (row == DiodeTones && diodeTones_ && tonesSilent_) i18n::copy(output, capacity, TextId::MeterTonesNoModule);
     else if (row == Hold) utf8::copy(output, capacity, MeterHoldProperties::modeName(hold_));
     else if (row == VoltageWarning) i18n::copy(output, capacity, warning_ ? TextId::On : TextId::Off);
+    else if (row == CurrentLoop) MeterCurrentLoopProperties::summary(currentLoop_, output, capacity);
     else if (row == SessionLog) utf8::copy(output, capacity, session_ ? "REC" : ""); // The recording mark, as on the status bar.
     else if (row == JunctionSource && temperature_.source != dmm::JunctionSource::Manual) {
         const char *source = tr(temperature_.source == dmm::JunctionSource::McuStartup ? TextId::JunctionStartup : TextId::JunctionLive);

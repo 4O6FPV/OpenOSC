@@ -25,7 +25,8 @@ class MeterBar {
 public:
     void create(lv_obj_t *parent);
     void update(const dmm::Result &, DataStatus, uint32_t accent,
-                const dmm::RelativeReading *relative = nullptr, dmm::TemperatureAxis *axis = nullptr);
+                const dmm::RelativeReading *relative = nullptr, dmm::TemperatureAxis *axis = nullptr,
+                const dmm::CurrentLoopSettings *currentLoop = nullptr); // The 4-20 mA loop's bar: null, off.
     void palette(const MeterPalette &palette); // Unlit segments, scale text, the face and the OL colour.
     void visible(bool value);                   // The analog dial replaces the bar.
     void top(int y);                            // Its rows from y (sign, segments, numbers); default Top.

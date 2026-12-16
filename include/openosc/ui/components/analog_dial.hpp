@@ -108,7 +108,7 @@ private:
     unsigned decimals_ = 256; // Nothing labelled yet.
     dmm::CountScale counts_ = dmm::BoardScale;
     // The supported counts and up to six decimal places fit within ten characters, including a sign.
-    char labels_[dmm::MaxScaleLabels][11]{}, legend_[16]{}, marking_[24]{}, dbm_[32]{};
+    char labels_[dmm::MaxScaleLabels][11]{}, legend_[16]{}, marking_[64]{}, dbm_[32]{};
     char mode_[12]{}, range_[48]{}, relative_[48]{};
     uint32_t modeColor_ = 0, rangeColor_ = 0, markingColor_ = 0xffffff;
     int markingY_ = MarkingY;

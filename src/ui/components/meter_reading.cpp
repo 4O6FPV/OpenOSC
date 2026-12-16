@@ -1,4 +1,5 @@
 #include "openosc/ui/components/meter_reading.hpp"
+#include "openosc/i18n/utf8.hpp"
 #include "openosc/ui/format/meter.hpp"
 #include <algorithm>
 #include <cstring>
@@ -11,6 +12,17 @@ int width(const lv_font_t *font, const char *text) {
     lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     return size.x;
 }
+bool covers(const lv_font_t *font, const char *text) {
+    for (const char *p = text; *p;) {
+        unsigned bytes = 0;
+        const uint32_t code = utf8::decode(p, bytes);
+        p += bytes;
+        if (code == '\n') continue;
+        lv_font_glyph_dsc_t glyph;
+        if (!lv_font_get_glyph_dsc(font, &glyph, code, 0) || !glyph.resolved_font) return false;
+    }
+    return true;
+}
 int sign(const lv_font_t *font, const char *magnitude) { return lv_font_get_glyph_width(font, '-', uint8_t(*magnitude)); }
 const char *magnitude(const char *text) { return MeterReading::negative(text) ? text + 1 : text; }
 } // namespace
@@ -21,6 +33,7 @@ bool MeterReading::fits(const char *text, int available, const lv_font_t *font) 
 const lv_font_t *MeterReading::font(const char *text, int available, const ReadingFonts &fonts, bool reserveSign) {
     for (unsigned i = 0; i < fonts.count; ++i) {
         const auto *face = fonts.fonts[i];
+        if (!covers(face, text)) continue;
         if (reserveSign ? fits(text, available, face) : width(face, text) <= available) return face;
     }
     return fonts.fonts[fonts.count - 1];

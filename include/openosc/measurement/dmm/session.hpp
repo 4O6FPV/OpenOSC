@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/measurement/dmm/charge.hpp"
+#include "openosc/measurement/dmm/current_loop.hpp"
 #include "openosc/measurement/dmm/display_prefix.hpp"
 #include "openosc/measurement/dmm/hold.hpp"
 #include "openosc/measurement/dmm/result.hpp"
@@ -169,6 +170,13 @@ public:
     }
     void configureTemperature(TemperatureSettings settings, uint64_t nowUs);
     void thermocouple(bool enabled, uint64_t nowUs);
+    // The selected view of the packet. Hardware commands always use Functions::identify directly.
+    Function functionOf(const Result &reading) const;
+    bool currentLoop() const { return currentLoop_; }
+    void currentLoop(bool enabled, uint64_t nowUs);
+    // The 4-20 mA loop's mapping (GitHub #276), for those that record the mapped value (the CSV log).
+    const CurrentLoopSettings &currentLoopSettings() const { return currentLoopSettings_; }
+    void configureCurrentLoop(const CurrentLoopSettings &settings) { if (settings.valid()) currentLoopSettings_ = settings; }
     // The newest packet that decoded, as received (SYST:DMM:PACK?); 0 bytes before the first.
     size_t packet(const uint8_t *&data) const { data = raw_; return rawBytes_; }
     // Main digits and SCPI: the manual HOLD's reading, else the Delayed/Stable/
@@ -295,7 +303,8 @@ private:
     Quantity trendQuantity_ = Quantity::Unknown; // The trend restarts on a quantity of its own.
     uint32_t sequence_ = 0;
     bool userHold_ = false, frozen_ = false, awaiting_ = false;
-    bool thermocouple_ = false;
+    bool thermocouple_ = false, currentLoop_ = false;
+    CurrentLoopSettings currentLoopSettings_;
     History *released_ = nullptr; // Lent memory to give back (releasedTrend).
     uint64_t liveAnchorUs_ = 0, trendAnchorUs_ = 0; // trendClock: the live and trend time of the last change.
     bool trendPaused_ = false, trendHoldSeen_ = false; // trendHoldSeen_: a manual HOLD since the last trendClock.

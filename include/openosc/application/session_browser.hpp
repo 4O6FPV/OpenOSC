@@ -13,7 +13,7 @@ namespace openosc {
 class SessionBrowser {
 public:
     static constexpr uint32_t SliceBytes = 8192; // A pass's share: about 2 ms of NOR reading and parsing.
-    explicit SessionBrowser(Filesystem &fs) : catalog_(fs) {}
+    explicit SessionBrowser(Filesystem &fs, dmm::LogFileKind kind = dmm::LogFileKind::Session) : catalog_(fs, kind) {}
     bool refresh(uint32_t excluded) { return catalog_.refresh(excluded); }
     const dmm::SessionCatalog &catalog() const { return catalog_; }
     dmm::SessionCatalog &catalog() { return catalog_; }
@@ -21,6 +21,9 @@ public:
     bool open();                // The selected session: its index pass starts. False: error().
     void close() { scan_.close(); viewing_ = false; }
     bool viewing() const { return viewing_; }
+    bool csv() const { return catalog_.csv(); }
+    bool moveReading(int delta);
+    bool atLastReading() const { return selectedReading_ + 1 == scan_.records(); }
     // The view's keys: false when nothing changed.
     bool zoom(int direction) { return change(navigator_.zoom(direction)); }
     bool pan(int direction) { return change(navigator_.pan(direction)); }
@@ -37,6 +40,7 @@ public:
     ui::SessionTrendView &view() { return view_; } // The trend's LVGL drawing, kept here (not in main()'s frame).
 
 private:
+    ui::ImageList readings() const;
     bool change(bool changed) { if (changed) pending_ = true; return changed; }
     dmm::SessionCatalog catalog_;
     dmm::SessionScan scan_;
@@ -44,8 +48,10 @@ private:
     ui::SessionTrendView view_;
     bool viewing_ = false, pending_ = false, windowed_ = false;
     unsigned shownProgress_ = ~0U;
+    uint32_t selectedReading_ = 0;
+    mutable char times_[dmm::CsvReadings::PageSize][24]{};
     char name_[dmm::SessionCatalog::NameBytes]{};
-    mutable char values_[dmm::SessionCatalog::PageSize][32]{}; // The page's and the status' texts (list(), trend()).
+    mutable char values_[dmm::SessionCatalog::PageSize][48]{}; // The page's and the status' texts (list(), trend()).
     mutable char status_[32]{};
 };
 } // namespace openosc

@@ -33,7 +33,7 @@ being idle.
 
 A session ends and its file is completed when any of these happens:
 
-- **Stop session** is selected (`end=manual` in the file);
+- **Stop session** is selected or **REL/POWER** is tapped on the DMM screen (`end=manual` in the file);
 - the duration is reached (`duration`);
 - another instrument is selected with MODE (`mode_change`);
 - the instrument is powered off or restarted (`shutdown`);
@@ -45,8 +45,32 @@ The file is written as `SESnnnnn.TMP`, synced to the storage once a minute, and 
 power is lost, or the shutdown runs out of time before the verification ends, the `.TMP` file stays with
 everything synced so far. The session list shows it as unfinished and opens it like any other.
 
-The per-packet **CSV logging** under **Measurement → Logging** (`DMMnnnnn.CSV`) is unchanged and independent:
-both can run at the same time.
+The per-packet **CSV logging** under **Measurement → Logging** writes `DMMnnnnn.CSV`.
+It can run alongside a session. Tap **REL/POWER** on the DMM screen during `REC` to stop
+and save both recordings. Use the individual controls under **Logging** to stop just one.
+Outside recording, a tap toggles REL. Holding the button powers off the instrument.
+
+## Viewing and deleting CSV logs
+
+Open **MENU → Measurement → Logging → DMM CSV logs**. The newest file number comes first.
+Select a file with Up or Down and press MENU, Right or F1. Each row shows the elapsed time
+from the first reading, the displayed reading and its unit. `H` marks a held reading and
+`R` marks a relative reading. The unit can change within one file.
+
+The viewer opens both the original ten-column logs and the extended logs with four
+[current-loop columns](DMM_CURRENT_LOOP.md#csv-logging). Loop rows show the recorded
+percentage alongside the current, even if you have changed the scale since recording.
+Session files (`SES`) store current in amperes. A loop session uses `function=milliamps_dc`
+and `function_exact=current_loop` so older viewers can read it as DC current.
+
+Use Up and Down for one reading, F1 and F2 or Left and Right for a page, and hold Left or
+Right for larger steps. F3 jumps to the last reading and back to the first. F4 returns to the list.
+
+In either **DMM CSV logs** or **Saved sessions**, F3 deletes the selected file and F2 clears
+the completed files of that type. Both ask for confirmation with **Cancel** selected.
+You can also clear each type under **Settings → Files & USB → Clear files**.
+Stop the corresponding recording first. Bulk deletion keeps unfinished `.TMP` files.
+Press F4 to stop deletion. Files already deleted stay deleted.
 
 ## Interval mode
 
@@ -175,7 +199,7 @@ The list shows the newest session first, with each session's mode and length or 
 | Up / Down | Select a session | Zoom in / out about the cursor |
 | MENU, Right or F1 | Open the session | — |
 | Left / Right | — | Move the cursor. Hold to move faster. Past an edge the view pans. |
-| F1 / F2 | — | Zoom in / out |
+| F1 / F2 | Open / clear completed sessions (asks first) | Zoom in / out |
 | F3 | Delete the session (asks first) | Show the whole session |
 | F4 | Return to Logging or Session log, depending on where you opened the list | Back to the list |
 | MODE | Tap for Scope, hold for the generator | Tap for Scope, hold for the generator |

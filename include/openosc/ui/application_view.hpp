@@ -129,7 +129,7 @@ public:
     // The saved DMM sessions (GitHub #144): their list, and one's trend in the menu box, titled with
     // its file, drawn by `view` (the caller's, outside this object). Built once (rebuild, or after
     // another menu) and then only redrawn; sessionsClosed() deletes its object before `view` goes.
-    void sessions(const ui::ImageList &list);
+    void sessions(const ui::ImageList &list, const char *title = nullptr);
     void awgFiles(const ui::ImageList &list); // GEN > Waveform > AWG file (docs/AWG.md).
     void captures(const ui::ImageList &list); // Settings > Files & USB > Waveforms (GitHub #186).
     void sessionTrend(const char *name, ui::SessionTrendView &view, const ui::SessionTrendData &data, bool rebuild = false);

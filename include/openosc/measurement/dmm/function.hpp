@@ -4,7 +4,7 @@
 
 namespace openosc::dmm {
 enum class Function : unsigned { VoltageDc, VoltageAc, Resistance, Continuity, Diode, Capacitance,
-    CurrentDc, CurrentAc, MillivoltsDc, MillivoltsAc, MilliampsDc, MilliampsAc, Temperature, Unknown };
+    CurrentDc, CurrentAc, MillivoltsDc, MillivoltsAc, MilliampsDc, MilliampsAc, Temperature, CurrentLoop, Unknown };
 class Functions {
 public:
     static Function identify(const Result &result);
@@ -24,16 +24,17 @@ public:
     static constexpr unsigned DbmReferenceOhms = 50;
     static bool voltageDbm(const Result &result, double &dbm);
     // The function has ranges the AUTO/RANGE key steps through (a Ranges table on both models): V, mV,
-    // A, mA (DC and AC), resistance, capacitance. Diode, continuity, temperature and Unknown
+    // A, mA (DC, AC and 4-20 mA loop), resistance, capacitance. Diode, continuity, temperature and Unknown
     // have none.
     static constexpr bool ranged(Function f) {
-        return f < Function::Temperature && f != Function::Continuity && f != Function::Diode;
+        return f == Function::CurrentLoop || (f < Function::Temperature && f != Function::Continuity && f != Function::Diode);
     }
     // The quantity a ranged function's reading is in (its unit's type, any prefix): Unknown for the others.
     static constexpr Quantity quantity(Function f) {
         switch (f) {
         case Function::VoltageDc: case Function::VoltageAc: case Function::MillivoltsDc: case Function::MillivoltsAc: return Quantity::Voltage;
-        case Function::CurrentDc: case Function::CurrentAc: case Function::MilliampsDc: case Function::MilliampsAc: return Quantity::Current;
+        case Function::CurrentDc: case Function::CurrentAc: case Function::MilliampsDc: case Function::MilliampsAc:
+        case Function::CurrentLoop: return Quantity::Current;
         case Function::Resistance: return Quantity::Resistance;
         case Function::Capacitance: return Quantity::Capacitance;
         default: return Quantity::Unknown;

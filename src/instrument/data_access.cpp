@@ -286,6 +286,7 @@ bool DataAccess::sendDmmGroup(dmm::CommandGroup group) {
     if (unsigned(group) >= 5 || !active_ || !meterEnabled() || watchdog_.off() ||
         !dmm_.pressGroup(group, meter_.latest(), Board::milliseconds(), dmmActivatedAtUs_)) return false;
     meter_.thermocouple(false, timeUs_);
+    meter_.currentLoop(false, timeUs_);
     meter_.reselect(); // No function is awaited: the packets show which one the key gave.
     return true;
 }
@@ -293,11 +294,14 @@ bool DataAccess::selectDmmFunction(dmm::Function function) { // Also while off: 
     // Held off (dmm::LinkWatchdog::OffMs): its deadline runs from the power-on.
     const uint32_t waitMs = dmmActivatedAtUs_ > timeUs_ ? uint32_t(std::min<uint64_t>((dmmActivatedAtUs_ - timeUs_) / 1000, dmm::FunctionSelector::PowerOnWaitMs)) : 0;
     const bool thermocouple = function == dmm::Function::Temperature;
-    const auto physical = thermocouple ? dmm::Function::MillivoltsDc : function;
+    const bool currentLoop = function == dmm::Function::CurrentLoop;
+    const auto physical = thermocouple ? dmm::Function::MillivoltsDc
+                        : currentLoop ? dmm::Function::MilliampsDc : function;
     if (!active_ || !meterEnabled() ||
         (thermocouple && !meter_.temperatureSettings().configured()) ||
         !dmm_.selectFunction(physical, meter_.latest(), Board::milliseconds() + waitMs, dmmActivatedAtUs_)) return false;
     meter_.thermocouple(thermocouple, timeUs_);
+    meter_.currentLoop(currentLoop, timeUs_);
     // Accepted (a refusal above changes nothing): the statistics period starts with this function.
     meter_.restart(function, timeUs_ + (uint64_t(dmm::FunctionSelector::DeadlineMs) + waitMs) * 1000);
     return true;
@@ -394,7 +398,7 @@ void DataAccess::beginShutdown() {
     session_.stop(timeUs_, dmm::LogEnd::Shutdown);
 }
 dmm::Function DataAccess::meterFunction() const {
-    return meter_.thermocouple() ? dmm::Function::Temperature : dmm::Functions::identify(meter_.latest());
+    return meter_.functionOf(meter_.latest());
 }
 bool DataAccess::startMeterSession(const dmm::LogSettings &settings) {
     if (!active_ || stopping_ || !meterEnabled()) return false;

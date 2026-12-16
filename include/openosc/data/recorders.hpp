@@ -55,7 +55,8 @@ public:
     enum class HeldPolicy { Exclude, IncludeWithFlag };
     explicit DmmCsvLogger(Filesystem &fs) : file_(fs) {}
     bool begin(uint64_t maximumBytes, HeldPolicy policy = HeldPolicy::Exclude);
-    bool append(const dmm::Result &result, bool userHold);
+    // `loop`: the 4-20 mA loop's mapping while that mode shows (Csv::dmm's loop_* columns), else null.
+    bool append(const dmm::Result &result, bool userHold, const dmm::CurrentLoopSettings *loop = nullptr);
     void finish() { finishing_ = active_; }
     void service();
     void cancel(bool keep = false);

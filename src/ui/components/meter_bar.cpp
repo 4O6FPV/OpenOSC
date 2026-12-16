@@ -132,8 +132,8 @@ void MeterBar::showTicks() {
         lv_obj_set_hidden(ticks_[i], !visible_ || i >= scale_.labels() || (caption && covered_[i]));
 }
 void MeterBar::update(const dmm::Result &result, DataStatus health, uint32_t accent,
-                      const dmm::RelativeReading *relative, dmm::TemperatureAxis *axis) {
-    const auto value = dmm::BarReading::from(result,health,relative,axis);
+                      const dmm::RelativeReading *relative, dmm::TemperatureAxis *axis, const dmm::CurrentLoopSettings *currentLoop) {
+    const auto value = dmm::BarReading::from(result,health,relative,axis,currentLoop);
     const bool over = value.status == DataStatus::Overload;
     const auto color = over ? overload_ : value.status == DataStatus::Ok ? accent : 0x64748b;
     const int magnitude = std::abs(value.counts);

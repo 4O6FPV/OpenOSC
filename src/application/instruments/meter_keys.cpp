@@ -21,6 +21,15 @@ void ApplicationController::releaseKeptTrend() {
     if (auto *released = data_.meter().releasedTrend()) lv_free(released);
 }
 void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
+    // REL shares POWER. During REC its tap stops both writers, including when both ran together.
+    // The normal poll loop commits the files. A hold still goes to powerOff in onKeys.
+    if ((keys & Keypad::Relative) && (data_.meterLogger().active() || data_.meterSession().active())) {
+        if (data_.meterLogger().active()) data_.meterLogger().finish();
+        if (data_.meterSession().recording()) data_.stopMeterSession();
+        view_.notify(Tooltip::Progress, tr(TextId::MsgFinishingFiles), now);
+        dataRefresh_ = true;
+        return;
+    }
     constexpr uint32_t FunctionKeys = Keypad::F1 | Keypad::F2 | Keypad::F3 | Keypad::F4;
     const auto &meter = data_.meter();
     const bool functionKey = keys & FunctionKeys;
@@ -111,15 +120,23 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         else if (next == F::Temperature) notifyJunctionWindow(now);
         return;
     }
+    if ((keys & Keypad::F4) && meter.latest().sequence && meter.latest().currentInput) {
+        auto next = F::MilliampsDc;
+        if (current == F::MilliampsDc) next = F::MilliampsAc;
+        else if (current == F::MilliampsAc) next = F::CurrentLoop;
+        if (!meterFunctionChosen(data_.selectDmmFunction(next), origin, now)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
+        return;
+    }
     if (!meterFunctionChosen(data_.sendDmmGroup(group), origin, now))
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
 }
-// The function the DMM reports now, as its screen tells it apart (Temperature for a thermocouple reading).
+// The function the DMM reports now, as its screen tells it apart (Temperature for a thermocouple reading,
+// CurrentLoop for the 4-20 mA overlay on mA DC).
 MeterFunctionPopup::Mode ApplicationController::meterMode() const {
     const auto &meter = data_.meter();
     const auto &latest = meter.latest();
     if (!latest.sequence) return {};
-    return {meter.thermocouple() ? dmm::Function::Temperature : dmm::Functions::identify(latest), dmm::Functions::vfc(latest)};
+    return {meter.functionOf(latest), dmm::Functions::vfc(latest)};
 }
 // An F1-F4 command: accepted, it waits for the function the DMM reports (GitHub #395), with the DMM's Adjustment
 // pop-ups on (GitHub #418).
@@ -149,7 +166,10 @@ void ApplicationController::serviceMeterFunctionPopup(uint32_t now) {
     if (!meterFunctionPopup_.confirm(data_.dmmSelectionStatus(), data_.dmmFunctionPending(), mode,
                                      data_.meter().latest().sequence, now)) return;
     char value[48];
-    std::snprintf(value, sizeof value, "%s%s", tr(MeterFunctions[unsigned(mode.function)].name), mode.vfc ? " VFC" : "");
+    const auto name = mode.function == dmm::Function::CurrentLoop
+        ? (prefs_.meter.currentLoop.zeroBased() ? TextId::CurrentLoopZeroRow : TextId::CurrentLoopRow)
+        : MeterFunctions[unsigned(mode.function)].name;
+    std::snprintf(value, sizeof value, "%s%s", tr(name), mode.vfc ? " VFC" : "");
     view_.showAdjustment(tr(TextId::MeterMeasurement), value, now);
 }
 // AUTO/RANGE qualified press (~50 ms): the factory's 20 20 (703S 08044274, 706S 08044BE4) opens the
@@ -193,7 +213,7 @@ ui::MeterProperties ApplicationController::meterProperties() const {
         prefs_.meter.readingFace(), prefs_.meter.shownPalette(), &activeTheme(), prefs_.meter.hold.mode)
         .barGraph(prefs_.meter.bar).barUnit(prefs_.meter.barUnit).temperature(prefs_.meter.temperature).mcuJunction(meter.mcuJunction())
         .session(session.recording(), session.recording() ? uint32_t(session.log().elapsedUs(data_.nowUs()) / 1000000) : 0)
-        .voltageWarning(prefs_.meter.voltageWarning.enabled).diodeTones(prefs_.meter.diodeTones)
+        .voltageWarning(prefs_.meter.voltageWarning.enabled).currentLoop(prefs_.meter.currentLoop).diodeTones(prefs_.meter.diodeTones)
         .readingLarge(prefs_.meter.largeReading).rememberFunction(prefs_.meterRememberFunction).f2Priority(prefs_.meter.f2Priority)
         .tonesSilent(diodeTonesSilent());
 }
@@ -236,9 +256,10 @@ void ApplicationController::meterPanelKeys(uint32_t keys, uint32_t now) {
             openMeterMenu(page);
             return;
         }
-        if (meterMenu_.entry(row) == ui::MeterMenu::SavedSessions) {
+        const auto entry = meterMenu_.entry(row);
+        if (entry == ui::MeterMenu::SavedSessions || entry == ui::MeterMenu::CsvFiles) {
             sessionsFromLogging_ = true;
-            openSessions(now);
+            openSessions(now, entry == ui::MeterMenu::CsvFiles ? dmm::LogFileKind::Csv : dmm::LogFileKind::Session);
             if (panel_ == Panel::Sessions) return;
             sessionsFromLogging_ = false; // Not opened (said): the page stays.
         }
@@ -252,6 +273,10 @@ void ApplicationController::meterPanelKeys(uint32_t keys, uint32_t now) {
         case Row::VoltageWarning:
             warningEditor_ = meterVoltageWarning();
             openPanel(Panel::MeterVoltageWarning, warningEditor_);
+            return;
+        case Row::CurrentLoop:
+            currentLoopEditor_ = meterCurrentLoop();
+            openPanel(Panel::MeterCurrentLoop, currentLoopEditor_);
             return;
         case Row::Appearance: // Customize: its own list, over the base the panel shows.
             appearanceEditor_ = meterAppearance();

@@ -225,8 +225,8 @@ bool AnalogDial::scale(unsigned decimals, const char *unit, dmm::CountScale coun
 }
 void AnalogDial::marking(const char *text, uint32_t color, const char *dbm) {
     if (!std::strcmp(text, marking_) && !std::strcmp(dbm, dbm_) && color == markingColor_) return;
-    std::snprintf(marking_, sizeof marking_, "%s", text);
-    std::snprintf(dbm_, sizeof dbm_, "%s", dbm);
+    utf8::copy(marking_, sizeof marking_, text);
+    utf8::copy(dbm_, sizeof dbm_, dbm);
     markingColor_ = color;
     if (shown()) lv_obj_invalidate(object_);
 }

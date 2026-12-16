@@ -11,8 +11,8 @@ constexpr uint8_t group(P page) { return uint8_t(MeterMenu::group(page)); }
 struct Layout { TextId title; const uint8_t *entries; uint8_t count; };
 // Each page's rows in their order; a page of the board's rows only shows those it has.
 constexpr uint8_t Root[] = {R::Range, R::Hold, R::Relative, R::Display, group(P::Logging), group(P::Statistics), group(P::Alerts),
-                            group(P::Temperature), group(P::Appearance), group(P::FunctionKeys)};
-constexpr uint8_t Logging[] = {R::SessionLog, R::Logging, MeterMenu::SavedSessions, R::SerialOutput};
+                            group(P::Temperature), R::CurrentLoop, group(P::Appearance), group(P::FunctionKeys)};
+constexpr uint8_t Logging[] = {R::SessionLog, R::Logging, MeterMenu::SavedSessions, MeterMenu::CsvFiles, R::SerialOutput};
 constexpr uint8_t Statistics[] = {R::Statistics, R::ResetStatistics};
 constexpr uint8_t Alerts[] = {R::VoltageWarning, R::DiodeTones};
 constexpr uint8_t Temperature[] = {R::ThermocoupleType, R::JunctionSource, R::ColdJunction, R::TemperatureUnit};
@@ -67,6 +67,7 @@ TextId MeterMenu::nameId(unsigned row) const {
     Page opened;
     if (opensGroup(row, opened)) return GroupNames[unsigned(opened)];
     if (shown == SavedSessions) return TextId::LogSavedSessions;
+    if (shown == CsvFiles) return TextId::LogCsvFiles;
     // Fields named for the group they are in: Appearance's own list, Statistics' switch.
     if (shown == R::Appearance) return TextId::MeterCustomize;
     if (shown == R::Statistics) return TextId::MeterShowStatistics;

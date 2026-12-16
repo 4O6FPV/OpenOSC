@@ -43,7 +43,19 @@ const char *Csv::quantity(Quantity value) {
         return "unknown";
     }
 }
-size_t Csv::dmm(const dmm::Result &result, bool hold, char *out, size_t capacity) {
+const char *Csv::loopState(dmm::LoopSpanState state) {
+    switch (state) {
+    case dmm::LoopSpanState::Open: return "open";
+    case dmm::LoopSpanState::FaultLow: return "fault_low";
+    case dmm::LoopSpanState::Below: return "low";
+    case dmm::LoopSpanState::InSpan: return "in_span";
+    case dmm::LoopSpanState::Above: return "high";
+    case dmm::LoopSpanState::FaultHigh: return "fault_high";
+    case dmm::LoopSpanState::Overload: return "overload";
+    default: return "";
+    }
+}
+size_t Csv::dmm(const dmm::Result &result, bool hold, char *out, size_t capacity, const dmm::CurrentLoopSettings *loop) {
     if (!out || !capacity)
         return 0;
     char unit[28], text[36], number[40]{};
@@ -55,10 +67,26 @@ size_t Csv::dmm(const dmm::Result &result, bool hold, char *out, size_t capacity
     char timestamp[24];
     if (!Decimal::integer(result.timestampUs, timestamp, sizeof timestamp))
         return 0;
-    const int n = std::snprintf(out, capacity, "%s,%lu,%u,%s,%s,%s,%s,%u,%u,%u\r\n", timestamp,
+    // The loop's columns at the screen's resolution (percent to 0.1, the value to the span's resolution),
+    // the unit quoted ("WC). An open loop (< 1.0 mA on 4-20 mA) has its state only: no value means anything there.
+    char loopPercent[40]{}, loopValue[40]{}, loopUnit[16]{};
+    const char *loopWord = "";
+    if (loop) {
+        const auto reading = dmm::CurrentLoop::evaluate(result, *loop);
+        loopWord = loopState(reading.state);
+        if (reading.valid() && !reading.open()) {
+            const char *unitText = dmm::CurrentLoop::unitText(*loop);
+            if (!dmm::CurrentLoop::formatPercentNumber(reading, loopPercent, sizeof loopPercent) ||
+                !dmm::CurrentLoop::formatNumber(reading, *loop, loopValue, sizeof loopValue) ||
+                (*unitText && !quote(unitText, sizeof loopUnit, loopUnit, sizeof loopUnit)))
+                return 0;
+        }
+    }
+    const int n = std::snprintf(out, capacity, "%s,%lu,%u,%s,%s,%s,%s,%u,%u,%u,%s,%s,%s,%s\r\n", timestamp,
                                 static_cast<unsigned long>(result.sequence), unsigned(result.primary.status),
                                 quantity(result.primary.quantity), number, unit, text,
-                                unsigned(result.packetHold), unsigned(hold), unsigned(result.peerRelative));
+                                unsigned(result.packetHold), unsigned(hold), unsigned(result.peerRelative),
+                                loopPercent, loopValue, loopUnit, loopWord);
     return n > 0 && size_t(n) < capacity ? size_t(n) : 0;
 }
 size_t Csv::scope(const scope::FrameView &frame, size_t index, char *out, size_t capacity) {

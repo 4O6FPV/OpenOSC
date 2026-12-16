@@ -39,7 +39,8 @@ enum class SettingsAction : uint8_t {
     F1Hold, F3Hold,    // Keys & tips > Scope shortcuts: what the fixed F1 and F3 holds do (read only).
     // Keys & tips > Key guide: each key tapped, then held, in KeyGuide's row order (read only).
     GuideF1, GuideF1Hold, GuideF2, GuideF2Hold, GuideF3, GuideF3Hold, GuideF4, GuideF4Hold, GuideMode, GuideModeHold,
-    GuideMenu, GuideMenuHold, GuideHold, GuideHoldHold, GuideRel, GuideRelHold, GuideAuto, GuideAutoHold
+    GuideMenu, GuideMenuHold, GuideHold, GuideHoldHold, GuideRel, GuideRelHold, GuideAuto, GuideAutoHold,
+    ClearCsvLogs, ClearSessions
 };
 struct SettingsEntry {
     TextId name;

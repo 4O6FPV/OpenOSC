@@ -11,8 +11,9 @@ namespace openosc::ui {
 class FunctionSymbols {
 public:
     enum class Symbol : uint8_t { VoltsDc, VoltsAc, MillivoltsDc, MillivoltsAc, AmpsDc, AmpsAc, MilliampsDc, MilliampsAc,
-                                  Ohm, Continuity, Diode, DiodeBeeper, Capacitor, Temperature, Unknown };
-    static Symbol of(dmm::Function function, bool beeper);
+                                  Ohm, Continuity, Diode, DiodeBeeper, Capacitor, Temperature, CurrentLoop, CurrentLoopZero, Unknown };
+    // zeroBased: the 4-20 mA loop on a 0-20 mA input span (CurrentLoopZero, "0-20mA" on the function row).
+    static Symbol of(dmm::Function function, bool beeper, bool zeroBased = false);
     // bare: beside the unit (the function row), only what the unit doesn't say: "DC"/"AC", a resistor for Ω.
     static int width(Symbol symbol, int height, bool bare = false);
     static void draw(lv_layer_t *layer, Symbol symbol, int x, int y, int height, lv_color_t color, bool bare = false);

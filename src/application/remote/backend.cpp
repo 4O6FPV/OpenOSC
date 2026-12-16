@@ -153,6 +153,10 @@ const dmm::Result &InstrumentBackend::meter() const {
     reading_.peerRelative = reading_.peerRelative || session.relative().active();
     return reading_;
 }
+dmm::Function InstrumentBackend::meterFunction() const {
+    const auto &session = application_.data_.meter();
+    return session.functionOf(session.displayed());
+}
 DataStatus InstrumentBackend::meterStatus() const { return application_.data_.meter().status(application_.data_.nowUs(),2000000); }
 bool InstrumentBackend::selectFunction(dmm::Function f) {
     return !application_.data_.meter().functionLockedByHold() &&
@@ -320,6 +324,7 @@ int InstrumentBackend::fileOpen(const char *path, uint32_t &bytes) {
         return found == FR_OK || found == FR_NO_FILE || found == FR_NO_PATH ? -256 : found == FR_INVALID_NAME ? -257 : -250; // As MMEM:CAT? lists.
     const bool screenshot = shots && screenshot::ImageCatalog::supportedName(info.fname);
     if (screenshot && application_.images_.clearing()) return -221;
+    if (application_.logsClearing() && !strncasecmp(path, storage::Layout::Logs, std::strlen(storage::Layout::Logs))) return -221;
     // A waveform export (GitHub #186): none is opened while Clear waveforms runs.
     const bool capture = !std::strncmp(path, CaptureFiles::Directory, std::strlen(CaptureFiles::Directory)) &&
                          CaptureFiles::supportedName(info.fname);

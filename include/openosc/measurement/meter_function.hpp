@@ -11,7 +11,8 @@ inline constexpr MeterFunctionInfo MeterFunctions[] = {
     {"current_dc", i18n::TextId::FunctionCurrentDc, "A"}, {"current_ac", i18n::TextId::FunctionCurrentAc, "A"},
     {"millivolts_dc", i18n::TextId::FunctionMillivoltsDc, "mV"}, {"millivolts_ac", i18n::TextId::FunctionMillivoltsAc, "mV"},
     {"milliamps_dc", i18n::TextId::FunctionMilliampsDc, "mA"}, {"milliamps_ac", i18n::TextId::FunctionMilliampsAc, "mA"},
-    {"temperature_k", i18n::TextId::FunctionThermocouple, "degC"}
+    {"temperature_k", i18n::TextId::FunctionThermocouple, "degC"},
+    {"current_loop", i18n::TextId::FunctionCurrentLoop, "mA"}
 };
 inline constexpr unsigned MeterFunctionCount = sizeof MeterFunctions / sizeof *MeterFunctions;
 }

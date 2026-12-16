@@ -68,10 +68,12 @@ public:
     // estimate from the displayed AC voltage in this screen's current measurement state.
     void update(const dmm::Result &result, const dmm::Statistics *statistics, uint32_t accent,
                 double reference = 0, bool relative = false, bool peerRelative = false, const char *charge = nullptr,
-                const char *primaryUnit = nullptr, const dmm::Result *gauge = nullptr, bool showDbm = false);
+                const char *primaryUnit = nullptr, const dmm::Result *gauge = nullptr, bool showDbm = false,
+                const char *secondaryRight = nullptr);
     void bar(const dmm::Result &result, DataStatus status, uint32_t accent,
-             const dmm::RelativeReading *relative = nullptr, dmm::TemperatureAxis *axis = nullptr) {
-        bar_.update(result, status, accent, relative, axis);
+             const dmm::RelativeReading *relative = nullptr, dmm::TemperatureAxis *axis = nullptr,
+             const dmm::CurrentLoopSettings *currentLoop = nullptr) {
+        bar_.update(result, status, accent, relative, axis, currentLoop);
     }
     // MIN, MAX, AVG (tests).
     lv_obj_t *statistic(unsigned column) const { return values_[column]; }

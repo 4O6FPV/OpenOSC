@@ -82,7 +82,7 @@ Function LogContext::family(Function f) {
     switch (f) {
     case Function::MillivoltsDc: return Function::VoltageDc;
     case Function::MillivoltsAc: return Function::VoltageAc;
-    case Function::MilliampsDc: return Function::CurrentDc;
+    case Function::MilliampsDc: case Function::CurrentLoop: return Function::CurrentDc;
     case Function::MilliampsAc: return Function::CurrentAc;
     default: return f;
     }
@@ -101,6 +101,7 @@ bool LogContext::of(const Result &result, Function function, LogContext &out, Th
 }
 bool LogContext::same(const Result &r, Function f, ThermocoupleType t) const {
     if (function == Function::Temperature || f == Function::Temperature) return f == function && t == thermocouple;
+    if (function == Function::CurrentLoop || f == Function::CurrentLoop) return f == function;
     if (f != Function::Unknown) return family(f) == family(function);
     return kind != Kind::Unknown && functionKind(r.kind) == kind && r.currentInput == current;
 }
@@ -330,7 +331,10 @@ size_t SessionCsv::metadata(const LogSettings &s, const LogContext &c, const cha
     w.text(",duration_s="); w.unsignedNumber(s.durationS());
     w.text(",threshold_pct="); w.unsignedNumber(s.thresholdPermille() / 10); w.character('.'); w.unsignedNumber(s.thresholdPermille() % 10);
     w.text(",floor_counts="); w.unsignedNumber(LogSettings::FloorCounts);
-    w.text("\r\n# function="); w.text(MeterFunctions[unsigned(c.function)].key);
+    // A loop session records amperes. Older viewers can display it as a DC mA session.
+    const bool loop = c.function == Function::CurrentLoop;
+    w.text("\r\n# function="); w.text(MeterFunctions[unsigned(loop ? Function::MilliampsDc : c.function)].key);
+    if (loop) { w.text(",function_exact="); w.text(MeterFunctions[unsigned(c.function)].key); }
     w.text(",quantity="); w.text(Csv::quantity(c.quantity));
     w.text(",unit="); w.text(LogContext::siUnit(c.quantity));
     w.text(",dmm_relative="); w.unsignedNumber(c.peerRelative);
@@ -474,6 +478,9 @@ void SessionParser::comment(const char *line, size_t length, SessionInfo &info) 
         else if (is("function")) {
             Function f;
             if (functionFromKey(v, valueLength, f)) { info.context.function = f; info.context.quantity = LogContext::quantityOf(f); }
+        } else if (is("function_exact") && info.context.function == Function::MilliampsDc) {
+            Function f;
+            if (functionFromKey(v, valueLength, f) && f == Function::CurrentLoop) info.context.function = f;
         } else if (is("thermocouple") && valueLength == 1) {
             for (unsigned i = 0; i < unsigned(ThermocoupleType::Count); ++i) {
                 const auto type = ThermocoupleType(i);
