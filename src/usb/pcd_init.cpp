@@ -4,10 +4,13 @@
 
 extern "C" void HAL_PCD_MspInit(PCD_HandleTypeDef* handle) {
 #ifndef OPENOSC_APPLICATION
-    RCC_PeriphCLKInitTypeDef clock{};
-    clock.PeriphClockSelection = RCC_PERIPHCLK_USB;
-    clock.UsbClockSelection = RCC_USBCLKSOURCE_HSI48;
-    if (HAL_RCCEx_PeriphCLKConfig(&clock) != HAL_OK) return;
+    // Display::initialize() already locked PLL3Q to 48 MHz from the 25 MHz crystal.
+    // Only touch the USB kernel clock mux (HAL_RCCEx_PeriphCLKConfig would reprogram PLL3).
+    if (__HAL_RCC_GET_FLAG(RCC_FLAG_PLL3RDY)) {
+        __HAL_RCC_USB_CONFIG(RCC_USBCLKSOURCE_PLL3);
+    } else {
+        __HAL_RCC_USB_CONFIG(RCC_USBCLKSOURCE_HSI48);
+    }
 #endif
     HAL_PWREx_EnableUSBVoltageDetector();
     __HAL_RCC_USB1_OTG_HS_CLK_ENABLE();
