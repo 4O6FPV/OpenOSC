@@ -1504,6 +1504,8 @@
         "decoder_word_start": "Woordstart",
         "decoder_pause": "Pauze",
         "decoder_start_point": "Startpunt",
+        "decoder_swd_turnaround": "Wisselcycli",
+        "decoder_swd_data_phase": "Data bij WAIT/FAULT",
         "decoder_checksum": "Controlesom",
         "decoder_id_length": "Lengte van ID",
         "decoder_id_bytes": "ID {id} bytes",

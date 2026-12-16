@@ -1448,6 +1448,8 @@
         "decoder_word_start": "字起点",
         "decoder_pause": "停顿",
         "decoder_start_point": "起始点",
+        "decoder_swd_turnaround": "换向周期",
+        "decoder_swd_data_phase": "WAIT/FAULT 数据",
         "decoder_checksum": "校验和",
         "decoder_id_length": "按 ID 长度",
         "decoder_id_bytes": "ID {id} 字节数",

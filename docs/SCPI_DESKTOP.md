@@ -567,6 +567,31 @@ read `ack` or `no_response` in `ack`. `DEC:UART:SOUR` chooses MDC's channel.
 MDIO uses the other channel. Frames carry `?` until the decoder sees a full
 32-bit preamble. Clause 45 fields are displayed by position.
 
+Select `DEC:PROT SWD` for passive Arm Serial Wire Debug decoding. The decoder
+only reads the captured signals. It never drives the bus. Select SWCLK with
+`DEC:UART:SOUR CHAN1` or `CHAN2` and connect SWDIO to the other channel. In the
+decoder menu, open the protocol settings to select SWCLK, turnaround cycles
+and the extra data phase. Match the [probe settings](https://arm-software.github.io/CMSIS-DAP/latest/group__DAP__SWD__Configure.html)
+if overrun detection is active. The default is one turnaround clock and no
+extra data on WAIT or FAULT.
+
+The table shows the debug port (DP) or access port (AP), register offset,
+direction, ACK and a 32-bit word for complete transfers with an OK response.
+Detail shows the raw request, channel assignments, turnaround length and parity.
+Read data is the actual word on the wire, including posted AP read responses.
+For reliable alignment, include the line reset in the capture. When a record
+starts inside a transfer, the decoder searches for a valid request and ACK.
+It reports malformed or partial request headers only at known transfer boundaries.
+
+CSV uses `swd_frame` for a complete request and `swd_fragment` for a request
+cut short. The five-bit `id_hex` packs the port in bit 4 (0 for DP, 1 for AP)
+and the byte offset in bits 3–0. For example, `1C` means AP offset 0x0C.
+`rw` is R or W. A complete ACK fills `ack` with `ack`, `wait`, `fault`, `protocol`
+or `invalid`. A partial ACK leaves the field empty. `data_hex` lists the low
+16-bit word first. In `aux_hex`, bits 23–16 hold the request byte, 15–8 count
+captured bits excluding turnaround, 4–3 encode turnaround cycles minus one,
+and 2–0 hold the raw ACK bits.
+
 The single-ended serial and motor-signal decoders report these CSV events.
 
 | Protocol | Event kinds | Frame fields |
@@ -601,6 +626,26 @@ checked on the replies to `aRC` and `aIMC` and on the `aD` replies after `aMC`,
 matching CRC shows `ok`, and one that ends in three CRC characters that do not
 match shows `N/C`.
 
+SMBus reports `SMBUS` and the CSV protocol name `smbus`. It reads the same lines
+and writes the same `i2c_transaction` events as I2C, one for each START or Sr
+segment. Detail names the SMBus message that a segment is part of, such as
+Send Byte, Write Word, Read Word, Block Read or Process Call. A write that ends
+in Sr is the command of the read after it. Words are shown low byte first.
+`DEC:SMB:PEC` sets the PEC, the CRC-8 that covers the whole message from its
+START, the address bytes included:
+
+- `OFF`: every byte is data.
+- `ON` checks the last byte of eligible transfers. A mismatch shows `PEC`.
+  An incomplete message or a 10-bit address cannot be verified.
+- `AUTO` (default): the last byte is taken as the PEC only when it matches. A
+  message without a PEC is still read as one about 1 time in 256.
+
+Quick Command and Host Notify carry no PEC, as defined in the
+[SMBus specification](https://www.smbus.org/specs/SMBus_3_3_1_20241020.pdf).
+A message with a PEC has `crc8_smbus` in `crc_model`, the result in `crc_state`
+and the received PEC in `crc_received`.
+SCL held low for longer than 25 ms (tTIMEOUT) inside a transaction shows `TIM`.
+
 A `DEC:RES?` status of `ac_coupled` means a required DC-coupled input for RS-485,
 DMX512 or Modbus RTU is AC coupled.
 
@@ -615,7 +660,7 @@ was being edited on the instrument at that moment, the edit is discarded.
 
 | Command | Result |
 | --- | --- |
-| `DEC:PROT <name>` | Select a protocol and switch the decoder on. The names are `UART`, `I2C`, `SPI`, `LIN`, `CAN`, `CANFD`, `RS232`, `RS485`, `DMX512`, `ONEWIRE`, `MODBUS`, `WS2812`, `IR`, `MDIO`, `MAVLINK`, `SBUS`, `CRSF`, `DSHOT`, `DCF77`, `SDI12`. |
+| `DEC:PROT <name>` | Select a protocol and switch the decoder on. The names are `UART`, `I2C`, `SPI`, `LIN`, `CAN`, `CANFD`, `RS232`, `RS485`, `DMX512`, `ONEWIRE`, `MODBUS`, `WS2812`, `IR`, `MDIO`, `MAVLINK`, `SBUS`, `CRSF`, `DSHOT`, `DCF77`, `SDI12`, `SMBUS`, `SWD`. |
 | `DEC:PROT OFF` | Switch the decoder off. The protocol and all of its settings are kept. |
 | `DEC:STAT ON\|OFF` | Switch the decoder on with the protocol it last used, or off. `1` and `0` also work. |
 | `DEC:STAT?` | `1` while the decoder is on, `0` while it is off. |
@@ -643,17 +688,20 @@ and keywords are case-insensitive, in their short or long form.
 | `DEC:UART:BITO LSBF\|MSBF` | bit order | `LSBF` | UART, RS-232, RS-485 |
 | `DEC:UART:POL NORM\|INV` | idle high, idle low | `NORM` | UART, MAVLink, CRSF |
 | `DEC:UART:FORM HEX\|ASC` | on-screen byte display format | `HEX` | UART, RS-232, RS-485 |
-| `DEC:UART:SOUR CHAN1\|CHAN2` | shared single-ended input channel | `CHAN1` | UART, RS-232, LIN, 1-Wire, WS2812, IR remote (NEC, RC-5, RC-6), RS-485, DMX512 and Modbus RTU receiver mode; MDIO (MDC channel); MAVLink, SBUS, CRSF, DShot, DCF77, SDI-12 |
+| `DEC:UART:SOUR CHAN1\|CHAN2` | shared single-ended input channel | `CHAN1` | UART, RS-232, LIN, 1-Wire, WS2812, IR remote (NEC, RC-5, RC-6), RS-485, DMX512 and Modbus RTU receiver mode; MDIO (MDC channel), SWD (SWCLK channel); MAVLink, SBUS, CRSF, DShot, DCF77, SDI-12 |
+| `DEC:SWD:TURN 1..4` | SWCLK cycles per turnaround | `1` | SWD |
+| `DEC:SWD:DATA OFF\|ON` | Extra data phase on WAIT or FAULT | `OFF` | SWD |
 | `DEC:SBUS:POL NORM\|INV` | idle high, idle low | `INV` | SBUS |
 | `DEC:DSHOT:MODE NORM\|BID` | unidirectional, bidirectional | `NORM` | DShot |
 | `DEC:DCF77:POL NORM\|INV` | idle high (active-low), idle low (active-high) | `NORM` | DCF77 |
 | `DEC:DCF77:MODE BASE\|AM` | baseband pulses, or 77.5 kHz AM/OOK carrier envelope | `BASE` | DCF77 |
 | `DEC:SDI12:POL NORM\|INV` | idle high, idle low | `INV` | SDI-12 |
+| `DEC:SMB:PEC OFF\|ON\|AUTO` | SMBus PEC: none, always, when it matches | `AUTO` | SMBus |
 | `DEC:RS232:THR <V>` | −25 to 25 V | 0 V | RS-232 |
 | `DEC:RS485:SOUR DIFF\|CHAN1\|CHAN2` | CH1 − CH2, or a receiver's RO output on one channel | `DIFF` | RS-485, DMX512, Modbus RTU |
 | `DEC:RS485:POL NORM\|INV` | idle high, idle low | `NORM` | RS-485, DMX512, Modbus RTU |
 | `DEC:RS485:THR <V>` | −400 to 400 V on CH1 − CH2 | 0 V | RS-485, DMX512, Modbus RTU |
-| `DEC:I2C:SDA CHAN1\|CHAN2` | SDA channel, with SCL on the other channel | `CHAN1` | I2C |
+| `DEC:I2C:SDA CHAN1\|CHAN2` | SDA channel, with SCL on the other channel | `CHAN1` | I2C, SMBus |
 | `DEC:SPI:SCLK CHAN1\|CHAN2` | clock channel, with data on the other channel | `CHAN2` | SPI |
 | `DEC:SPI:MODE <n>` | 0 to 3 | 0 | SPI |
 | `DEC:SPI:BITS <n>` | 4 to 16 bits a word | 8 | SPI |

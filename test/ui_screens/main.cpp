@@ -967,6 +967,12 @@ int main(int argc, char **argv) {
         uartPanel.protocol = decoding::Protocol::Uart;
         uartPanel.enabled = true;
         using DecoderPage = ui::DecoderProperties::Page;
+        auto swdPanel = uartPanel;
+        swdPanel.protocol = decoding::Protocol::Swd;
+        swdPanel.channel = 1;
+        panel("decoder-swd", ui::DecoderProperties(swdPanel));
+        panel("decoder-swd-options", ui::DecoderProperties(swdPanel, DecoderPage::Protocol));
+        panel("decoder-swd-thresholds", ui::DecoderProperties(swdPanel, DecoderPage::Thresholds));
         panel("decoder-uart", ui::DecoderProperties(uartPanel));
         panel("decoder-uart-options", ui::DecoderProperties(uartPanel, DecoderPage::Protocol));
         panel("decoder-thresholds", ui::DecoderProperties(uartPanel, DecoderPage::Thresholds));

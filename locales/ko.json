@@ -1393,6 +1393,8 @@
     "decoder_word_start": "워드 시작",
     "decoder_pause": "멈춤",
     "decoder_start_point": "시작 점",
+    "decoder_swd_turnaround": "방향 전환 주기",
+    "decoder_swd_data_phase": "WAIT/FAULT 데이터",
     "decoder_checksum": "체크섬",
     "decoder_id_length": "ID 길이",
     "decoder_id_bytes": "ID {id} 바이트",

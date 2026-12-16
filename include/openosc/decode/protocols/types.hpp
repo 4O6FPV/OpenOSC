@@ -53,9 +53,12 @@ enum Kind : uint8_t {
     // Families 1..15 occupy high nibbles 0x10..0xF7; 0xF8..0xFF extends past the 4-bit nibble limit.
     Dcf77Frame = 0xF8,   // Synchronized DCF77 minute (bits 0..58): decoded time/date (field), status/count (aux), raw bits payload.
     Dcf77Fragment = 0xF9, // Pulses before the first 2 s minute-sync gap (Cut) or invalid runs.
+    SwdFrame = 0xFA,     // SWD request (field), ACK and bit count (aux), two 16-bit words for data.
+    SwdFragment = 0xFB,  // SWD request cut by the end of the capture.
 };
 constexpr unsigned protocolOf(uint8_t kind) {
     if (kind == Dcf77Frame || kind == Dcf77Fragment) return 16u;
+    if (kind == SwdFrame || kind == SwdFragment) return 17u;
     return unsigned(kind >> 4);
 }
 // DecodeEvent::flags above the base ones (Open 0, Cut 1, Continued 2, Glitch 3). One bit may name a

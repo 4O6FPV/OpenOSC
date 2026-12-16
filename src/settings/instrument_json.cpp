@@ -199,6 +199,7 @@ constexpr const char *stops[] = {"1", "1.5", "2"}, *aligns[] = {"gap", "manual"}
 constexpr const char *canSources[] = {"rxd_ch1", "rxd_ch2", "difference"};
 static_assert(sizeof canSources / sizeof *canSources == unsigned(decoding::CanSource::Count), "a key per CAN source");
 constexpr const char *rs485Sources[] = {"diff", "ro"};
+constexpr const char *smbusPecs[] = {"off", "on", "auto"}; // Settings::smbusPec.
 static_assert(sizeof rs485Sources / sizeof *rs485Sources == unsigned(decoding::Rs485Source::Count), "a key per RS-485 source");
 template<class T> bool small(JsonObjectConst object, const char *name, T &value) { // A uint8_t/uint16_t field.
     uint32_t v = value;
@@ -263,7 +264,8 @@ bool protocolsOf(JsonObjectConst object, decoding::Settings &d) {
            small(can, "data_sample_point", d.can.dataSamplePointPermille) && rs485Of(object, d.rs485) &&
            flag(object, "sbus_normal", d.sbusNormal) && flag(object, "dshot_bidirectional", d.dshotBidirectional) &&
            flag(object, "dcf77_inverted", d.dcf77Inverted) && flag(object, "dcf77_carrier", d.dcf77Carrier) &&
-           flag(object, "sdi12_normal", d.sdi12Normal);
+           flag(object, "sdi12_normal", d.sdi12Normal) && named(object, "smbus_pec", d.smbusPec, smbusPecs) &&
+           small(object, "swd_turnaround", d.swdTurnaround) && flag(object, "swd_data_phase", d.swdDataPhase);
 }
 void decoder(JsonObjectConst object, decoding::Settings &output) {
     using decoding::Protocols;
@@ -271,7 +273,7 @@ void decoder(JsonObjectConst object, decoding::Settings &output) {
     uint32_t protocol = uint32_t(d.protocol), view = uint32_t(d.view), update = uint32_t(d.update);
     // A file from before the Auto hysteresis with its hysteresis_mv: that value stays in force (Manual).
     uint32_t hysteresis = uint32_t(object.containsKey("hysteresis_mv") ? decoding::Hysteresis::Manual : d.hysteresis);
-    static constexpr const char *protocols[] = {"off", "uart", "i2c", "spi", "lin", "can", "rs232", "rs485", "dmx512", "onewire", "modbus", "ws2812", "ir", "mdio", "mavlink", "sbus", "crsf", "dshot", "dcf77", "sdi12"};
+    static constexpr const char *protocols[] = {"off", "uart", "i2c", "spi", "lin", "can", "rs232", "rs485", "dmx512", "onewire", "modbus", "ws2812", "ir", "mdio", "mavlink", "sbus", "crsf", "dshot", "dcf77", "sdi12", "smbus", "swd"};
     static constexpr const char *views[] = {"annotations", "split", "table"}, *updates[] = {"complete", "live"};
     static constexpr const char *hysteresisModes[] = {"auto", "manual"};
     static_assert(sizeof hysteresisModes / sizeof *hysteresisModes == unsigned(decoding::Hysteresis::Count));
@@ -325,6 +327,9 @@ void encodeDecoder(JsonObject scope, const decoding::Settings &d) {
     if (d.dcf77Inverted) object["dcf77_inverted"] = true;
     if (d.dcf77Carrier) object["dcf77_carrier"] = true;
     if (d.sdi12Normal) object["sdi12_normal"] = true;
+    if (d.swdTurnaround != decoding::Settings().swdTurnaround) object["swd_turnaround"] = d.swdTurnaround;
+    if (d.swdDataPhase) object["swd_data_phase"] = true;
+    if (d.smbusPec != decoding::Settings().smbusPec) object["smbus_pec"] = smbusPecs[d.smbusPec % 3u];
     if (d.rs485 == decoding::Rs485Settings()) return; // Written only once changed: the file's budget.
     auto rs485 = object.createNestedArray("rs485");
     rs485.add(d.rs485.thresholdMv); rs485.add(rs485Sources[unsigned(d.rs485.source)]); rs485.add(bool(d.rs485.inverted));

@@ -1534,6 +1534,8 @@
         "decoder_word_start": "Start słowa",
         "decoder_pause": "Przerwa",
         "decoder_start_point": "Punkt startu",
+        "decoder_swd_turnaround": "Cykle zmiany",
+        "decoder_swd_data_phase": "Dane WAIT/FAULT",
         "decoder_checksum": "Suma kontrolna",
         "decoder_id_length": "Długość ID",
         "decoder_id_bytes": "Bajty ID {id}",

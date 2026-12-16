@@ -1634,6 +1634,8 @@
         "decoder_word_start": "Začiatok slova",
         "decoder_pause": "Pauza",
         "decoder_start_point": "Počiatočný bod",
+        "decoder_swd_turnaround": "Cykly zmeny",
+        "decoder_swd_data_phase": "Dáta WAIT/FAULT",
         "decoder_checksum": "Kontrolný súčet",
         "decoder_id_length": "Dĺžka ID",
         "decoder_id_bytes": "Bajty ID {id}",

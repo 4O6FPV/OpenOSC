@@ -1274,6 +1274,8 @@
         "decoder_bit_rate": {
             "full": "نرخ بیت"
         },
+        "decoder_swd_turnaround": "چرخه تغییر جهت",
+        "decoder_swd_data_phase": "داده WAIT/FAULT",
         "decoder_checksum": {
             "full": "جمع کنترلی"
         },

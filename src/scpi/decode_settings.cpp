@@ -38,6 +38,8 @@ constexpr const char *CanSources[] = {"CHANnel1", "CHANnel2", "DIFFerential", nu
 constexpr const char *Checksums[] = {"CLASsic", "ENHanced", nullptr};
 constexpr const char *WordStarts[] = {"PAUSe", "MANual", nullptr};
 constexpr const char *HysteresisModes[] = {"AUTO", "MANual", nullptr};
+constexpr const char *DataPhases[] = {"OFF", "ON", nullptr};
+constexpr const char *SmbusPecs[] = {"OFF", "ON", "AUTO", nullptr}; // Settings::smbusPec.
 constexpr int64_t Mv = Protocols::ThresholdLimitMv;
 constexpr Node Nodes[] = {
     {"DECode:THReshold:CHANnel1", Kind::Millivolts, nullptr, -Mv, Mv,
@@ -73,6 +75,12 @@ constexpr Node Nodes[] = {
      [](const Settings &s) -> int64_t { return s.dcf77Carrier; }, [](Settings &s, int64_t v) { s.dcf77Carrier = uint8_t(v); }},
     {"DECode:SDI12:POLarity", Kind::Choice, Polarities, 0, 1,
      [](const Settings &s) -> int64_t { return !s.sdi12Normal; }, [](Settings &s, int64_t v) { s.sdi12Normal = !v; }},
+    {"DECode:SMBus:PEC", Kind::Choice, SmbusPecs, 0, 2,
+     [](const Settings &s) -> int64_t { return s.smbusPec; }, [](Settings &s, int64_t v) { s.smbusPec = uint8_t(v); }},
+    {"DECode:SWD:TURNaround", Kind::Integer, nullptr, 1, 4,
+     [](const Settings &s) -> int64_t { return s.swdTurnaround; }, [](Settings &s, int64_t v) { s.swdTurnaround = uint8_t(v); }},
+    {"DECode:SWD:DATAphase", Kind::Choice, DataPhases, 0, 1,
+     [](const Settings &s) -> int64_t { return s.swdDataPhase; }, [](Settings &s, int64_t v) { s.swdDataPhase = uint8_t(v); }},
     // The shared single-ended input channel (Settings::channel).
     {"DECode:UART:SOURce", Kind::Choice, Channels, 0, 1,
      [](const Settings &s) -> int64_t { return s.channel; }, [](Settings &s, int64_t v) { s.channel = uint8_t(v); }},
@@ -176,7 +184,7 @@ Header::Unit unitOf(Kind kind) {
 }
 } // namespace
 const char *decodeProtocolName(Protocol p) {
-    static constexpr const char *names[] = {"OFF", "UART", "I2C", "SPI", "LIN", "CAN", "RS232", "RS485", "DMX512", "ONEWIRE", "MODBUS", "WS2812", "IR", "MDIO", "MAVLINK", "SBUS", "CRSF", "DSHOT", "DCF77", "SDI12"};
+    static constexpr const char *names[] = {"OFF", "UART", "I2C", "SPI", "LIN", "CAN", "RS232", "RS485", "DMX512", "ONEWIRE", "MODBUS", "WS2812", "IR", "MDIO", "MAVLINK", "SBUS", "CRSF", "DSHOT", "DCF77", "SDI12", "SMBUS", "SWD"};
     static_assert(sizeof names / sizeof *names == unsigned(Protocol::Count), "a SCPI name per protocol");
     return unsigned(p) < unsigned(Protocol::Count) ? names[unsigned(p)] : "OFF";
 }

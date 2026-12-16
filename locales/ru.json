@@ -1652,6 +1652,8 @@
         "decoder_word_start": "Начало слова",
         "decoder_pause": "Пауза",
         "decoder_start_point": "Начальная точка",
+        "decoder_swd_turnaround": "Такты смены линии",
+        "decoder_swd_data_phase": "Данные WAIT/FAULT",
         "decoder_checksum": "Контрольная сумма",
         "decoder_id_length": "Длина по ID",
         "decoder_id_bytes": "ID {id}, байт",

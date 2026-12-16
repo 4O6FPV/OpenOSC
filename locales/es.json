@@ -2326,6 +2326,8 @@
             "full": "Punto de inicio",
             "short": "Punto inicio"
         },
+        "decoder_swd_turnaround": "Ciclos de cambio",
+        "decoder_swd_data_phase": "Datos WAIT/FAULT",
         "decoder_checksum": {
             "full": "Suma de verificación",
             "short": "Checksum"

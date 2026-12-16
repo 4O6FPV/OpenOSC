@@ -680,6 +680,8 @@
     "decoder_word_start": "Wortanfang",
     "decoder_pause": "Pause",
     "decoder_start_point": "Startpunkt",
+    "decoder_swd_turnaround": "Wechseltakte",
+    "decoder_swd_data_phase": "Daten bei WAIT/FAULT",
     "decoder_checksum": "Prüfsumme",
     "decoder_id_length": "ID-Länge",
     "decoder_id_bytes": "ID {id} Bytes",

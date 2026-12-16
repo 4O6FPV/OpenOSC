@@ -112,6 +112,14 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
     <td align="center">UART baud rate detection</td>
   </tr>
   <tr>
+    <td><img src=".github/images/decoder-smbus.png" width="320" alt="Protocol decoder, split view: SMBus SDA and SCL above, transactions below with a wrong PEC flagged"></td>
+    <td><img src=".github/images/decoder-smbus-pec-detail.png" width="320" alt="SMBus transaction detail: a Write Byte with its wrong PEC"></td>
+  </tr>
+  <tr>
+    <td align="center">Protocol decoder: SMBus with PEC</td>
+    <td align="center">SMBus PEC detail</td>
+  </tr>
+  <tr>
     <td><img src=".github/images/decoder-dmx512-detail.png" width="320" alt="DMX512 packet detail with the start code, numbered slots, BREAK and mark-after-break timing"></td>
     <td><img src=".github/images/menu-high-contrast.png" width="320" alt="Display settings with white menu text on black and a cyan selection outline"></td>
   </tr>
@@ -168,7 +176,7 @@ Captured on a ZT703S running OpenOSC. The Bode screens replay a recorded twin-T 
 - Two channels, up to 512K points, selectable performance profiles and CH1 interleave up to 280 MS/s (experimental on ZT703S)
 - Auto Setup, Roll, zoom and pan, channel calibration, and edge, pulse-width, runt, rise/fall and video triggering
 - Measurements, cursors, a hardware frequency counter, XY, MATH, FFT with a live [waterfall](docs/SCOPE_WATERFALL.md), reference traces, persistence and waveform density
-- UART, RS-232, RS-485, DMX512, I²C, SPI, LIN, CAN, ISO CAN FD, 1-Wire, Modbus RTU, WS2812, IR (NEC, RC-5, RC-6), MDIO, MAVLink, SBUS, CRSF, DShot, DCF77 and SDI-12 decoding with CSV export
+- UART, RS-232, RS-485, DMX512, I²C, SPI, LIN, CAN, ISO CAN FD, 1-Wire, Modbus RTU, WS2812, IR (NEC, RC-5, RC-6), MDIO, SWD, MAVLink, SBUS, CRSF, DShot, DCF77, SDI-12 and SMBus decoding with CSV export
 - Bode analysis with gain, phase and stability margins
 - Compressed CSV and RAW waveform export and on-device file management
 

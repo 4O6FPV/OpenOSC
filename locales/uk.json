@@ -1704,6 +1704,8 @@
         "decoder_word_start": "Початок слова",
         "decoder_pause": "Пауза",
         "decoder_start_point": "Початкова точка",
+        "decoder_swd_turnaround": "Такти зміни лінії",
+        "decoder_swd_data_phase": "Дані WAIT/FAULT",
         "decoder_checksum": "Контрольна сума",
         "decoder_id_length": "Довжина для ID",
         "decoder_id_bytes": "ID {id}, байт",

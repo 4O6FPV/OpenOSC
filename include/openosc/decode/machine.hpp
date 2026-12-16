@@ -14,6 +14,7 @@
 #include "openosc/decode/protocols/dcf77.hpp"
 #include "openosc/decode/protocols/dshot.hpp"
 #include "openosc/decode/protocols/spi.hpp"
+#include "openosc/decode/protocols/swd.hpp"
 #include "openosc/decode/protocols/uart.hpp"
 #include "openosc/decode/protocols/ws2812.hpp"
 #include "openosc/decode/settings.hpp"
@@ -71,6 +72,7 @@ private:
         protocols::DshotDecoder dshot;
         protocols::Dcf77Decoder dcf77;
         protocols::Sdi12Decoder sdi12;
+        protocols::SwdDecoder swd;
         Storage() {}
     };
     alignas(Storage) unsigned char storage_[sizeof(Storage)];

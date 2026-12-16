@@ -1851,6 +1851,8 @@
         "decoder_word_start": "Word start",
         "decoder_pause": "Pause",
         "decoder_start_point": "Start point",
+        "decoder_swd_turnaround": "Turnaround cycles",
+        "decoder_swd_data_phase": "WAIT/FAULT data",
         "decoder_checksum": "Checksum",
         "decoder_id_length": "Length of ID",
         "decoder_id_bytes": "ID {id} bytes",

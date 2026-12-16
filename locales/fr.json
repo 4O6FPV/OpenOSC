@@ -1597,6 +1597,8 @@
         "decoder_word_start": "Début mot",
         "decoder_pause": "Pause",
         "decoder_start_point": "Point départ",
+        "decoder_swd_turnaround": "Cycles de relais",
+        "decoder_swd_data_phase": "Données WAIT/FAULT",
         "decoder_checksum": "Somme contrôle",
         "decoder_id_length": "Longueur ID",
         "decoder_id_bytes": "ID {id} octets",
