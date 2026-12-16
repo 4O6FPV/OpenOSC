@@ -2,12 +2,14 @@
 // (src/decode/table_text.cpp): the PEC (CRC-8, x^8 + x^2 + x + 1) Off, On and Auto across a repeated
 // START, tTIMEOUT, and the message names. Synthetic SDA (CH1) and SCL (CH2) as test_decode_i2c: 20
 // points a bit, SDA changing 5 points into SCL low.
+#include "openosc/decode/export/csv_stream.hpp"
 #include "openosc/decode/protocols/i2c.hpp"
 #include "openosc/decode/settings.hpp"
 #include "openosc/decode/table_text.hpp"
 #include <unity.h>
 #include <cstring>
 #include <initializer_list>
+#include <string>
 #include <vector>
 
 using namespace openosc::decoding;
@@ -36,6 +38,10 @@ struct Bus {
         pec = I2cDecoder::crc8(pec, value);
     }
     void bytes(std::initializer_list<uint8_t> values) { for (uint8_t v : values) byte(v); }
+    void block(uint8_t count) {
+        byte(count);
+        for (unsigned i = 0; i < count; ++i) byte(uint8_t(i));
+    }
     void sendPec(uint8_t xorWith = 0) { byte(uint8_t(pec ^ xorWith)); }
     void stop() { set(0, 0, t + 5); set(1, 1, t + 10); set(0, 1, t + 20); t += 40; }
 };
@@ -45,22 +51,34 @@ void decode(const Bus &bus, SmbusPec pec, bool smbus = true, uint32_t timeoutPoi
     I2cOptions o;
     o.smbus = smbus; o.pec = pec; o.timeoutPoints = timeoutPoints;
     TEST_ASSERT_TRUE(decoder.configure(o));
-    result.reset(RecordKey{}, 0, smbus ? Protocol::Smbus : Protocol::I2c);
+    RecordKey key;
+    key.valid = true; key.samples = bus.t + 100;
+    result.reset(key, 0, smbus ? Protocol::Smbus : Protocol::I2c);
     decoder.start(result, 1);
     decoder.initialLevel(1, 1);
     decoder.feed(bus.edges.data(), unsigned(bus.edges.size()), result);
-    decoder.finish(bus.t + 100, result);
+    decoder.finish(key.samples, result);
+    result.status = DecodeStatus::Done;
+    result.processed = result.samples = key.samples;
+    result.samplesPerSecond = {2000000, 1};
 }
-// Detail's SMBus line (the third protocol line) of event `index`.
-const char *message(unsigned index) {
+const char *detail(unsigned index, unsigned number) {
     static TableText::Line line;
     Settings s;
     s.protocol = Protocol::Smbus;
-    TEST_ASSERT_TRUE(TableText::detail(result, index, s, 7, line));
+    TEST_ASSERT_TRUE(TableText::detail(result, index, s, number, line));
     return line;
 }
+const char *message(unsigned index) { return detail(index, 7); }
 void contains(const char *expected, const char *text) {
     if (!std::strstr(text, expected)) TEST_FAIL_MESSAGE(text);
+}
+
+Bus fullBlockWrite(uint8_t address, uint8_t pecXor = 0) {
+    Bus bus;
+    bus.start(); bus.bytes({uint8_t(address << 1), 0x3C}); bus.block(255);
+    bus.sendPec(pecXor); bus.stop();
+    return bus;
 }
 } // namespace
 
@@ -95,6 +113,101 @@ void test_wrong_pec_is_flagged() {
     TEST_ASSERT_TRUE(e.flags & CheckFailed);
     TEST_ASSERT_EQUAL_STRING("PEC", TableText::code(e));
     contains("bad", message(0));
+}
+
+void test_block_write_continuation_checks_wrong_pec_even_at_host_address() {
+    for (uint8_t address : {0x16, 0x08}) {
+        decode(fullBlockWrite(address, 0x5A), SmbusPec::On);
+        TEST_ASSERT_EQUAL_UINT(2, result.count());
+        TEST_ASSERT_EQUAL_UINT(255, result.event(0).count);
+        const auto &last = result.event(1);
+        TEST_ASSERT_TRUE(last.flags & DecodeEvent::Continued);
+        TEST_ASSERT_EQUAL_UINT(3, last.count); // Two remaining data bytes and the PEC.
+        TEST_ASSERT_TRUE(last.flags & CheckFailed);
+        TEST_ASSERT_EQUAL_STRING("PEC", TableText::code(last));
+        contains("Block Write cmd 3C 255 B", message(0));
+        contains("bad", message(0));
+        contains("end STOP", detail(0, 6));
+        contains("CHECK", detail(0, 4));
+        contains("Continuation 2 B", message(1));
+        contains("bad", message(1));
+    }
+}
+
+void test_valid_block_write_pec_at_host_address() {
+    const auto bus = fullBlockWrite(0x08);
+    for (auto mode : {SmbusPec::On, SmbusPec::Auto}) {
+        decode(bus, mode);
+        TEST_ASSERT_EQUAL_UINT(2, result.count());
+        TEST_ASSERT_TRUE(I2cDecoder::hasPec(result.event(1)));
+        TEST_ASSERT_FALSE(result.event(1).flags & (CheckFailed | NotChecked));
+        contains("Block Write cmd 3C 255 B  PEC 8A ok", message(0));
+        contains("248 F6 F7 F8 F9 FA FB FC FD", detail(0, 10 + 31));
+        contains("256 FE 8A", detail(0, 10 + 32));
+        contains("ok", message(1));
+    }
+}
+
+void test_block_write_at_segment_boundary() {
+    for (uint8_t count : {252, 253}) {
+        Bus bus;
+        bus.start(); bus.bytes({0x2C, 0x3C}); bus.block(count); bus.sendPec(); bus.stop();
+        decode(bus, SmbusPec::On);
+        // The PEC is either the last byte of the first row or the only byte of the second.
+        TEST_ASSERT_EQUAL_UINT(count == 252 ? 1 : 2, result.count());
+        contains(count == 252 ? "Block Write cmd 3C 252 B" : "Block Write cmd 3C 253 B", message(0));
+        contains("ok", message(0));
+    }
+}
+
+void test_segmented_block_read_and_next_transaction() {
+    Bus bus;
+    bus.start(); bus.bytes({0x2C, 0x20});
+    bus.repeatedStart(); bus.byte(0x2D); bus.block(255); bus.byte(bus.pec, 1); bus.stop();
+    bus.start(); bus.byte(0x2C); bus.stop();
+    decode(bus, SmbusPec::On);
+    TEST_ASSERT_EQUAL_UINT(4, result.count());
+    contains("Block Read cmd 20 255 B", message(1));
+    contains("ok", message(1));
+    contains("NACKs 1", detail(1, 6));
+    contains("Continuation 1 B", message(2));
+    contains("Quick Command", message(3));
+}
+
+void test_segmented_write_ending_in_repeated_start() {
+    Bus bus;
+    bus.start(); bus.bytes({0x2C, 0x11}); bus.block(254);
+    bus.repeatedStart(); bus.byte(0x2D); bus.block(1); bus.stop();
+    decode(bus, SmbusPec::Off);
+    TEST_ASSERT_EQUAL_UINT(3, result.count());
+    contains("Read setup cmd 11 255 B", message(0));
+    contains("end Sr", detail(0, 6));
+    contains("Block Process Call cmd 11 1 B", message(2));
+}
+
+void test_segmented_write_without_stop_is_incomplete() {
+    Bus bus;
+    bus.start(); bus.bytes({0x2C, 0x3C}); bus.block(255);
+    decode(bus, SmbusPec::On);
+    contains("Incomplete 257 B", message(0));
+    contains("PEC n/c", message(0));
+    contains("CUT", detail(0, 4));
+}
+
+void test_csv_keeps_pec_on_the_continuation_only() {
+    for (uint8_t mask : {0, 0x5A}) {
+        decode(fullBlockWrite(0x08, mask), SmbusPec::On);
+        exporting::DecodeCsvStream stream;
+        TEST_ASSERT_TRUE(stream.begin(result, {}));
+        std::string csv;
+        uint8_t chunk[64];
+        for (size_t n; (n = stream.read(chunk, sizeof chunk));) csv.append(reinterpret_cast<const char *>(chunk), n);
+        TEST_ASSERT_TRUE(stream.done());
+        const auto row = csv.rfind('\n', csv.size() - 2);
+        TEST_ASSERT_NOT_EQUAL(std::string::npos, row);
+        TEST_ASSERT_TRUE(csv.find("crc8_smbus") > row);
+        contains(mask ? ",crc8_smbus,failed,D0," : ",crc8_smbus,ok,8A,", csv.c_str() + row);
+    }
 }
 
 void test_read_word_pec_spans_the_repeated_start() {
@@ -255,6 +368,13 @@ int main() {
     RUN_TEST(test_crc8_is_the_smbus_pec);
     RUN_TEST(test_write_word_with_pec_on);
     RUN_TEST(test_wrong_pec_is_flagged);
+    RUN_TEST(test_block_write_continuation_checks_wrong_pec_even_at_host_address);
+    RUN_TEST(test_valid_block_write_pec_at_host_address);
+    RUN_TEST(test_block_write_at_segment_boundary);
+    RUN_TEST(test_segmented_block_read_and_next_transaction);
+    RUN_TEST(test_segmented_write_ending_in_repeated_start);
+    RUN_TEST(test_segmented_write_without_stop_is_incomplete);
+    RUN_TEST(test_csv_keeps_pec_on_the_continuation_only);
     RUN_TEST(test_read_word_pec_spans_the_repeated_start);
     RUN_TEST(test_auto_without_pec_takes_every_byte_as_data);
     RUN_TEST(test_pec_off_never_takes_a_pec);

@@ -46,7 +46,8 @@ public:
     static constexpr uint32_t AuxRead = 1u << 0, AuxTenBit = 1u << 1, AuxAddressNack = 1u << 2, AuxBeganSr = 1u << 3,
                               AuxEndedSr = 1u << 4, AuxEndedStop = 1u << 5, AuxPec = 1u << 6;
     static bool hostNotify(const DecodeEvent &e) {
-        return e.field == 0x08 && !(e.aux & (AuxRead | AuxTenBit | AuxBeganSr | AuxEndedSr)) && e.count == 3;
+        return e.field == 0x08 && e.count == 3 && !(e.flags & DecodeEvent::Continued) &&
+               !(e.aux & (AuxRead | AuxTenBit | AuxBeganSr | AuxEndedSr));
     }
     static bool hasPec(const DecodeEvent &e) { return e.aux & AuxPec; }
     static uint8_t crc8(uint8_t crc, uint8_t byte); // SMBus PEC: CRC-8, polynomial 0x07, initial 0.

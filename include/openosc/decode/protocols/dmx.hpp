@@ -46,17 +46,10 @@ public:
     }
     // The index of the last segment of the packet that segment `index` belongs to.
     static unsigned lastSegment(const ResultSet &set, unsigned index) {
-        while (index + 1 < set.count() && continues(set.event(index), set.event(index + 1))) ++index;
+        while (index + 1 < set.count() && continuesGroup(set.event(index), set.event(index + 1))) ++index;
         return index;
     }
 private:
-    static bool continues(const DecodeEvent &previous, const DecodeEvent &event) {
-        return (event.flags & DecodeEvent::Continued) && previous.kind == event.kind && groupOf(previous) == groupOf(event);
-    }
-    static unsigned groupStart(const ResultSet &set, unsigned index) {
-        while (index && continues(set.event(index - 1), set.event(index))) --index;
-        return index;
-    }
     enum class State : uint8_t { Hunt, Mab, Slots };
     void edge(uint32_t index, int level, ResultSet &result);
     void rise(uint32_t index, ResultSet &result);

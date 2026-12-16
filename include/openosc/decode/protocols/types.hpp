@@ -95,6 +95,13 @@ inline unsigned elementBytes(uint8_t format) {
 // The segment group of a CONT chain sits in aux bits 24-31 of grouped events.
 constexpr unsigned GroupShift = 24;
 inline uint8_t groupOf(const DecodeEvent &e) { return uint8_t(e.aux >> GroupShift); }
+inline bool continuesGroup(const DecodeEvent &previous, const DecodeEvent &event) {
+    return (event.flags & DecodeEvent::Continued) && previous.kind == event.kind && groupOf(previous) == groupOf(event);
+}
+inline unsigned groupStart(const ResultSet &set, unsigned index) {
+    while (index && continuesGroup(set.event(index - 1), set.event(index))) --index;
+    return index;
+}
 
 constexpr uint32_t MinPointsPerBit = 5; // Below it every event is flagged FsLow.
 

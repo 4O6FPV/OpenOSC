@@ -370,10 +370,7 @@ bool DecodeCsvStream::metadata() {
     return true;
 }
 bool DecodeCsvStream::lastOfGroup() const {
-    const DecodeEvent &e = set_->event(event_);
-    if (event_ + 1u >= set_->count()) return true;
-    const DecodeEvent &n = set_->event(event_ + 1u);
-    return !((n.flags & DecodeEvent::Continued) && n.kind == e.kind && groupOf(n) == groupOf(e));
+    return event_ + 1u >= set_->count() || !continuesGroup(set_->event(event_), set_->event(event_ + 1u));
 }
 bool DecodeCsvStream::cell() {
     const DecodeEvent &e = set_->event(event_);
