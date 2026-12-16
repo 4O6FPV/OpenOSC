@@ -29,27 +29,24 @@ bool UsbMassStorage::start() {
     active_ = true;
     return true;
 }
+void UsbMassStorage::service() {
+    if (!active_) return;
+    HAL_PCD_IRQHandler(&usbPcd);
+}
 bool UsbMassStorage::stop() {
     if (!active_) return disk_.setOwner(MediaOwner::Local);
     const uint32_t start = Board::milliseconds();
     while (true) {
-        // Quiesce a complete BOT command before detaching. IRQ masking makes
-        // the final idle check and disconnect indivisible to new USB traffic.
-        HAL_NVIC_DisableIRQ(OTG_HS_IRQn);
+        service();
         const uint32_t now = Board::milliseconds();
         auto* msc = static_cast<USBD_MSC_BOT_HandleTypeDef*>(usbDevice.pClassDataCmsit[0]);
         const bool idle = !msc || msc->bot_state == USBD_BOT_IDLE;
         if ((idle && now - usbLastActivity >= 20)
             || (now - start >= 1000 && usbDevice.dev_state != USBD_STATE_CONFIGURED)) break;
-        HAL_NVIC_EnableIRQ(OTG_HS_IRQn);
         if (now - start >= 1000) return false;
         Board::service();
     }
-    if (USBD_DeInit(&usbDevice) != USBD_OK) {
-        HAL_NVIC_EnableIRQ(OTG_HS_IRQn);
-        return false;
-    }
-    HAL_NVIC_ClearPendingIRQ(OTG_HS_IRQn);
+    if (USBD_DeInit(&usbDevice) != USBD_OK) return false;
     active_ = false;
     usbHostClaimed = false;
     Board::delay(30);

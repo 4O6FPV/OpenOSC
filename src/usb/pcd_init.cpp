@@ -23,8 +23,14 @@ extern "C" void HAL_PCD_MspInit(PCD_HandleTypeDef* handle) {
     gpio.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
     gpio.Alternate = GPIO_AF10_OTG1_HS;
     HAL_GPIO_Init(GPIOA, &gpio);
+#ifdef OPENOSC_APPLICATION
     HAL_NVIC_SetPriority(OTG_HS_IRQn, 4, 0); // Control/data completions precede acquisition bookkeeping.
     HAL_NVIC_EnableIRQ(OTG_HS_IRQn);
+#else
+    // Recovery services HAL_PCD_IRQHandler in thread mode so NOR flash I/O feeds the watchdog.
+    HAL_NVIC_DisableIRQ(OTG_HS_IRQn);
+    HAL_NVIC_ClearPendingIRQ(OTG_HS_IRQn);
+#endif
 }
 
 extern "C" USBD_StatusTypeDef USBD_LL_Init(USBD_HandleTypeDef* device) {
