@@ -15,7 +15,7 @@ jobs:
   build:
     if: github.repository == 'bve/OpenOSC'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Check out sources
         uses: actions/checkout@v7
