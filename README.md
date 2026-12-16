@@ -1,9 +1,22 @@
-# OpenOSC
+# OpenOSC <a href="https://github.com/bve/OpenOSC/releases"><img src="https://github.com/bve/OpenOSC/raw/refs/tags/download-badges/downloads-total.svg" alt="Total release downloads" align="absmiddle"></a>
 
-[![Total release downloads](https://github.com/bve/OpenOSC/raw/refs/tags/download-badges/downloads-total.svg)](https://github.com/bve/OpenOSC/releases)
-[![Trending on Trendoday](https://trendoday.com/badge/github/repo/bve/openosc.svg?theme=dark)](https://trendoday.com/github/repo/bve/openosc)
-<a href="https://upstar.dev/r/bve/OpenOSC"><picture><source media="(prefers-color-scheme: dark)" srcset="https://upstar.dev/badge/bve/OpenOSC/rank-card-dark.svg"><img alt="Upstar" src="https://upstar.dev/badge/bve/OpenOSC/rank-card.svg" width="250" height="55"></picture></a>
-<a href="https://upstar.dev/t/embedded/week/2026-11-23"><picture><source media="(prefers-color-scheme: dark)" srcset="https://upstar.dev/badge/bve/OpenOSC/award/embedded-dark.svg"><img alt="Upstar: #3 Riser Of The Week in Embedded, November 23–29, 2026" src="https://upstar.dev/badge/bve/OpenOSC/award/embedded.svg" width="250" height="55"></picture></a>
+<p align="center">
+  <a href="https://trendoday.com/github/repo/bve/openosc"><picture>
+    <source media="(max-width: 540px) and (prefers-color-scheme: dark)" srcset="https://trendoday.com/badge/github/repo/bve/openosc.svg?theme=dark" width="250">
+    <source media="(max-width: 540px)" srcset="https://trendoday.com/badge/github/repo/bve/openosc.svg?theme=light" width="250">
+    <source media="(prefers-color-scheme: dark)" srcset="https://trendoday.com/badge/github/repo/bve/openosc.svg?theme=dark">
+    <img src="https://trendoday.com/badge/github/repo/bve/openosc.svg?theme=light" width="32%" alt="Trendoday Rising · Daily"></picture></a>
+  <a href="https://upstar.dev/r/bve/OpenOSC"><picture>
+    <source media="(max-width: 540px) and (prefers-color-scheme: dark)" srcset="https://upstar.dev/badge/bve/OpenOSC/rank-card-dark.svg" width="250">
+    <source media="(max-width: 540px)" srcset="https://upstar.dev/badge/bve/OpenOSC/rank-card.svg" width="250">
+    <source media="(prefers-color-scheme: dark)" srcset="https://upstar.dev/badge/bve/OpenOSC/rank-card-dark.svg">
+    <img src="https://upstar.dev/badge/bve/OpenOSC/rank-card.svg" width="32%" alt="Upstar · This week in Embedded"></picture></a>
+  <a href="https://upstar.dev/t/embedded/week/2026-11-23"><picture>
+    <source media="(max-width: 540px) and (prefers-color-scheme: dark)" srcset="https://upstar.dev/badge/bve/OpenOSC/award/embedded-dark.svg" width="250">
+    <source media="(max-width: 540px)" srcset="https://upstar.dev/badge/bve/OpenOSC/award/embedded.svg" width="250">
+    <source media="(prefers-color-scheme: dark)" srcset="https://upstar.dev/badge/bve/OpenOSC/award/embedded-dark.svg">
+    <img src="https://upstar.dev/badge/bve/OpenOSC/award/embedded.svg" width="32%" alt="Upstar · #3 Riser of the Week in Embedded, November 23–29, 2026"></picture></a>
+</p>
 
 Open-source firmware for the **ZT703S** and **ZT706S** handheld oscilloscope multimeters.
 
