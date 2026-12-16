@@ -152,7 +152,7 @@ private:
     template<bool Mean> void fillBuckets(const scope::FrameView &frame, size_t capacity);
     void endWave();
     bool waveMore() const { return binary_ && waveStage_ && binarySent_ + uint32_t(waveEnd_ - waveAt_) < binaryBytes_; }
-    // The record a block, its wait or a WAV:MEAS? job is pinned to: another one (or none) pads the
+    // The record a block, its wait or an analysis job is pinned to: another one (or none) pads the
     // block or ends the job with -230.
     uint32_t pinnedSequence_ = 0; uint64_t pinnedTimestamp_ = 0;
     void pin(const scope::FrameMetadata &m) { pinnedSequence_ = m.sequence; pinnedTimestamp_ = m.timestampUs; }
@@ -164,13 +164,17 @@ private:
                   WaveQuery query = WaveQuery::Data) const;
     bool measured(const scope::Measurements &values, bool clipped, unsigned channel, char *out, size_t size); // WAV:MEAS?'s reply.
     void counterFallback(scope::Measurements &values, const scope::FrameMetadata &metadata, uint32_t points) const; // GitHub #171.
-    // WAV:MEAS?: one shared job (SCReen or RECord, any session) on the leased record, in bounded
-    // slices a poll; endMeasure lets it go.
+    // WAV:MEAS? and WAV:TONE? share the analysis workspace. Each session keeps its arguments
+    // across retries while waiting for the workspace or the leased record.
     static constexpr uint32_t MeasureMs = 10000; // A job's bound (then -230); another session waits to its bound + 1 s.
-    bool measureRecord_ = false, measuring_ = false;
+    enum class Analysis : uint8_t { Screen, Record, Tone };
+    Analysis analysis_ = Analysis::Screen;
+    bool measuring_ = false;
     uint16_t measureColumns_ = 0; // SCReen: the plot's columns, taken with the query's basis.
     uint32_t ownerUntil_ = 0; // A wait for another session's job ends here (0: none this query).
+    double toneHz_ = 0;
     void stepMeasure();
+    void stepTone(const scope::FrameView &frame);
     void endMeasure();
     static constexpr uint32_t EnvelopeBuckets = 1500, PreviewBuckets = 320, MaxPreviewBuckets = 1024;
     uint32_t waveBuckets_ = 0; // WAV:ENV?/VIEW? buckets of the query being served.

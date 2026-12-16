@@ -7,6 +7,7 @@
 #include "openosc/ui/scope/plot_frame.hpp"
 #include "openosc/ui/scope/screen_readouts.hpp"
 #include <algorithm>
+#include <limits>
 #include <new>
 #include <cstdio>
 #include <cstring>
@@ -75,16 +76,18 @@ struct ScreenJob {
         return column == width;
     }
 };
-// One workspace in ITCM: record or screen readouts, a complete preview, or an analysis snapshot.
+// One ITCM workspace for readouts, a tone fit, a complete preview or an analysis snapshot.
 constexpr size_t MeasureBytes = std::max(sizeof(scope::RecordReadouts), sizeof(ScreenJob));
 alignas(8) __attribute__((section(".scpi_measure"))) unsigned char measureStorage[MeasureBytes];
 static_assert(alignof(scope::RecordReadouts) <= 8 && alignof(ScreenJob) <= 8);
-scope::RecordReadouts *recordJob = nullptr; // The running job: one of these two, built in place at its start.
+static_assert(alignof(scope::BodeTone) <= 8 && sizeof(scope::BodeTone) <= MeasureBytes);
+scope::BodeTone *toneJob = nullptr;
+scope::RecordReadouts *recordJob = nullptr;
 ScreenJob *screenJob = nullptr;
-const void *measureOwner = nullptr;          // The engine whose WAV:MEAS? runs it,
+const void *measureOwner = nullptr;          // The engine running a measurement or tone fit,
 uint32_t measureUntil = 0;                   // its bound (an owner not polled 1 s past it loses the job).
 const Engine *previewOwner = nullptr;
-void dropJob() { if (recordJob) recordJob->cancel(); recordJob = nullptr; screenJob = nullptr; measureOwner = nullptr; }
+void dropJob() { if (recordJob) recordJob->cancel(); recordJob = nullptr; screenJob = nullptr; toneJob = nullptr; measureOwner = nullptr; }
 // Another session's job still running (taken over 1 s past its bound); a query waits to ownerUntil_, then -230.
 bool otherOwner(const void *self, uint32_t now) {
     if (previewOwner) return true; // Only the preview's output or its timeout can return the buffer.
@@ -292,12 +295,31 @@ bool Engine::preamble(const scope::FrameMetadata &m, unsigned channel, bool exac
                                 (unsigned long)(thinned ? s.sent : m.samples), increment, origin, gain, zero);
     return n > 0 && size_t(n) < size;
 }
-// One slice of WAV:MEAS? on the pinned record (at most MeasureSlice points a poll, either basis); a
-// lost lease, another record, a job taken over or its bound passed is -230.
+// The same fit and per-poll budget as a Bode sweep, with the client supplying the frequency.
+// A clipped record still reports both excursions so the client can choose its next ranges.
+void Engine::stepTone(const scope::FrameView &frame) {
+    if (!toneJob->step(frame, scope::BodeSweep::StepBudget)) return;
+    const auto point = toneJob->result();
+    char gain[32], phase[32], vpp[32], peak1[32], peak2[32];
+    const auto field = [](char (&out)[32], bool known, double value) {
+        if (!known || !Decimal::number(value, out, sizeof out, 9)) std::strcpy(out, "NAN");
+    };
+    field(gain, point.valid(), point.gainDb);
+    field(phase, point.phased(), point.phaseDeg);
+    field(vpp, point.fitted(), point.ch1Vpp);
+    field(peak1, point.fitted(), toneJob->peakCodes(0));
+    field(peak2, point.fitted(), toneJob->peakCodes(1));
+    endMeasure();
+    reply("%lu,%s,%s,%s,%u,%s,%s", static_cast<unsigned long>(pinnedSequence_), gain, phase, vpp,
+          unsigned(point.flags), peak1, peak2);
+}
+// One slice of the analysis on the pinned record. A lost lease, another record, a job taken
+// over or its bound passed is -230.
 void Engine::stepMeasure() {
     if (measureOwner != this) { measuring_ = false; error(-230, true); return; } // Taken over: this session was not polled.
     const auto *f = frame(); // Keeps frameAt_: the measured record stays leased for the reads after it.
     if (!pinned(f) || int32_t(now_ - deadline_) >= 0) { endMeasure(); error(-230, true); return; }
+    if (toneJob) { stepTone(*f); return; }
     const unsigned c = waveChannel_;
     char text[ReplyBytes - 2];
     if (recordJob) {
@@ -402,32 +424,39 @@ bool Engine::waveformCommand(const Command &c) {
             waitingWaveform_ = false;
             if (!backend_.frameKey(key, sizeof key)) error(-230, true); else reply("%s", key);
         }
-    } else if (match("WAVeform:MEASure")) {
-        // [SCReen|RECord]: the 15 readouts in Measurement order (NAN: unknown), ADC clip 0|1, f source NONE|EDGE|SPEC|CNT.
-        // The leased record, as WAV:SEQ? names it (FRAM? then MEAS? read one record; WAV:SNAP takes a newer):
-        // SCReen is the Screen basis' algorithm over START..STOP, RECord the Full record basis over all of it.
+    } else if (match("WAVeform:MEASure") || match("WAVeform:TONE")) {
         if (!c.query) { error(-109); return true; }
-        if (!waitingWaveform_) { // A replay carries no argument: the first call's basis stays.
+        if (!waitingWaveform_) { // A replay carries no argument.
             ownerUntil_ = 0;
-            if (!*c.argument || Header::word(c.argument, "SCReen")) measureRecord_ = false;
-            else if (Header::word(c.argument, "RECord")) measureRecord_ = true;
+            if (match("WAVeform:TONE")) {
+                if (!argument(c, toneHz_, Header::Unit::Frequency)) return true;
+                if (!(toneHz_ > 0) || toneHz_ > std::numeric_limits<float>::max()) { error(-222, true); return true; }
+                analysis_ = Analysis::Tone;
+            } else if (!*c.argument || Header::word(c.argument, "SCReen")) {
+                analysis_ = Analysis::Screen;
+                measureColumns_ = plotColumns(backend_.screenColumns());
+            } else if (Header::word(c.argument, "RECord")) analysis_ = Analysis::Record;
             else { error(-224, true); return true; }
-            measureColumns_ = plotColumns(backend_.screenColumns()); // A layout or grid change later leaves this query's.
         }
-        if (otherOwner(this, now_)) { // Either basis (one job for every session): waited for, its lease kept, to the first job's bound.
+        const char *query = analysis_ == Analysis::Tone ? "TONE" : "MEAS";
+        if (otherOwner(this, now_)) {
             if (!ownerUntil_) ownerUntil_ = (measureUntil + 1000) | 1;
             if (int32_t(now_ - ownerUntil_) >= 0) { waitingWaveform_ = false; error(-230, true); return true; }
-            waitingWaveform_ = true; pendingWave_ = "MEAS"; deadline_ = now_ + 1000; return true; // A frame's wait from here: 1 s.
+            waitingWaveform_ = true; pendingWave_ = query; deadline_ = now_ + 1000; return true;
         }
         const auto *f = frame();
-        if (!f) { waitFrame("MEAS"); return true; }
+        if (!f) { waitFrame(query); return true; }
         waitingWaveform_ = false;
         const auto &m = f->metadata();
         const auto s = span(waveStart_, waveStop_, 0, m.samples);
-        if (!m.channels[waveChannel_].enabled || !m.channels[waveChannel_].calibrated || !m.samplesPerSecond.valid()) { error(-230, true); return true; }
-        if (!measureRecord_ && (!s.range || s.first >= s.end)) { error(-222, true); return true; }
-        dropJob(); // Free, or this session's own (otherOwner): built anew in place.
-        if (measureRecord_) { // Every point of the record, START/STOP aside.
+        if (analysis_ != Analysis::Tone && (!m.channels[waveChannel_].enabled || !m.channels[waveChannel_].calibrated ||
+                                            !m.samplesPerSecond.valid())) { error(-230, true); return true; }
+        if (analysis_ == Analysis::Screen && (!s.range || s.first >= s.end)) { error(-222, true); return true; }
+        dropJob();
+        if (analysis_ == Analysis::Tone) {
+            toneJob = new (measureStorage) scope::BodeTone();
+            toneJob->begin(m, toneHz_, 0); // Full record, independent of source, START/STOP and decimation.
+        } else if (analysis_ == Analysis::Record) {
             recordJob = new (measureStorage) scope::RecordReadouts();
             recordJob->start(*f, selection(waveChannel_, scope::ReadoutBasis::Record));
         } else {

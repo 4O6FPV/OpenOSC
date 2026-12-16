@@ -108,7 +108,7 @@ BodePoint BodeTone::result() const {
     BodePoint p;
     p.frequencyHz = float(frequency_);
     p.flags = flags_;
-    if (flags_ & (BodePoint::Incomplete | BodePoint::Uncalibrated | BodePoint::Alias | BodePoint::FewCycles)) return p;
+    if (!p.fitted()) return p;
     double amplitude[2], phase[2];
     for (unsigned c = 0; c < 2; ++c) {
         const auto &s = sums_[c];
@@ -260,8 +260,7 @@ bool BodeSweep::step(BodePort &port) {
         lease_.release();
         const BodePoint point = tone_.result();
         bool adjusted = false;
-        if (adjustments_ < MaximumAdjustments && !(point.flags & (BodePoint::Incomplete | BodePoint::Uncalibrated |
-                                                                  BodePoint::Alias | BodePoint::FewCycles))) {
+        if (adjustments_ < MaximumAdjustments && point.fitted()) {
             for (unsigned c = 0; c < 2; ++c) {
                 auto &range = request_.frontend.range[c];
                 const bool clipped = point.flags & (c ? BodePoint::ClipCh2 : BodePoint::ClipCh1);

@@ -14,7 +14,7 @@ indicate firmware upload and installation over USB. Those commands require a USB
 session even when the capability query is sent over Wi-Fi.
 
 `DATA` and `CAL` are semicolon-separated lists. Data kinds include `WAVE`,
-`ENV`, `VIEW`, `MEAS`, `SPEC`, `BODE`, and `DEC`. `CONT`, `MENU`, `LOOKS`,
+`ENV`, `VIEW`, `MEAS`, `TONE`, `SPEC`, `BODE`, and `DEC`. `CONT`, `MENU`, `LOOKS`,
 and `BODECTL` advertise the menu, action, appearance, and Bode control commands.
 Both models list `INT` for interleave offset calibration alongside `ZERO` and `GAIN`.
 Clients should ignore keys and kinds they do not recognize.
@@ -232,7 +232,7 @@ In HOLD or after a completed Single, each query returns the held record.
 When a panel action needs the memory of a record held by a client, the
 instrument releases that record. A query that tries to continue the old
 snapshot (for example, `WAV:DATA?` after `WAV:PRE?`) returns `NAN` and queues
-`-230` once. An interrupted `WAV:MEAS?` also returns `NAN` and queues `-230`.
+`-230` once. An interrupted `WAV:MEAS?` or `WAV:TONE?` also returns `NAN` and queues `-230`.
 A fully buffered block stays valid. If a block still needs samples from the
 released record, the instrument pads the remaining data with zeros to the
 announced length and queues `-230`. The next query can read a new record
@@ -252,7 +252,7 @@ before the client finishes reading the block. This lets the scope continue acqui
 a slow connection. The preview has its own bucket count and leaves the session's other
 waveform settings in place. The record is released after staging, so use `WAV:FRAM?` to
 read measurements or raw samples tied to the frame just received. A preview uses the
-workspace shared with `WAV:MEAS?`, and a busy workspace yields `NAN` with `-200`.
+workspace shared with `WAV:MEAS?` and `WAV:TONE?`, and a busy workspace yields `NAN` with `-200`.
 
 ## Wireless Module commands
 
@@ -338,6 +338,37 @@ continue. To read frames while the DMM changes function, use USBTMC for the scop
 virtual COM port for the DMM and the generator. You can also poll instead of waiting:
 `TRIG:STAT?` or `ACQ:FRAM?` for the scope, and the sequence field of `SYST:DMM:RES?` for
 the DMM.
+
+## Single-frequency measurements
+
+Use `WAV:TONE? <frequency>` to measure one point of a client-controlled sweep.
+For example, `WAV:TONE? 1000` and `WAV:TONE? 1kHz` fit a 1 kHz tone. Look for
+`TONE` in the `DATA` field of `SYST:CAP?` before using the query.
+
+Enable both channels and turn off roll and CH1 interleaving. After the signal
+settles, send `WAV:SNAP` to release the previous record. In RUN the next query
+requests a fresh record. In HOLD it reads the held record. `WAV:TONE?` uses the
+same record as `WAV:SEQ?` and runs the Bode Hann-windowed fit over all sample pairs.
+Source selection, START, STOP and point reduction do not affect the fit. The
+query leaves the generator, ranges and acquisition settings unchanged.
+
+The reply is one CSV line in this order.
+
+```text
+sequence,gain_dB,phase_deg,ch1_Vpp,flags,ch1_peak_codes,ch2_peak_codes
+```
+
+Gain and phase describe CH2 relative to CH1. The voltage includes the probe
+factor. Each peak is the largest absolute excursion from the channel's weighted
+mean in ADC codes, useful for choosing the next range even after clipping.
+
+The decimal flags follow the [Bode flags](#fft-and-bode-data). A clipped input
+(1 or 2), weak reference (4) or absent tone (512) gives `NAN` for gain and
+phase. Weak CH2 (8) suppresses phase. A frequency above 45% of the sample rate
+(16), fewer than three cycles (32), an unusable paired record (64) or missing
+calibration (128) gives `NAN` for all measurements while preserving sequence
+and flags. A nonpositive frequency returns a single `NAN` and queues `-222`.
+The query shares the time limits and analysis workspace of `WAV:MEAS?`.
 
 ## Measurements
 

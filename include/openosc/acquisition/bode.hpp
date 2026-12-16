@@ -46,11 +46,13 @@ struct BodePoint {
     enum Flag : uint16_t {
         ClipCh1 = 1, ClipCh2 = 2, WeakCh1 = 4, WeakCh2 = 8, Alias = 16, FewCycles = 32, Incomplete = 64,
         Uncalibrated = 128, NoFrame = 256, NoTone = 512, Partial = 1024,
-        Invalid = ClipCh1 | ClipCh2 | WeakCh1 | Alias | FewCycles | Incomplete | Uncalibrated | NoFrame | NoTone,
+        NoFit = Alias | FewCycles | Incomplete | Uncalibrated | NoFrame,
+        Invalid = ClipCh1 | ClipCh2 | WeakCh1 | NoFit | NoTone,
     };
     float frequencyHz = 0, gainDb = 0, phaseDeg = 0, ch1Vpp = 0;
     uint16_t flags = NoFrame;
     uint8_t range[2]{}; // The V/div indices it was taken at.
+    bool fitted() const { return !(flags & NoFit); } // Excursions are usable even on clipped or weak signals.
     bool valid() const { return !(flags & Invalid); }
     bool phased() const { return valid() && !(flags & WeakCh2); } // A phase to show.
 };
