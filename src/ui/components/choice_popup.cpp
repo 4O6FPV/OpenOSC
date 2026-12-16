@@ -1,4 +1,5 @@
 #include "openosc/ui/components/choice_popup.hpp"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -16,7 +17,9 @@ void ChoicePopup::show(lv_obj_t *menu, int top, const PropertyList &list, unsign
     }
     const unsigned options = list.options(row), current = list.option(row);
     if (draft >= options) draft = 0; // The list shrank while open (the navigator clamps at the next key).
-    const unsigned first = draft / Visible * Visible, shown = options - first < Visible ? options - first : Visible;
+    // Keep the popup height stable by overlapping the previous page when the last page is short.
+    const unsigned shown = std::min(options, Visible);
+    const unsigned first = std::min(draft / Visible * Visible, options - shown);
     // Over the menu's width; a list near its bottom opens upwards as far as it needs.
     const int width = lv_obj_get_width(menu) - 2 * Inset, height = Header + int(shown) * RowHeight, room = lv_obj_get_height(menu) - 4;
     lv_obj_set_pos(box_, Inset - 1, top + height > room ? (room - height > 2 ? room - height : 2) : top);
