@@ -68,10 +68,28 @@ ESP_TARGETS = (ESP32C3, ESP32S3)
 PANEL_ASSET = "openosc-panel.html.gz"
 PANEL_RELEASES = "https://github.com/Fyfar/openosc-panel/releases"
 PANEL_SIZE_LIMIT = 256 * 1024  # Maximum compressed bundle size in bytes.
+# Only apply the downstream menu fix to known affected Panel releases (#619).
+PANEL_MENU_FIX = {
+    "2d3f038d0f2f537fa630e042860962729b105bd1c7536f27d0e12e7a9f8bdba0": "v0.48.0",
+    "c2730aa525f7c57b44b86c337c3fe58b025c493b9cc9decd397824837ea703a7": "v0.49.0",
+}
 STM32_BUILDS = (
     ("zt703s", "recovery", "firmware"),
     ("zt706s", "zt706s_recovery", "zt706s_firmware"),
 )
+
+
+def apply_panel_menu_fix(data):
+    version = PANEL_MENU_FIX.get(sha256(data).hexdigest())
+    if version is None:
+        return data
+    html = gzip.decompress(data)
+    css = (ESP / "panel_menu.css").read_bytes()
+    fixed = html.replace(b"</head>", b"<style>\n" + css + b"</style>\n</head>", 1)
+    if fixed == html:
+        raise ValueError(f"Cannot insert menu styles in OpenOSC Panel {version}")
+    print(f"Applying menu styles for OpenOSC Panel {version}", flush=True)
+    return gzip.compress(fixed, compresslevel=9, mtime=0)
 
 
 def download_panel(output, tag=None):
@@ -85,6 +103,7 @@ def download_panel(output, tag=None):
         if error.code == 404:
             raise ValueError(f"No {PANEL_ASSET} found at {url}. Panel releases include it starting with v0.31.0.") from error
         raise
+    data = apply_panel_menu_fix(data)
     if len(data) > PANEL_SIZE_LIMIT:
         raise ValueError(f"OpenOSC Panel bundle exceeds {PANEL_SIZE_LIMIT:,} bytes")
     try:

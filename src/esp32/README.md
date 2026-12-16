@@ -125,6 +125,8 @@ root. The script uses the standard Python library to download the official
 [OpenOSC Panel](https://github.com/Fyfar/openosc-panel) release asset from
 <https://github.com/Fyfar/openosc-panel/releases/latest/download/openosc-panel.html.gz> and stages it as
 `build/esp32c3/panel/openosc-panel.html.gz` and `build/esp32s3/panel/openosc-panel.html.gz`. Panel releases have included this asset since v0.31.0.
+For Panel v0.48.0 and v0.49.0, the build adds [menu styles](panel_menu.css) to the official bundles identified by SHA-256.
+The toolbar wraps on narrow screens. Browsers with native popovers but no CSS anchor positioning show menus in the center of the screen.
 The compressed bundle can be up to 256 KiB (262,144 bytes) on either chip.
 Add `--panel-tag v0.31.0` to embed a specific release.
 The build needs no Node.js, npm or local Panel checkout. The images are written under

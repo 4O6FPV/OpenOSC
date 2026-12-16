@@ -1,0 +1,28 @@
+/* Without anchor positioning the browser can place an open popover below the viewport. */
+@supports not (position-area: bottom span-left) {
+  [popover="auto"]:popover-open {
+    inset: 0;
+    margin: auto;
+    max-width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+    overflow: auto;
+  }
+}
+
+/* Keep the last button reachable on narrow screens and with longer translations. */
+header > div:has(> [popovertarget="more-menu"]) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+
+/* Device info opens the SCPI console, normally hidden below the tablet breakpoint. */
+@media (width < 48rem) {
+  header + div > aside {
+    display: flex;
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 30;
+    max-width: 100%;
+  }
+}
