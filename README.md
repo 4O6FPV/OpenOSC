@@ -14,7 +14,7 @@ Open-source firmware for the **ZT703S** and **ZT706S** handheld oscilloscope mul
 <a href="https://github.com/bve/OpenOSC/wiki/Screenshot-Gallery#multimeter"><img src=".github/images/multimeter-charge.png" width="32%" alt="Multimeter with charge counter"></a>
 <a href="https://github.com/bve/OpenOSC/wiki/Screenshot-Gallery#signal-generator"><img src=".github/images/generator.png" width="32%" alt="Signal generator"></a>
 
-[View the screenshot gallery](https://github.com/bve/OpenOSC/wiki/Screenshot-Gallery) · [Controls](https://github.com/bve/OpenOSC/wiki/Controls) · [Menu map](https://github.com/bve/OpenOSC/wiki/Menu-Map)
+[View the screenshot gallery](https://github.com/bve/OpenOSC/wiki/Screenshot-Gallery) · [Controls](https://github.com/bve/OpenOSC/wiki/Controls) · [Menu map](https://github.com/bve/OpenOSC/wiki/Menu-Map) · [Ko-fi blog](https://ko-fi.com/val23/posts) · [Support the project](#support-the-project)
 
 > [!WARNING]
 > **OpenOSC is in active development.** I tested v0.23.31 on a ZT703S and checked the ZT706S build offline. You install the firmware at your own risk.
@@ -60,12 +60,18 @@ Run `pio run` from the repository root with [PlatformIO](https://platformio.org/
 
 [Report a bug](https://github.com/bve/OpenOSC/issues/new/choose) · [Contribution guide](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security policy](SECURITY.md)
 
-<a name="support-the-project"></a>
 <a name="releases"></a>
 <a name="retro-gaming"></a>
 <a name="other-devices"></a>
 
-[Support development](https://github.com/bve/OpenOSC/wiki/Support-the-project) · [Dev blog](https://ko-fi.com/val23/posts) · [FAQ and other devices](https://github.com/bve/OpenOSC/wiki/FAQ) · [OpenOSC-RetroGo](https://github.com/bve/OpenOSC-RetroGo)
+[FAQ and other devices](https://github.com/bve/OpenOSC/wiki/FAQ) · [OpenOSC-RetroGo](https://github.com/bve/OpenOSC-RetroGo)
+
+## Support the project
+
+If OpenOSC is useful to you, you can [support its development](https://github.com/bve/OpenOSC/wiki/Support-the-project) with a donation.
+
+- [Ko-fi](https://ko-fi.com/val23)
+- [Liberapay](https://liberapay.com/Val23)
 
 ## License
 
