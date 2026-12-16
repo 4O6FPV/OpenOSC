@@ -37,6 +37,22 @@ extern "C" void HAL_PCD_SetupStageCallback(PCD_HandleTypeDef* handle) {
 }
 extern "C" void HAL_PCD_DataOutStageCallback(PCD_HandleTypeDef* handle, uint8_t ep) {
     __DMB(); // Observe completed USB DMA writes before publishing received data.
+#ifndef OPENOSC_APPLICATION
+    // HAL_PCD_IRQHandler dispatches OEPINT before IEPINT. If a fast host sends the next CBW
+    // right after reading a CSW, retire the prior EP1 IN XFRC first so it cannot complete or
+    // mask TXFE for a newly queued bulk IN read.
+    if (ep == 1U) {
+        auto *in = reinterpret_cast<USB_OTG_INEndpointTypeDef*>(
+            reinterpret_cast<uintptr_t>(handle->Instance) + USB_OTG_IN_ENDPOINT_BASE + ep * USB_OTG_EP_REG_SIZE);
+        if (in->DIEPINT & USB_OTG_DIEPINT_XFRC) {
+            auto *deviceRegisters = reinterpret_cast<USB_OTG_DeviceTypeDef*>(
+                reinterpret_cast<uintptr_t>(handle->Instance) + USB_OTG_DEVICE_BASE);
+            deviceRegisters->DIEPEMPMSK &= ~(1U << ep);
+            in->DIEPINT = USB_OTG_DIEPINT_XFRC;
+            HAL_PCD_DataInStageCallback(handle, ep);
+        }
+    }
+#endif
     openosc::usbtrace::mark(openosc::usbtrace::Tag::Out, ep | (handle->OUT_ep[ep].xfer_count << 8));
     USBD_LL_DataOutStage(device(handle), ep, handle->OUT_ep[ep].xfer_buff);
     if (ep == 1 || ep == 3) openosc::usbLastActivity = HAL_GetTick();
