@@ -30,7 +30,7 @@ Open-source firmware for the **ZT703S** and **ZT706S** handheld oscilloscope mul
 [View the screenshot gallery](https://github.com/bve/OpenOSC/wiki/Screenshot-Gallery) · [Controls](https://github.com/bve/OpenOSC/wiki/Controls) · [Menu map](https://github.com/bve/OpenOSC/wiki/Menu-Map) · [Ko-fi blog](https://ko-fi.com/val23/posts) · [Support the project](#support-the-project)
 
 > [!WARNING]
-> **OpenOSC is in active development.** I tested v0.23.31 on a ZT703S and checked the ZT706S build offline. You install the firmware at your own risk.
+> **OpenOSC is in active development.** You install the firmware at your own risk.
 >
 > The USB port shares ground with the measurement inputs. Read the [USB precautions](https://github.com/bve/OpenOSC/wiki/USB-and-Remote-Mode) before connecting a computer.
 
