@@ -13,8 +13,9 @@ public:
     bool mountPrepared(storage::DirectorySet directories = storage::DirectorySet::Complete, void (*mounted)() = nullptr) {
         const bool ok = mount(false);
         if (mounted) mounted();
-        return ok && prepareDirectories(directories);
+        return ok && (disk_.readOnly() || prepareDirectories(directories));
     }
+    bool readOnly() const { return disk_.readOnly(); }
     bool mounted() const { return mounted_; }
     BlockDevice& device() { return disk_; } // Its sectors under the volume (FileExtents).
     uint32_t freeBytes() const { return freeBytes_; }

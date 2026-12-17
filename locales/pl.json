@@ -1798,6 +1798,7 @@
         "scope_card_next_line": {"full": "Następna linia", "short": "Nast. linia"},
         "scope_analog_zero_hint": "Sprzętowe zero wejścia. Przesuwa zakres ADC dla nowych akwizycji.",
         "scope_analog_zero_hint_held": "Sprzętowe zero wejścia. Działa po RUN.",
-        "scope_digital_offset_hint": "Przesuwa tylko rysowany ślad. Rekord i wyzwalanie bez zmian."
+        "scope_digital_offset_hint": "Przesuwa tylko rysowany ślad. Rekord i wyzwalanie bez zmian.",
+        "msg_check_fat_recovery": "Tylko odczyt. Check FAT w Recovery"
     }
 }

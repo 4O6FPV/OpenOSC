@@ -1717,6 +1717,7 @@
         "scope_card_next_line": "Linea succ.",
         "scope_analog_zero_hint": "Zero hardware dell'ingresso. Sposta il range ADC delle nuove acquisizioni.",
         "scope_analog_zero_hint_held": "Zero hardware dell'ingresso. Si applica dopo RUN.",
-        "scope_digital_offset_hint": "Sposta solo la traccia disegnata. Record e trigger restano invariati."
+        "scope_digital_offset_hint": "Sposta solo la traccia disegnata. Record e trigger restano invariati.",
+        "msg_check_fat_recovery": "Sola lettura. Check FAT in Recovery"
     }
 }

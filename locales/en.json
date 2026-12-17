@@ -2166,6 +2166,7 @@
         "scope_card_next_line": "Next line",
         "scope_analog_zero_hint": "Hardware input zero. Shifts the ADC range for new captures.",
         "scope_analog_zero_hint_held": "Hardware input zero. Applies after RUN.",
-        "scope_digital_offset_hint": "Moves only the drawn trace. Record and trigger stay unchanged."
+        "scope_digital_offset_hint": "Moves only the drawn trace. Record and trigger stay unchanged.",
+        "msg_check_fat_recovery": "Disk read-only. Run Check FAT in Recovery"
     }
 }

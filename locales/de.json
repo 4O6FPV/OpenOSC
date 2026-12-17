@@ -1832,6 +1832,7 @@
     "scope_card_next_line": "Nächste Linie",
     "scope_analog_zero_hint": "Hardware-Nullpunkt des Eingangs. Verschiebt den ADC-Bereich für neue Erfassungen.",
     "scope_analog_zero_hint_held": "Hardware-Nullpunkt des Eingangs. Gilt nach RUN.",
-    "scope_digital_offset_hint": "Verschiebt nur die gezeichnete Kurve. Aufzeichnung und Trigger bleiben."
+    "scope_digital_offset_hint": "Verschiebt nur die gezeichnete Kurve. Aufzeichnung und Trigger bleiben.",
+    "msg_check_fat_recovery": "Nur Lesen. Check FAT in Recovery starten"
   }
 }

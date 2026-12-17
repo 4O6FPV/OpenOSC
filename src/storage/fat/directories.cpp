@@ -14,7 +14,7 @@ bool Checker::directorySector(uint32_t sector, unsigned entries, bool root, unsi
         bool erased = true;
         for (uint8_t value : entry) if (value != 0xff) erased = false;
         if (erased) {
-            if (!repair) ++report_.erasedEntries;
+            if (!repair) { ++report_.erasedEntries; report_.erasedRoot |= root; }
             else { std::memset(buffer_ + i * 32, 0, 32); buffer_[i * 32] = 0xe5; changed = true; }
             continue;
         }

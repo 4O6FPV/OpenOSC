@@ -1876,6 +1876,7 @@
         "scope_card_next_line": "Ligne suiv.",
         "scope_analog_zero_hint": "Zéro d'entrée matériel. Décale la plage ADC des nouvelles acquisitions.",
         "scope_analog_zero_hint_held": "Zéro d'entrée matériel. Appliqué après RUN.",
-        "scope_digital_offset_hint": "Déplace seulement le tracé affiché. Acquisition et déclenchement inchangés."
+        "scope_digital_offset_hint": "Déplace seulement le tracé affiché. Acquisition et déclenchement inchangés.",
+        "msg_check_fat_recovery": "Lecture seule. Check FAT dans Recovery"
     }
 }

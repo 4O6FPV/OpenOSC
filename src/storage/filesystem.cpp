@@ -16,13 +16,14 @@ bool Filesystem::mount(bool count) {
 bool Filesystem::unmount() {
     // While MSC owns the disk, only its callbacks or its detach path can retry a pending host write.
     if (!mounted_) return disk_.owner() == MediaOwner::Host || disk_.flush();
-    result_ = f_sync_volume("");
+    result_ = disk_.readOnly() ? FR_OK : f_sync_volume("");
     if (result_ != FR_OK) return false;
     result_ = f_mount(nullptr, "", 0);
     if (result_ == FR_OK) mounted_ = false;
     return result_ == FR_OK;
 }
 bool Filesystem::prepareDirectories(storage::DirectorySet directories) {
+    if (disk_.readOnly()) { result_ = layoutResult_ = FR_WRITE_PROTECTED; return false; }
     layoutResult_ = storage::prepareLayout(directories);
     const bool counted = refreshFree();
     if (layoutResult_ != FR_OK) result_ = layoutResult_;

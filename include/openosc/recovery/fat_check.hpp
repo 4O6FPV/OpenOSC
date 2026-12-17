@@ -1,32 +1,29 @@
 #pragma once
 #include "openosc/display/display.hpp"
 #include "openosc/storage/fat/checker.hpp"
-#include "openosc/storage/local_sectors.hpp"
+#include "openosc/storage/volume_guard.hpp"
 
 namespace openosc {
 class FatCheckOperation final : private fat::Observer {
 public:
-    FatCheckOperation(BlockDevice& disk, Display& screen) : disk_(disk), checker_(disk_, *this), screen_(screen) {}
-    bool inspectForStartup(); // Bounded read-only check before the optional update-folder creation.
+    FatCheckOperation(BlockDevice& disk, Display& screen);
+    bool inspectForStartup(bool recover = true);
     bool inspect();
+    void finishInspection();
     bool repair();
     bool restoreMirror(); // Checker::restoreMirror, against the report the user confirmed.
-    bool reconcile() { return checker_.reconcileMetadata(); } // Dirty flag and BPB label only; see Checker.
+    bool reconcile();
     const fat::Report& report() const { return checker_.report(); }
-    const char* error() const { return checker_.error(); }
+    const char* error() const {
+        return checker_.error() ? checker_.error() : disk_.error() ? disk_.error() : "DISK REMAINS READ ONLY";
+    }
 private:
-    class Sectors final : public LocalSectors {
-    public:
-        using LocalSectors::LocalSectors;
-        bool read(uint32_t sector, uint8_t* data) override;
-        bool startupExpired() const;
-        uint32_t startupAt = 0;
-        bool startup = false;
-    };
+    BlockDevice& disk_;
+    VolumeGuard guard_;
+    bool startup_ = false;
     void checkpoint() override;
     void progress(const char* phase, uint32_t done, uint32_t total) override;
-    Sectors disk_;
-    fat::Checker checker_;
+    fat::Checker& checker_;
     Display& screen_;
     uint32_t fingerprint_ = 0, lastDraw_ = 0;
 };

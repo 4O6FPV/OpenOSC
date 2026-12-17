@@ -11,6 +11,8 @@ public:
     explicit BlockJournal(NorFlash& nor) : nor_(nor) {}
     bool supported() const;
     bool open(uint8_t* scratch);
+    // Only after checking the whole volume with exclusive local ownership.
+    bool housekeeping(uint8_t* scratch);
     bool prepareFormat();
     bool enable();
     bool write(uint32_t target, const uint8_t* data);
@@ -20,6 +22,7 @@ public:
     const char* error() const { return error_; }
 
 private:
+    friend class VolumeGuard;
     struct Volume {
         uint32_t fingerprint = 0, root = 0, rootBytes = 0;
         uint8_t bootState = 0;
@@ -32,14 +35,20 @@ private:
     static constexpr uint32_t SlotCount = 32;
     static constexpr uint32_t SlotBytes = 2 * BlockBytes;
     static constexpr uint32_t MarkerAddress = ChipBytes - (SlotCount * SlotBytes + BlockBytes);
-    static_assert(MarkerAddress >= StockDiskBytes);
+    // Two independent banks, each with a commit block followed by its payload.
+    static constexpr uint32_t BankBytes = 223 * BlockBytes;
+    static constexpr uint32_t bank(unsigned index) { return StockDiskBytes + index * BankBytes; }
+    static_assert(StockDiskBytes + 2 * BankBytes <= MarkerAddress);
     static constexpr uint32_t CompleteOffset = 256;
     static constexpr uint32_t slotAddress(uint32_t slot) { return MarkerAddress + BlockBytes + slot * SlotBytes; }
     bool scan();
+    uint32_t rootSequence_ = 0;
+    Volume volume_{};
     bool finish(const uint8_t* data);
     bool publish(uint32_t slot, Record& record);
     bool saveBootState(uint32_t state);
     bool readVolume(Volume& volume);
+    static bool stockAppend(const uint8_t* live, const uint8_t* saved);
     bool reconcileStockRoot(const Volume& volume, uint8_t* scratch);
     bool removeStockLongName(uint32_t address, uint32_t entry, uint8_t* scratch);
     bool clearMetadata(uint32_t address);

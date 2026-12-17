@@ -25,10 +25,17 @@ public:
     MediaOwner owner() const { return owner_; }
     bool setOwner(MediaOwner owner); // Flushes first (false: still Local). The host (its interrupt) writes through.
     const char* error() const { return journal_.error() ? journal_.error() : nor_.error(); }
+    bool journaled() const { return journal_.active(); }
+    bool changed() const { return changed_; }
+    bool readOnly() const { return readOnly_; }
+    void protect() { readOnly_ = true; }
     bool prepareFormat();
     bool completeFormat();
     unsigned formatFatCopies() const { return protectedFormat_ ? 1U : 2U; }
 private:
+    friend class VolumeGuard;
+    friend class FatCheckOperation;
+    bool readOnly_ = false, changed_ = true;
     bool valid(uint32_t lba, uint32_t count, MediaOwner requester) const;
     bool writeBlock(uint32_t physical);
     NorFlash& nor_;

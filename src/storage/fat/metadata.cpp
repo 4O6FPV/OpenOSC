@@ -19,7 +19,9 @@ bool Checker::metadata() {
     report_.dirty = buffer_[g.bits == 32 ? 65 : 37] & 1;
     std::memset(mismatch_, 0, sizeof mismatch_);
     std::memset(erasedActive_, 0, sizeof erasedActive_);
-    uint8_t other[4096];
+    // traverse() initializes this bitmap only after the raw copy comparison.
+    static_assert(sizeof bitmap_ >= sizeof buffer_);
+    auto* other = bitmap_;
     for (uint32_t sector = 0; sector < g.fatSectors; ++sector) {
         if (!volume_.read(g.fatStart(g.activeFat) + sector, buffer_)) return false;
         fingerprint_.update(buffer_, g.sectorBytes);

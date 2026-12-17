@@ -29,7 +29,7 @@ int8_t isReady(uint8_t lun) {
     const auto* state = static_cast<const USBD_MSC_BOT_HandleTypeDef*>(openosc::usbDevice.pClassDataCmsit[0]);
     return state && state->scsi_medium_state != SCSI_MEDIUM_EJECTED ? 0 : -1;
 }
-int8_t isProtected(uint8_t lun) { return ready(lun) ? 0 : -1; }
+int8_t isProtected(uint8_t lun) { return ready(lun) ? int8_t(storage->readOnly()) : -1; }
 int8_t read(uint8_t lun, uint8_t* data, uint32_t address, uint16_t count) {
     openosc::usbHostClaimed = true;
     if (!ready(lun)) return -1;

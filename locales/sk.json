@@ -1917,6 +1917,7 @@
         "scope_card_next_line": "Ďalšia čiara",
         "scope_analog_zero_hint": "Hardvérová nula vstupu. Posúva rozsah ADC pre nové zachytenia.",
         "scope_analog_zero_hint_held": "Hardvérová nula vstupu. Uplatní sa po RUN.",
-        "scope_digital_offset_hint": "Posúva iba vykreslenú stopu. Záznam a trigger sa nemenia."
+        "scope_digital_offset_hint": "Posúva iba vykreslenú stopu. Záznam a trigger sa nemenia.",
+        "msg_check_fat_recovery": "Iba na čítanie. Check FAT v Recovery"
     }
 }

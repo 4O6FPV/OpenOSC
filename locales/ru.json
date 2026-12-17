@@ -1913,6 +1913,7 @@
         "scope_card_next_line": {"full": "Следующая линия", "short": "След. линия"},
         "scope_analog_zero_hint": "Аппаратный ноль входа. Сдвигает диапазон АЦП для новых записей.",
         "scope_analog_zero_hint_held": "Аппаратный ноль входа. Применится после RUN.",
-        "scope_digital_offset_hint": "Сдвигает только изображение луча. Запись и запуск не меняются."
+        "scope_digital_offset_hint": "Сдвигает только изображение луча. Запись и запуск не меняются.",
+        "msg_check_fat_recovery": "Диск только для чтения. Check FAT в Recovery"
     }
 }

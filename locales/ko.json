@@ -1648,6 +1648,7 @@
     "scope_card_next_line": "다음 커서",
     "scope_analog_zero_hint": "입력 하드웨어 영점. 새 수집의 ADC 범위 이동.",
     "scope_analog_zero_hint_held": "입력 하드웨어 영점. RUN 후 적용.",
-    "scope_digital_offset_hint": "표시된 트레이스만 이동. 기록과 트리거는 유지."
+    "scope_digital_offset_hint": "표시된 트레이스만 이동. 기록과 트리거는 유지.",
+    "msg_check_fat_recovery": "읽기 전용. Recovery에서 Check FAT 실행"
   }
 }

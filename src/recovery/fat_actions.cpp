@@ -23,6 +23,7 @@ void RecoveryController::fatReportKey(uint32_t key) {
     // A restorable mirror is offered on its own; the ordinary repair stays refused until it is done.
     mirrorRestore_ = report.blocked() && report.mirrorRestorable;
     if ((key & Keypad::F4) || (!mirrorRestore_ && (report.blocked() || !report.fixes()))) {
+        fatCheck_.finishInspection();
         if (updateFolderError_) prepareUpdateFolder();
         showMain();
         return;

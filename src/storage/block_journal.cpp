@@ -45,6 +45,12 @@ struct VolumeMarker {
     uint32_t magic, version, bootCrc, crc;
 };
 
+// Old readers use the original record prefix. A write by an older build invalidates
+// the root checkpoint until a clean check has recorded that build's changes.
+struct RootRevision {
+    uint32_t recordCrc, sequence, crc;
+};
+
 struct Complete {
     uint32_t magic, sequence, recordCrc, crc;
 };
@@ -101,12 +107,19 @@ bool BlockJournal::open(uint8_t* scratch) {
     Volume volume;
     if (!readVolume(volume)) return false;
     if (!volume.root || volume.fingerprint != marker.bootCrc) return true;
+    volume_ = volume;
     active_ = true;
     if (!scan()) return false;
     if (pending_) {
         if (!nor_.read(slotAddress(slot_) + BlockBytes, scratch, BlockBytes)) return fail("CANNOT READ JOURNAL DATA");
         if (!finish(scratch)) return false;
     }
+    return true;
+}
+
+bool BlockJournal::housekeeping(uint8_t* scratch) {
+    if (!active_) return true;
+    const auto& volume = volume_;
     // A computer attached through stock USB may have updated the physical bits outside the journal.
     if (volume.bootState != (record_.bootState >> PhysicalStateShift)
         && !saveBootState(volume.bootState | (uint32_t(volume.bootState) << PhysicalStateShift))) return false;
@@ -129,6 +142,25 @@ bool BlockJournal::removeStockLongName(uint32_t address, uint32_t entry, uint8_t
     if (!nor_.read(previousBlock, scratch, BlockBytes)) return false;
     scratch[BlockBytes - DirectoryEntryBytes] = 0xe5;
     return write(previousBlock, scratch) && nor_.read(address, scratch, BlockBytes);
+}
+
+bool BlockJournal::stockAppend(const uint8_t* live, const uint8_t* saved) {
+    if (saved[0] || !live[0]) return false;
+    bool end = false;
+    for (unsigned p = 0; p < BlockBytes; p += DirectoryEntryBytes) {
+        const auto* entry = live + p;
+        if (!entry[0]) end = true;
+        if (!std::memcmp(entry, saved + p, DirectoryEntryBytes)) continue;
+        if (end || (saved[p] && saved[p] != 0xe5)) return false;
+        if (entry[11] == 8 && !std::memcmp(entry, "FLASH      ", 11)) continue;
+        if (entry[11] == 0x0f && p + DirectoryEntryBytes < BlockBytes
+            && stockLongName(entry, shortNameChecksum(entry + DirectoryEntryBytes))) continue;
+        if ((entry[11] & 0x18) != 0x10) return false;
+        bool known = false;
+        for (const auto* name : StockDirectories) if (!std::memcmp(entry, name, 11)) known = true;
+        if (!known) return false;
+    }
+    return true;
 }
 
 bool BlockJournal::reconcileStockRoot(const Volume& volume, uint8_t* scratch) {
@@ -196,6 +228,8 @@ bool BlockJournal::prepareFormat() {
     marker.crc = recordCrc(marker);
     if (!nor_.programPage(MarkerAddress, reinterpret_cast<const uint8_t*>(&marker), sizeof marker))
         return fail("CANNOT MARK FAT FORMAT");
+    // Invalidate both generations even when a new format happens to produce an identical BPB.
+    for (unsigned i = 0; i < 2; ++i) if (!clearMetadata(bank(i))) return false;
     error_ = nullptr;
     return true;
 }
@@ -214,6 +248,8 @@ bool BlockJournal::enable() {
     marker.crc = recordCrc(marker);
     if (!nor_.programPage(MarkerAddress + CompleteOffset, reinterpret_cast<const uint8_t*>(&marker), sizeof marker))
         return fail("CANNOT ENABLE JOURNAL");
+    volume_ = volume;
+    rootSequence_ = 0;
     record_ = {};
     slot_ = SlotCount - 1;
     active_ = true;
@@ -235,7 +271,12 @@ bool BlockJournal::scan() {
         slot_ = slot;
         found = true;
     }
+    rootSequence_ = 0;
     if (!found) return true;
+    RootRevision revision;
+    if (!nor_.read(slotAddress(slot_) + sizeof(Record), &revision, sizeof revision)) return fail("CANNOT READ ROOT REVISION");
+    rootSequence_ = revision.recordCrc == record_.crc && revision.crc == recordCrc(revision)
+        ? revision.sequence : record_.sequence;
     constexpr auto flags = uint32_t(FatBootFlags) | (uint32_t(FatBootFlags) << PhysicalStateShift);
     if (record_.target >= StockDiskBytes || record_.target % BlockBytes || (record_.bootState & ~flags))
         return fail("INVALID JOURNAL TARGET");
@@ -285,8 +326,13 @@ bool BlockJournal::write(uint32_t target, const uint8_t* data) {
 
 bool BlockJournal::publish(uint32_t slot, Record& record) {
     record.crc = recordCrc(record);
-    if (!nor_.programPage(slotAddress(slot), reinterpret_cast<const uint8_t*>(&record), sizeof record))
+    const bool root = record.target >= volume_.root && record.target - volume_.root < volume_.rootBytes;
+    struct Header { Record record; RootRevision revision; };
+    Header header{record, {record.crc, root ? record.sequence : rootSequence_, 0}};
+    header.revision.crc = recordCrc(header.revision);
+    if (!nor_.programPage(slotAddress(slot), reinterpret_cast<const uint8_t*>(&header), sizeof header))
         return fail("CANNOT COMMIT JOURNAL RECORD");
+    rootSequence_ = header.revision.sequence;
     record_ = record;
     slot_ = slot;
     return true;
@@ -323,6 +369,7 @@ bool BlockJournal::saveBootState(uint32_t state) {
 void BlockJournal::presentBootState(uint32_t address, uint8_t* data, uint32_t size) const {
     if (!active_ || address > FatBootState || size <= FatBootState - address) return;
     auto& state = data[FatBootState - address];
+    if ((state & FatBootFlags) != (record_.bootState >> PhysicalStateShift)) return;
     state = uint8_t((state & ~FatBootFlags) | (record_.bootState & FatBootFlags));
 }
 } // namespace openosc

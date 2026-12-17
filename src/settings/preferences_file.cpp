@@ -26,7 +26,7 @@ bool PreferencesFile::load() {
     if (readValid(Path, candidate, storageError)) { values_ = candidate; return true; }
     if (storageError) { error_ = TextId::MsgCannotReadSettingsJson; return false; }
     FILINFO info{};
-    if (f_stat(Path, &info) == FR_OK) { // Present but invalid: kept aside, never overwritten.
+    if (!fs_.readOnly() && f_stat(Path, &info) == FR_OK) { // Present but invalid: kept aside, never overwritten.
         if (!JsonFiles::archiveBad(Path)) { error_ = TextId::MsgCannotPreserveInvalidSettings; return false; }
         repaired_ = true;
     }
@@ -40,10 +40,11 @@ bool PreferencesFile::load() {
         if (readValid(path, candidate, storageError)) { values_ = candidate; restored_ = true; break; }
         if (storageError) { error_ = TextId::MsgCannotReadSettingsJson; return false; }
     }
-    return save(values_);
+    return fs_.readOnly() ? restored_ : save(values_);
 }
 bool PreferencesFile::save(const Preferences& values) {
     error_ = TextId::Count;
+    if (fs_.readOnly()) { error_ = TextId::MsgCheckFatRecovery; return false; }
     if (!fs_.mounted() || storage::ensureDirectory(storage::Layout::Settings) != FR_OK) { error_ = TextId::MsgSettingsDiskIsNotAvailable; return false; }
     {
         JsonWorkspace::Text json; // Off the stack (JsonWorkspace); released before backup() takes it.

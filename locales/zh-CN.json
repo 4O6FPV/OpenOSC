@@ -1703,6 +1703,7 @@
         "scope_card_next_line": "下一条线",
         "scope_analog_zero_hint": "输入端硬件零点。新采集的 ADC 范围将偏移。",
         "scope_analog_zero_hint_held": "输入端硬件零点。RUN 后生效。",
-        "scope_digital_offset_hint": "仅移动显示的波形。记录和触发不变。"
+        "scope_digital_offset_hint": "仅移动显示的波形。记录和触发不变。",
+        "msg_check_fat_recovery": "磁盘只读。请在 Recovery 中运行 Check FAT"
     }
 }

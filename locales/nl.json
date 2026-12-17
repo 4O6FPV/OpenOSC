@@ -1759,6 +1759,7 @@
         "scope_card_next_line": "Volgende lijn",
         "scope_analog_zero_hint": "Hardwarenulpunt van de ingang. Verschuift het ADC-bereik voor nieuwe opnamen.",
         "scope_analog_zero_hint_held": "Hardwarenulpunt van de ingang. Geldt na RUN.",
-        "scope_digital_offset_hint": "Verschuift alleen het getekende spoor. Opname en trigger blijven gelijk."
+        "scope_digital_offset_hint": "Verschuift alleen het getekende spoor. Opname en trigger blijven gelijk.",
+        "msg_check_fat_recovery": "Alleen lezen. Check FAT in Recovery"
     }
 }

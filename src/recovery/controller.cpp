@@ -14,11 +14,14 @@ namespace openosc {
     norReady_ = nor_.initialize();
     storageReady_ = norReady_ && disk_.initialize();
     Watchdog::progress();
+    if (storageReady_) {
+        disk_.protect();
+        if (!faulted) fatCheck_.inspectForStartup();
+    }
     if (!installName_[0]) {
         if (storageReady_) {
             updateFolderError_ = true;
-            // Keep startup usable even if the optional scan times out or Recovery previously faulted.
-            if (!faulted && fatCheck_.inspectForStartup()) prepareUpdateFolder();
+            if (!disk_.readOnly()) prepareUpdateFolder();
         }
         showMain();
     }
@@ -58,7 +61,10 @@ void RecoveryController::message(const char* title, const char* detail) {
 void RecoveryController::showMain() {
     const char* status = disk_.error();
     if (storageReady_) {
-        status = fs_.unmount() && usb_.start() ? "USB DISK AVAILABLE" : "USB DISK START FAILED";
+        const bool ready = fs_.unmount();
+        if (ready && disk_.owner() == MediaOwner::Local && !disk_.readOnly()) fatCheck_.inspectForStartup(false);
+        status = !ready || !usb_.start() ? "USB DISK START FAILED"
+               : disk_.readOnly() ? "USB READ ONLY. CHECK FAT" : "USB DISK AVAILABLE";
     }
     state_ = State::Main;
     views_.menu(selected_, nor_.geometry().jedecId, nor_.geometry().capacity,
@@ -66,7 +72,7 @@ void RecoveryController::showMain() {
 }
 void RecoveryController::prepareUpdateFolder() {
     const auto& report = fatCheck_.report();
-    if (report.needsExplicitRepair()) { updateFolderError_ = true; return; }
+    if (disk_.readOnly() || report.needsExplicitRepair()) { updateFolderError_ = true; return; }
     const auto volume = RecoveryVolume::open(fs_, storageReady_, storage::Layout::Update, report);
     updateFolderError_ = volume.status != RecoveryVolume::Status::Ready;
 }
@@ -74,8 +80,10 @@ bool RecoveryController::openVolume(const char* branch) {
     if (storageReady_) {
         Watchdog::expect(LongOperationMs);
         // The host has released the disk. Check the current FAT before permitting a local write.
-        if (!fatCheck_.reconcile()) { message("FAT REPAIR FAILED", fatCheck_.error()); return false; }
-        if (fatCheck_.error()) { message("FAT CHECK FAILED", fatCheck_.error()); return false; }
+        if (!fs_.unmount() || disk_.readOnly() || !fatCheck_.reconcile()) {
+            message("DISK READ ONLY", "RUN CHECK FAT");
+            return false;
+        }
     }
     const auto volume = RecoveryVolume::open(fs_, storageReady_, branch, fatCheck_.report());
     if (volume.status == RecoveryVolume::Status::Ready) {

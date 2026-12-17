@@ -17,6 +17,7 @@ uint32_t bootSectorSize(const uint8_t* p) {
 }
 
 bool BlockDevice::initialize() {
+    changed_ = true;
     cacheValid_ = dirty_ = failedFlush_ = protectedFormat_ = false;
     visibleBytes_ = nor_.geometry().capacity;
     blocked_ = !journal_.open(scratch_);
@@ -45,13 +46,14 @@ bool BlockDevice::initialize() {
 }
 bool BlockDevice::prepareFormat() {
     if (owner_ != MediaOwner::Local || !sync()) return false;
-    if (!journal_.supported()) return true;
+    if (!journal_.supported()) { readOnly_ = false; return true; }
     // The user already confirmed formatting. Invalidate the old journal before changing the BPB.
     blocked_ = !journal_.prepareFormat();
     if (blocked_) return false;
     cacheValid_ = false;
     visibleBytes_ = BlockJournal::StockDiskBytes;
     sectorSize_ = BlockJournal::BlockBytes;
+    readOnly_ = false;
     protectedFormat_ = true;
     return true;
 }
@@ -82,6 +84,7 @@ bool BlockDevice::writeBlock(uint32_t physical) {
 }
 bool BlockDevice::flush() {
     if (!cacheValid_ || !dirty_) return true;
+    if (readOnly_) return false;
     if (!writeBlock(cached_)) {
         failedFlush_ = journal_.active();
         return false;
@@ -135,6 +138,8 @@ bool BlockDevice::readBytes(uint32_t address, uint32_t bytes, uint8_t* data, Med
 }
 bool BlockDevice::write(uint32_t lba, uint32_t count, const uint8_t* data, MediaOwner requester) {
     if (!valid(lba, count, requester) || (!data && count)) return false;
+    if (readOnly_) return false;
+    if (count) changed_ = true;
     // A committed record owns this exact cache image until its retry finishes.
     if (failedFlush_ && count && !flush()) return false;
     if (journal_.active() && lba == 0 && count) {

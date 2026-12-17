@@ -2764,6 +2764,7 @@
         "scope_card_next_line": {"full": "Siguiente línea", "short": "Sig. línea"},
         "scope_analog_zero_hint": "Cero de entrada por hardware. Desplaza el rango del ADC en las capturas nuevas.",
         "scope_analog_zero_hint_held": "Cero de entrada por hardware. Se aplica tras RUN.",
-        "scope_digital_offset_hint": "Solo desplaza la traza dibujada. El registro y el disparo no cambian."
+        "scope_digital_offset_hint": "Solo desplaza la traza dibujada. El registro y el disparo no cambian.",
+        "msg_check_fat_recovery": "Solo lectura. Check FAT en Recovery"
     }
 }

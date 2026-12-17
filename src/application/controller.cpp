@@ -48,6 +48,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
 [[gnu::noinline]] void ApplicationController::bootNotice(const PreferencesResult &applied) {
     char result[112]; applied.text(result,sizeof result);
     if (bootStart_.notice != TextId::Count) view_.notify(Tooltip::Critical, tr(bootStart_.notice), Board::milliseconds());
+    else if (fs_.readOnly()) view_.notify(Tooltip::Critical, tr(TextId::MsgCheckFatRecovery), Board::milliseconds());
     else if (!applied.ok()) view_.notify(Tooltip::Critical, result,Board::milliseconds());
     else if (preferences_.error()) view_.notify(Tooltip::Critical, preferences_.error(), Board::milliseconds());
     else if (preferences_.repaired() && preferences_.restored()) view_.notify(Tooltip::Critical, tr(TextId::MsgBadSettingsArchivedBackupCopyRestored), Board::milliseconds());
@@ -487,7 +488,8 @@ void ApplicationController::store(uint32_t now) {
     if (!pending) { saveProblem_ = saveWarned_ = nullptr; saveCheckedAt_ = now - 60000; saveWarnedAt_ = now - 600000; }
     else if (opened || int32_t(now - saveCheckedAt_) >= 60000) {
         saveCheckedAt_ = now;
-        saveProblem_ = !fs_.mounted() ? tr(TextId::MsgNoStorageSettingsWillNotSave) : !fs_.refreshFree() ? tr(TextId::MsgStorageErrorSettingsMayNotSave)
+        saveProblem_ = fs_.readOnly() ? tr(TextId::MsgCheckFatRecovery)
+                     : !fs_.mounted() ? tr(TextId::MsgNoStorageSettingsWillNotSave) : !fs_.refreshFree() ? tr(TextId::MsgStorageErrorSettingsMayNotSave)
                      : fs_.freeBytes() < 16384 ? tr(TextId::MsgStorageFullSettingsWillNotSave) : nullptr;
     }
     if (uiReady_ && state_.settingsOpen && !settingsMenu_.information() && (saveProblem_ != before || pending != saveShownPending_))

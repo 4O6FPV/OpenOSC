@@ -1962,6 +1962,7 @@
         "scope_card_next_line": {"full": "Наступна лінія", "short": "Наст. лінія"},
         "scope_analog_zero_hint": "Апаратний нуль входу. Зсуває діапазон АЦП для нових записів.",
         "scope_analog_zero_hint_held": "Апаратний нуль входу. Застосується після RUN.",
-        "scope_digital_offset_hint": "Зсуває лише зображення променя. Запис і тригер не змінюються."
+        "scope_digital_offset_hint": "Зсуває лише зображення променя. Запис і тригер не змінюються.",
+        "msg_check_fat_recovery": "Лише читання. Check FAT у Recovery"
     }
 }

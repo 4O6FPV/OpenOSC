@@ -9,14 +9,18 @@ bool local(BYTE drive) { return !drive && disk && disk->owner() == openosc::Medi
 namespace openosc {
 void registerFatDevice(BlockDevice* device) { disk = device; }
 }
-extern "C" DSTATUS disk_initialize(BYTE drive) { return local(drive) ? 0 : STA_NOINIT; }
-extern "C" DSTATUS disk_status(BYTE drive) { return local(drive) ? 0 : STA_NOINIT; }
+extern "C" DSTATUS disk_status(BYTE drive) {
+    if (!local(drive)) return STA_NOINIT;
+    return disk->readOnly() ? STA_PROTECT : 0;
+}
+extern "C" DSTATUS disk_initialize(BYTE drive) { return disk_status(drive); }
 extern "C" DRESULT disk_read(BYTE drive, BYTE* data, LBA_t lba, UINT count) {
     if (!local(drive)) return RES_NOTRDY;
     return disk->read(lba, count, data, openosc::MediaOwner::Local) ? RES_OK : RES_ERROR;
 }
 extern "C" DRESULT disk_write(BYTE drive, const BYTE* data, LBA_t lba, UINT count) {
     if (!local(drive)) return RES_NOTRDY;
+    if (disk->readOnly()) return RES_WRPRT;
     return disk->write(lba, count, data, openosc::MediaOwner::Local) ? RES_OK : RES_ERROR;
 }
 extern "C" DRESULT disk_ioctl(BYTE drive, BYTE command, void* output) {

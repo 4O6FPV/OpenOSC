@@ -107,7 +107,12 @@ void RecoveryController::perform() {
     } else if (action_ == Action::Format) {
         formatStorage();
     } else {
-        if (!fs_.unmount() || !usb_.stop() || (storageReady_ && !nor_.restoreLegacyAddressing())) {
+        if (!fs_.unmount() || !usb_.stop()) {
+            message("STORAGE ERROR", "CANNOT FINISH DISK OPERATIONS");
+            return;
+        }
+        if (storageReady_ && !disk_.readOnly()) fatCheck_.inspectForStartup(false);
+        if (storageReady_ && !nor_.restoreLegacyAddressing()) {
             message("STORAGE ERROR", "CANNOT FINISH DISK OPERATIONS");
             return;
         }

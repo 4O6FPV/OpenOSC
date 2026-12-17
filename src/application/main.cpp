@@ -6,6 +6,7 @@
 #include "openosc/platform/power.hpp"
 #include "openosc/display/display.hpp"
 #include "openosc/application/controller.hpp"
+#include "openosc/application/storage_check.hpp"
 #include "openosc/application/boot_guard.hpp"
 #include "openosc/application/boot_timing.hpp"
 #include "openosc/update/crc32.hpp"
@@ -48,7 +49,7 @@ int main() {
     BootTiming::mark(BootTiming::Nor);
     const bool diskReady = norReady && disk.initialize();
     BootTiming::mark(BootTiming::Disk);
-    const bool fsReady = diskReady &&
+    const bool fsReady = diskReady && checkApplicationStorage(disk, true) &&
         fs.mountPrepared(storage::DirectorySet::Application, [] { BootTiming::mark(BootTiming::Fat); });
     boot_diagnostics.flashStatus = fs.result();
     BootTiming::mark(BootTiming::Mounted);

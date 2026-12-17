@@ -17,6 +17,11 @@ void RecoveryController::serviceFormat() {
     if (formatter_.state()==fat::Formatter::State::Failed) { message("FORMAT FAILED",formatter_.error()); return; }
     if (!formatter_.busy()) {
         storageReady_ = true;
+        if (!fs_.unmount() || !fatCheck_.inspectForStartup(false)) {
+            disk_.protect();
+            message("DISK READ ONLY", "CANNOT VERIFY NEW FAT");
+            return;
+        }
         updateFolderError_ = false; // The formatter has created the standard directories.
         message("FORMAT COMPLETE", "NEW FAT READY. RETURN TO USB DISK.");
         return;
