@@ -18,6 +18,7 @@ public:
     explicit UsbMassStorage(BlockDevice& disk) : disk_(disk) {}
     bool start();
     bool stop();
+    void service();
     bool hostReleased();
     bool active() const { return active_; }
     uint32_t state() const;

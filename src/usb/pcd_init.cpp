@@ -4,26 +4,33 @@
 
 extern "C" void HAL_PCD_MspInit(PCD_HandleTypeDef* handle) {
 #ifndef OPENOSC_APPLICATION
-    RCC_PeriphCLKInitTypeDef clock{};
-    clock.PeriphClockSelection = RCC_PERIPHCLK_USB;
-    clock.UsbClockSelection = RCC_USBCLKSOURCE_HSI48;
-    if (HAL_RCCEx_PeriphCLKConfig(&clock) != HAL_OK) return;
+    // Display::initialize() already locked PLL3Q to 48 MHz from the 25 MHz crystal.
+    // Only touch the USB kernel clock mux (HAL_RCCEx_PeriphCLKConfig would reprogram PLL3).
+    if (__HAL_RCC_GET_FLAG(RCC_FLAG_PLL3RDY)) {
+        __HAL_RCC_USB_CONFIG(RCC_USBCLKSOURCE_PLL3);
+    } else {
+        __HAL_RCC_USB_CONFIG(RCC_USBCLKSOURCE_HSI48);
+    }
 #endif
     HAL_PWREx_EnableUSBVoltageDetector();
     __HAL_RCC_USB1_OTG_HS_CLK_ENABLE();
-#ifdef OPENOSC_APPLICATION
     __HAL_RCC_USB1_OTG_HS_FORCE_RESET();
     __DSB();
     __HAL_RCC_USB1_OTG_HS_RELEASE_RESET();
-#endif
     GPIO_InitTypeDef gpio{};
     gpio.Pin = GPIO_PIN_11 | GPIO_PIN_12;
     gpio.Mode = GPIO_MODE_AF_PP;
     gpio.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
     gpio.Alternate = GPIO_AF10_OTG1_HS;
     HAL_GPIO_Init(GPIOA, &gpio);
+#ifdef OPENOSC_APPLICATION
     HAL_NVIC_SetPriority(OTG_HS_IRQn, 4, 0); // Control/data completions precede acquisition bookkeeping.
     HAL_NVIC_EnableIRQ(OTG_HS_IRQn);
+#else
+    // Recovery services HAL_PCD_IRQHandler in thread mode so NOR flash I/O feeds the watchdog.
+    HAL_NVIC_DisableIRQ(OTG_HS_IRQn);
+    HAL_NVIC_ClearPendingIRQ(OTG_HS_IRQn);
+#endif
 }
 
 extern "C" USBD_StatusTypeDef USBD_LL_Init(USBD_HandleTypeDef* device) {

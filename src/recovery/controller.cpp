@@ -27,6 +27,7 @@ namespace openosc {
         Watchdog::heartbeat(); // The one proof that Recovery's loop goes on (docs/WATCHDOG.md).
         if (installName_[0]) installRequested();
         Board::service();
+        usb_.service();
         usb_.state();
         usb_.hostReleased();
         const uint32_t key = Keypad::pressed();
