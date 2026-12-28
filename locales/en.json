@@ -165,6 +165,22 @@
         "settings_display": "Display",
         "settings_files_and_usb": "Files & USB",
         "settings_device": "Device",
+        "plugins": "Plugins",
+        "plugin_file": {
+            "full": "File",
+            "note": "Row: the .OPL file chosen"
+        },
+        "plugin_enable": "Enable",
+        "plugin_disable": "Disable",
+        "plugin_enable_title": "Enable plugin?",
+        "plugin_replace_title": "Stop the running plugin?",
+        "plugin_press_key": {
+            "full": "Press the key on the instrument itself",
+            "note": "Refusal: a remote key cannot enable a plugin or send its waveform to the generator"
+        },
+        "plugin_none": "No .OPL files in {path}",
+        "plugin_output_off": "Turn the generator output off first",
+        "plugin_truncated": "Not all plugin files are listed",
         "settings_wireless_module": "Wireless Module",
         "settings_brightness": "Brightness",
         "settings_top_bar_counter": "Top bar counter",

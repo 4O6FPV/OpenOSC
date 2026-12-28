@@ -171,6 +171,16 @@
         "settings_display": "Pantalla",
         "settings_files_and_usb": "Archivos y USB",
         "settings_device": "Dispositivo",
+        "plugins": "Complementos",
+        "plugin_file": "Archivo",
+        "plugin_enable": "Activar",
+        "plugin_disable": "Desactivar",
+        "plugin_enable_title": "¿Activar complemento?",
+        "plugin_replace_title": "¿Detener el complemento en uso?",
+        "plugin_press_key": "Pulse la tecla en el propio instrumento",
+        "plugin_none": "Sin archivos .OPL en {path}",
+        "plugin_output_off": "Desactive primero la salida del generador",
+        "plugin_truncated": "No se muestran todos los complementos",
         "settings_wireless_module": {
             "full": "Módulo inalámbrico",
             "short": "Mód. inalámbrico"

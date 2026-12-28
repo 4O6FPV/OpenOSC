@@ -49,6 +49,7 @@ void ApplicationController::pauseHiddenCapture(uint32_t now, bool enumerating) {
         || panel_ == Panel::GainMatch // Live capture is the wizard's source.
         || (recorder_ && recorderLive() && state_.mode == MeasurementMode::Oscilloscope)
         || bodeRunning() // A sweep takes records behind its own plot.
+        || pluginReadsScope()
         ;
     if (uiReady_ && view_.overlayActive() && !wirelessIdle && !data_.zeroBusy() && !measuring && !autoBusy() &&
         data_.scopeRequest().trigger.mode == scope::TriggerMode::Auto) hiddenAt_ = now;
@@ -114,6 +115,9 @@ void ApplicationController::refreshSoftKeys() {
         return;
 #if defined(__arm__)
     } else if (panel_ == Panel::Companion && companionSoftKeys(keys)) {
+#endif
+#if OPENOSC_PLUGINS
+    } else if (panel_ == Panel::Plugins) { keys = pluginSoftKeys();
 #endif
     } else if (panel_ == Panel::Themes) { // F1 deletes the theme framed; F3 puts back the one in force, F4 keeps the one shown.
         keys = Keys::list(false);
@@ -335,7 +339,7 @@ void ApplicationController::displayData(uint32_t now) {
                 // The menu has no display reader. A single-slot capture can reuse the arena once the
                 // host has taken its record, passed over it with RUN, or stopped asking for it.
                 data_.skipScopeDisplayFrame();
-            }
+            } else if (pluginRecordDone()) data_.skipScopeDisplayFrame(); // As the panel above: the next one, please.
             showDecoder(now);
             if (view_.overlayActive()) { // Its status pill stays on show: RUN or HOLD changed from the menu (#757).
                 view_.captureStatus(data_.status(), data_.scopeHeld());
@@ -404,6 +408,9 @@ void ApplicationController::displayData(uint32_t now) {
         const bool currentLoop = meter.currentLoop();
         if (dataRefresh_ || lastMeterSequence_ != reading.sequence || lastMeterGaugeSequence_ != gauge.sequence || lastMeterSelecting_ != selecting ||
             lastMeterHold_ != meter.holding() || lastMeterStatus_ != status || lastMeterCharge_ != charge || lastMeterWarning_ != warning ||
+#if OPENOSC_PLUGINS
+            pluginShown_ != pluginRevision() ||
+#endif
             lastMeterCurrentLoop_ != currentLoop || lastQcVerdict_ != qcVerdict_ || lastQcChecks_ != qcPasses_ + qcFails_) {
             ui::MeterContext context{&meter.statistics(), &meter.history(), &meter.relative(), prefs_.meter.display,
                                           bool(prefs_.meter.statistics), prefs_.meter.shownFace(), prefs_.meter.shownPalette(),
@@ -420,6 +427,9 @@ void ApplicationController::displayData(uint32_t now) {
                     context.qcLabel = qcVerdict_ == dmm::QcVerdict::Pass ? "OK" : tr(reading.primary.si < low ? TextId::LevelLow : TextId::LevelHigh);
             }
             if (qc_.enabled) { qcPrepare(reading); context.qcLimits = qcLimits_; context.qcCounts = qcCounts_; context.qcTag = qcTag_; }
+#if OPENOSC_PLUGINS
+            pluginReading(context);
+#endif
             view_.multimeter(reading, meter.holding(), status, context);
             lastQcVerdict_ = qcVerdict_; lastQcChecks_ = qcPasses_ + qcFails_;
             lastMeterSelecting_ = selecting;

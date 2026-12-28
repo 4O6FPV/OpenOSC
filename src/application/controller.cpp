@@ -24,6 +24,9 @@
 #include "openosc/application/power_hold.hpp"
 #include "openosc/usb/instrument_usb.hpp"
 #include "openosc/companion/link.hpp"
+#if OPENOSC_PLUGINS
+#include "openosc/plugin/session.hpp"
+#endif
 #ifdef OPENOSC_DIAG_MAILBOX
 #include "openosc/application/local_control.hpp"
 #endif
@@ -164,6 +167,9 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
     started_ = uiReady_ && backend && applied.ok();
     if (bootStart_.armed) guardConfirmation_.armed(Board::milliseconds());
     performance_.start(DWT->CYCCNT);
+#if OPENOSC_PLUGINS
+    plugin::Session::instance().init();
+#endif
     InputService::enable();
     while (true) {
         const uint32_t passStart = Board::milliseconds();
@@ -213,6 +219,9 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         if (recorder_) serviceRecorder(now);
         serviceAwgFiles(now);
         serviceClone();
+#if OPENOSC_PLUGINS
+        if (!shots_.busy()) servicePlugins(now); // Before displayData(): a reading and its result show together.
+#endif
         // Step the decoder before displayData() so a newly published ResultSet is handed to
         // DecodeTable/DecodeStrip with its matching revision before render() draws (avoids a
         // one-frame stale-revision flash where DecodeTable::draw() resets c.set to nullptr).
@@ -264,6 +273,9 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
             }
             serviceDecoderCsv(now); // A file being saved: one bounded slice; nothing when none is.
             serviceThemes(now); // After the keys: a list just left gives the theme back before it is drawn.
+#if OPENOSC_PLUGINS
+            dropPlugins(); // Nor is a picture just left.
+#endif
             store(now);
             if (uiReady_) {
                 const uint32_t start = DWT->CYCCNT;

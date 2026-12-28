@@ -43,6 +43,9 @@ public:
         a_.closeCaptures();
         a_.closeSessions(false);
         a_.closeAwgFiles(false);
+#if OPENOSC_PLUGINS
+        a_.stopPlugins();
+#endif
         cancelCsvFiles();
 #if defined(__arm__)
         return companion::suspendFileStorage();

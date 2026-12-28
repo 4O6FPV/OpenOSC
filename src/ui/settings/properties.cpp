@@ -68,7 +68,7 @@ PropertyKind SettingsProperties::kind(unsigned row) const {
     case Action::TooltipCritical: return PropertyKind::Info; // Nothing to choose.
     // A way into another screen's editor or the Wireless Module menu: opened as a page, Back returns here.
     case Action::ScopeLayout: case Action::ScopeColors: case Action::MeterAppearance: case Action::MeterFunctionKeys:
-    case Action::GeneratorLayout: case Action::Companion: return PropertyKind::Page;
+    case Action::GeneratorLayout: case Action::Companion: case Action::Plugins: return PropertyKind::Page;
     default:
         if (guideRow(entry.action) < KeyGuide::Rows) return PropertyKind::Info;
         return tooltipRow(entry.action) ? PropertyKind::Choice : PropertyKind::Action;

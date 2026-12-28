@@ -1,0 +1,12 @@
+{
+    "id": "openosc.cvbs",
+    "name": "CVBS preview",
+    "source": "scope_ch1",
+    "revision": 1,
+    "params": [
+        {"label": "0Auto 1PAL 2NT", "default": 0, "min": 0, "max": 2},
+        {"label": "Brightness %", "default": 0, "min": -50, "max": 50},
+        {"label": "Contrast %", "default": 100, "min": 50, "max": 200}
+    ],
+    "files": ["cvbs.c"]
+}

@@ -17,5 +17,9 @@ public:
     // physical keys. False while an earlier one is still held or its events are not taken (injecting).
     static bool inject(uint32_t key, uint32_t ms);
     static bool injecting();
+    // The event taken last is a tap of the instrument's own keys, made after `since` (a question's own
+    // appearance: a key queued for the screen before it is no answer). Never while an injected key was
+    // held at any time a tap can last: a host answers no question that asks for a person.
+    static bool physicalSince(uint32_t since);
 };
 } // namespace openosc

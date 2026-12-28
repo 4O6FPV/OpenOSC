@@ -1,0 +1,14 @@
+{
+    "id": "openosc.ntc",
+    "name": "NTC thermometer",
+    "source": "resistance",
+    "unit": "degC",
+    "decimals": 1,
+    "revision": 1,
+    "params": [
+        {"label": "R at 25C kohm", "default": 10, "min": 0.1, "max": 100},
+        {"label": "Beta K", "default": 3950, "min": 2600, "max": 4500},
+        {"label": "Offset C", "default": 0, "min": -50, "max": 50}
+    ],
+    "files": ["ntc.c"]
+}

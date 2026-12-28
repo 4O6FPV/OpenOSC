@@ -376,7 +376,7 @@ void ApplicationController::serviceCompanion(uint32_t now, scpi::Engine &engine)
     const bool storageReady = uiReady_ && fs_.mounted() && shutdown_ == Shutdown::None && !recoveryPending_;
     companion::serviceFileStorage(now, storageReady, storageReady && !shots_.busy() &&
         !data_.scopeRecording() && !data_.meterLogger().active() && !data_.meterSession().active() &&
-        !imageReader_.busy() && panel_ != Panel::Images && !capturesBrowsing() && !recorder_ && !sessionsBrowsing() && !awgFiles_ &&
+        !imageReader_.busy() && panel_ != Panel::Images && !capturesBrowsing() && !recorder_ && !sessionsBrowsing() && !awgFiles_ && !pluginsBrowsing() &&
         !upload_.open()); // An SCPI firmware upload owns its .TMP and the name it replaces in /openosc/UPDATE.
     if (shutdown_ != Shutdown::None || recoveryPending_) link.stop(true);
     now = Board::milliseconds(); // Storage work can precede the first wire poll of a reserved window.

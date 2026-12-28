@@ -119,22 +119,24 @@ void ApplicationController::awgFileKeys(uint32_t keys, uint32_t now) {
     } else loadAwgFile(now);
     refreshSoftKeys();
 }
-void ApplicationController::loadAwgFile(uint32_t now) {
+bool ApplicationController::arbitraryStaged(generator::ArbitraryBanks::Stage stage, uint32_t now) {
     using Stage = generator::ArbitraryBanks::Stage;
+    if (stage == Stage::Ready) return true;
+    view_.notify(Tooltip::Unavailable, tr(stage == Stage::Busy ? TextId::MsgAwgMemoryInUseOverUsb
+                                          : stage == Stage::Conflict ? TextId::MsgTurnTheOutputOffOrSelectAwg
+                                                                     : TextId::MsgNoAwgOnThisGenerator), now);
+    return false;
+}
+void ApplicationController::loadAwgFile(uint32_t now) {
     auto &output = data_.generator();
     if (data_.zeroBusy() || bodeOwns()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgGeneratorInUse), now); return; }
     auto stage = output.beginArbitrary(awgFiles_);
 #if OPENOSC_BOARD == 703
-    if (stage == Stage::Conflict) { // Built-in DAC signal playing and an earlier AWG table loaded.
+    if (stage == generator::ArbitraryBanks::Stage::Conflict) { // Built-in DAC signal playing and an earlier AWG table loaded.
         if (auto *scratch = awgFiles_->scratch()) stage = output.beginArbitrary(awgFiles_, scratch);
     }
 #endif
-    switch (stage) {
-    case Stage::Ready: break;
-    case Stage::Busy: view_.notify(Tooltip::Unavailable, tr(TextId::MsgAwgMemoryInUseOverUsb), now); return;
-    case Stage::Conflict: view_.notify(Tooltip::Unavailable, tr(TextId::MsgTurnTheOutputOffOrSelectAwg), now); return;
-    default: view_.notify(Tooltip::Unavailable, tr(TextId::MsgNoAwgOnThisGenerator), now); return;
-    }
+    if (!arbitraryStaged(stage, now)) return;
     if (!awgFiles_->open()) { output.abortArbitrary(awgFiles_); view_.notify(Tooltip::Critical, awgFiles_->error(), now); return; }
     char text[128];
     i18n::format<TextId::AwgLoading>(text, sizeof text, awgFiles_->path());

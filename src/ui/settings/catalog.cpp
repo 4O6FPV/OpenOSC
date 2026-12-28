@@ -17,6 +17,9 @@ constexpr SettingsEntry root[] = {
     // Each language names this row in itself and in English ("Язык / Language"): found whatever is in force.
     {TextId::SettingsLanguage, Action::Language},
     {TextId::SettingsKeysAndTips, Action::None, Page::KeysAndTips},
+#if OPENOSC_PLUGINS
+    {TextId::Plugins, Action::Plugins},
+#endif
     {TextId::Back, Action::Back},
 };
 constexpr SettingsEntry display[] = {

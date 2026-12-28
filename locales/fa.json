@@ -4340,6 +4340,16 @@
         "settings_waveforms": {
             "full": "شکل موج‌ها"
         },
+        "plugins": "افزونه‌ها",
+        "plugin_file": "فایل",
+        "plugin_enable": "فعال‌سازی",
+        "plugin_disable": "غیرفعال‌سازی",
+        "plugin_enable_title": "افزونه فعال شود؟",
+        "plugin_replace_title": "افزونه در حال اجرا متوقف شود؟",
+        "plugin_press_key": "کلید روی خود دستگاه را بزنید",
+        "plugin_none": "فایل .OPL در {path} وجود ندارد",
+        "plugin_output_off": "ابتدا خروجی ژنراتور را خاموش کنید",
+        "plugin_truncated": "همه فایل‌های افزونه نمایش داده نمی‌شوند",
         "settings_wireless_module": {
             "full": "ماژول بی‌سیم"
         },

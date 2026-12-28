@@ -333,6 +333,9 @@ bool ApplicationController::applyGenerator(const generator::Settings &settings, 
     case Panel::Trigger: triggerKeys(keys, now, fine); break;
     case Panel::Analyze: analyzeKeys(keys, now); break;
     case Panel::Clone: cloneKeys(keys, now); break;
+#if OPENOSC_PLUGINS
+    case Panel::Plugins: pluginKeys(keys, now); break;
+#endif
     case Panel::Decoder: decoderPanelKeys(keys, now); break;
     case Panel::Bode: bodeKeys(KeyEvents{}, keys, now); break; // onKeys hands it on first (MODE included).
     default: editorKeys(keys, now, fine, repeated); break;

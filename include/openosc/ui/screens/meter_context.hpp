@@ -44,6 +44,9 @@ struct MeterContext {
     const char *qcLabel = nullptr;
     const char *qcLimits = nullptr, *qcCounts = nullptr;
     const char *qcTag = nullptr; // "QC ±5%" or "QC Min-Max": the pill after LIVE / HOLD on every DMM view (ScreenHost::qc).
+    // A DMM plugin in force (docs/PLUGINS.md; null: none): its name, its result for this reading and its own
+    // line. In QC check's place while that is off: the band, or the pill on the analog and trend displays.
+    const char *plugin = nullptr, *pluginValue = "", *pluginStatus = "";
     unsigned dbmOhms = dmm::DbmReference::Default; // What an AC voltage's dBm is referred to (GitHub #747).
 };
 } // namespace openosc::ui

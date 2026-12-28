@@ -552,6 +552,45 @@ private:
     void cloneKeys(uint32_t keys, uint32_t now);
     void sendClone(uint32_t now);
     void saveClone(uint32_t now);
+    // A stage of the Arbitrary memory asked for: true to fill it, else said why not.
+    bool arbitraryStaged(generator::ArbitraryBanks::Stage stage, uint32_t now);
+    // Settings > Plugins (plugins.cpp, docs/PLUGINS.md): the panel over plugin::Session, on the LVGL heap
+    // while it is open. An enabled module goes on without it: a DMM one with every reading, a Scope or
+    // generator one while the panel shows it.
+#if OPENOSC_PLUGINS
+    struct PluginScreen;
+    PluginScreen *plugins_ = nullptr;
+    bool pluginRunning_ = false;   // As the last pass left it: a module that stopped by itself is told once.
+    uint32_t pluginShown_ = 0;     // The session's revision the DMM screen shows.
+    char pluginValue_[32] = "";    // Its result as text, for the DMM screen.
+    void openPlugins(uint32_t now);
+    void closePlugins();           // The panel's memory; the module goes on.
+    void dropPlugins() { if (plugins_ && panel_ != Panel::Plugins) closePlugins(); } // MODE, Settings, Remote, any other way out.
+    void stopPlugins();            // The module too: a shutdown, Recovery.
+    void rebuiltPlugins();         // The screen's objects were made again.
+    [[gnu::noinline]] void servicePlugins(uint32_t now);
+    void showPlugins();
+    void showPluginCard(unsigned row);
+    void pluginKeys(uint32_t keys, uint32_t now);
+    void pluginCardKeys(uint32_t keys, uint32_t now);
+    void pluginQuestionKeys(uint32_t keys, uint32_t now);
+    void pluginPictureKeys(uint32_t keys, uint32_t now);
+    [[gnu::noinline]] void askPlugin(bool replace);
+    void showPluginResult(uint32_t now);
+    bool pluginKeyHere(uint32_t now); // The key taken is a person's, else said so.
+    [[gnu::noinline]] void sendPluginWaveform(uint32_t now);
+    ui::SoftKeys pluginSoftKeys() const;
+    bool pluginReadsScope() const; // Its picture needs records behind the panel.
+    bool pluginRecordDone() const; // The newest record is the one its picture shows.
+    uint32_t pluginRevision() const;
+    bool pluginOnMeter() const;    // An enabled DMM plugin.
+    void pluginReading(ui::MeterContext &context); // Its line on the DMM screen.
+    bool pluginsBrowsing() const { return plugins_ != nullptr; } // The PLUGINS files are listed (MMEM:DEL waits).
+#else
+    static constexpr bool pluginsBrowsing() { return false; }
+    static constexpr bool pluginReadsScope() { return false; }
+    static constexpr bool pluginRecordDone() { return false; }
+#endif
     [[gnu::noinline]] bool restoreAwgFile();
     [[gnu::noinline]] void finishAwgFile(uint32_t rate, uint32_t now);
     uint32_t logShownAt_ = 0;
@@ -672,7 +711,7 @@ private:
     bool restoreAuto();
     void serviceInstruments(uint32_t now);
     void queuePlotSave(uint32_t now);
-    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterQc, QcStatistics, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, QcFiles, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder, Clone, Themes };
+    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterQc, QcStatistics, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, QcFiles, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder, Clone, Themes, Plugins };
     Panel panel_ = Panel::None;
     // Menus over SCPI (GitHub #333, remote/menus.cpp): a host reads a menu's row by its token and sets it
     // through the panel's own list and apply path (MenuRows), and runs Analyze's and the Bode panel's

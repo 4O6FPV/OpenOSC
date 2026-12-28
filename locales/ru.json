@@ -129,6 +129,16 @@
         "settings_display": "Экран",
         "settings_files_and_usb": "Файлы и USB",
         "settings_device": "Прибор",
+        "plugins": "Плагины",
+        "plugin_file": "Файл",
+        "plugin_enable": "Включить",
+        "plugin_disable": "Выключить",
+        "plugin_enable_title": "Включить плагин?",
+        "plugin_replace_title": "Остановить текущий плагин?",
+        "plugin_press_key": "Нажмите клавишу на самом приборе",
+        "plugin_none": "Нет файлов .OPL в {path}",
+        "plugin_output_off": "Сначала выключите выход генератора",
+        "plugin_truncated": "Показаны не все файлы плагинов",
         "settings_wireless_module": {
             "full": "Беспроводной модуль",
             "short": "Беспров. модуль"

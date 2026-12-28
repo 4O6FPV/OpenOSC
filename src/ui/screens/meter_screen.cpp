@@ -397,7 +397,8 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     const bool showBar = context.showBar && context.display != 2;
     const bool browsing = context.display == 2 && context.archive;
     // QC check's band goes where the bar is: shown with the bar off, it takes the bar's rows (or its own).
-    const bool qcBand = context.qcActive && context.display != AnalogDisplay && context.display != 2;
+    const bool plugin = context.plugin && !context.qcActive; // Its result in the check's place.
+    const bool qcBand = (context.qcActive || plugin) && context.display != AnalogDisplay && context.display != 2;
     if (browsing != browsing_ || (context.display == AnalogDisplay) != analog_ || statisticsRows != statistics_ || showBar != bar_ || (context.display == 2) != trend_ ||
         qcBand != qcBand_) {
         statistics_ = statisticsRows;
@@ -412,16 +413,18 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     host_.meterSummary().barUnit(context.showBarUnit); // Also over a held or no reading.
     {   // QC check: the verdict band over the bar's place (digital displays, not the trend).
         MeterQcBanner::View qc;
-        qc.active = context.qcActive && !analog_ && context.display != 2;
+        qc.active = (context.qcActive || plugin) && !analog_ && context.display != 2;
         qc.verdict = context.qcVerdict;
-        qc.label = context.qcLabel;
-        qc.limits = context.qcLimits ? context.qcLimits : "";
-        qc.counts = context.qcCounts ? context.qcCounts : "";
+        qc.label = plugin ? context.pluginValue : context.qcLabel;
+        qc.limits = plugin ? context.plugin : context.qcLimits ? context.qcLimits : "";
+        qc.counts = plugin ? context.pluginStatus : context.qcCounts ? context.qcCounts : "";
+        qc.plain = plugin;
         host_.meterSummary().qc(qc);
         // On every view (digital, analog, trend): a pill after LIVE / HOLD says that the check is on and its
         // method, in the verdict's colours (ScreenHost::qc).
         const bool tagged = context.qcActive && context.qcTag && *context.qcTag;
-        host_.qc(tagged ? context.qcTag : "", MeterQcBanner::band(context.qcVerdict), MeterQcBanner::color(context.qcVerdict));
+        if (plugin) host_.qc(qc.active ? "" : context.pluginValue, MeterQcBanner::NoneBand, MeterQcBanner::Plain);
+        else host_.qc(tagged ? context.qcTag : "", MeterQcBanner::band(context.qcVerdict), MeterQcBanner::color(context.qcVerdict));
     }
     feed(context.gauge ? *context.gauge : result, status, context.relative);
     const double reference = relative ? context.relative->reference().si : 0;

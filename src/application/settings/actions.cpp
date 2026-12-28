@@ -67,6 +67,9 @@ void ApplicationController::settingsAction(ui::SettingsAction action, uint32_t n
 #if defined(__arm__)
     case ui::SettingsAction::Companion: openCompanion(); break;
 #endif
+#if OPENOSC_PLUGINS
+    case ui::SettingsAction::Plugins: openPlugins(now); break;
+#endif
     case ui::SettingsAction::CalibrateHardwareZero:
         if (!data_.scopeEnabled()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgSelectScopeFirst),now); break; }
         confirmOperation(ui::Confirmation(tr(TextId::MsgGroundBothScopeInputs),tr(TextId::MsgStopGenSetOffsetPwm),tr(TextId::MsgAnyDcOnAnInputIsTaken)),&ApplicationController::beginHardwareZero);

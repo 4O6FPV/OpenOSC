@@ -41,7 +41,8 @@ enum class SettingsAction : uint8_t {
     GuideF1, GuideF1Hold, GuideF2, GuideF2Hold, GuideF3, GuideF3Hold, GuideF4, GuideF4Hold, GuideMode, GuideModeHold,
     GuideMenu, GuideMenuHold, GuideHold, GuideHoldHold, GuideRel, GuideRelHold, GuideAuto, GuideAutoHold, GuideHoldMode,
     ClearCsvLogs, ClearSessions, ChannelMenuCycle,
-    BatteryColor // Settings > Display > Battery color (GitHub #502): Default or a named colour.
+    BatteryColor, // Settings > Display > Battery color (GitHub #502): Default or a named colour.
+    Plugins       // Settings > Plugins (docs/PLUGINS.md): the file in use, its settings and its result.
 };
 struct SettingsEntry {
     TextId name;

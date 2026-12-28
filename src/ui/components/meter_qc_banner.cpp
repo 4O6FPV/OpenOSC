@@ -44,7 +44,7 @@ void MeterQcBanner::show(const View &view) {
         lv_obj_set_style_text_font(verdict_, Elements::font(size), 0);
         lv_label_set_text(verdict_, word);
     }
-    Elements::textColor(verdict_, color(verdict));
+    Elements::textColor(verdict_, view.plain ? Plain : color(verdict));
     // The limits and counts take the band's width past the verdict word (Cpk may follow the counts).
     const unsigned size = lv_obj_get_style_text_font(verdict_, LV_PART_MAIN) == Elements::font(24) ? 24 : 14;
     const int x = std::min(160, 8 + int(Elements::textWidth(word, size)) + 12);

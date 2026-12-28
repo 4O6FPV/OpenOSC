@@ -19,6 +19,9 @@
 #include "openosc/storage/open_readers.hpp"
 #include "openosc/platform/recovery_request.hpp"
 #include "openosc/companion/link.hpp"
+#if OPENOSC_PLUGINS
+#include "openosc/plugin/catalog.hpp"
+#endif
 
 namespace openosc {
 InstrumentBackend::InstrumentBackend(ApplicationController &application)
@@ -364,6 +367,9 @@ int InstrumentBackend::fileDelete(const char *path) {
         (a.panel_ == ApplicationController::Panel::Confirmation && a.confirmationImages_)))) return -221; // Being read or browsed.
     // Settings > Files & USB > Waveforms (GitHub #186): listed, confirmed or cleared there, deleted only there.
     if (a.capturesBrowsing() && !strncasecmp(path, CaptureFiles::Directory, std::strlen(CaptureFiles::Directory))) return -221;
+#if OPENOSC_PLUGINS
+    if (a.pluginsBrowsing() && !strncasecmp(path, plugin::Catalog::Directory, std::strlen(plugin::Catalog::Directory))) return -221;
+#endif
     const FRESULT result = f_unlink(path);
     return result == FR_OK ? 0 : result == FR_NO_FILE || result == FR_NO_PATH ? -256 : result == FR_INVALID_NAME ? -257 : -250;
 }

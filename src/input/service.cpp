@@ -22,6 +22,7 @@ volatile bool enabled=false;
 // the SysTick tick, the only caller that is not in a CriticalSection.
 volatile uint32_t injectedKeys=0, injectedUntil=0;
 volatile bool injectedOwed=false; // The injection's events are not all taken yet; written by the foreground only.
+uint32_t takenAt=0; // The last event's own time (take); the foreground's.
 void release(uint32_t now) { if (injectedKeys && int32_t(now-injectedUntil)>=0) injectedKeys=0; }
 uint32_t sampled(uint32_t now) { release(now); return Keypad::read()|injectedKeys; }
 }
@@ -32,7 +33,11 @@ void InputService::enable() {
 void InputService::tick(uint32_t now) { if (enabled) input.sample(sampled(now),now); else release(now); }
 uint32_t InputService::keys() { return input.keys(); }
 uint32_t InputService::activity() { return input.activity(); }
-bool InputService::take(TimedKeyEvents &event) { return input.take(event); }
+bool InputService::take(TimedKeyEvents &event) {
+    if (!input.take(event)) return false;
+    takenAt=event.at;
+    return true;
+}
 bool InputService::overflowed() { return input.dropped()!=0; }
 void InputService::suppress() {
     CriticalSection guard;
@@ -58,5 +63,11 @@ bool InputService::injecting() {
     if (injectedOwed && (uint32_t(Board::milliseconds()-injectedUntil)<KeyGestures::DebounceMs || input.pending())) return true;
     injectedOwed=false;
     return false;
+}
+bool InputService::physicalSince(uint32_t since) {
+    // A longer stroke is a hold and gives no tap (KeyGestures).
+    constexpr uint32_t Tap=KeyGestures::HoldMs+2*KeyGestures::DebounceMs;
+    const uint32_t now=Board::milliseconds(), age=now-takenAt, released=now-injectedUntil; // Ages: the counter may wrap.
+    return !injectedKeys && now-since>=age && released>age && released-age>Tap;
 }
 } // namespace openosc

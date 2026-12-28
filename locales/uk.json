@@ -132,6 +132,16 @@
         "settings_display": "Екран",
         "settings_files_and_usb": "Файли та USB",
         "settings_device": "Прилад",
+        "plugins": "Плагіни",
+        "plugin_file": "Файл",
+        "plugin_enable": "Увімкнути",
+        "plugin_disable": "Вимкнути",
+        "plugin_enable_title": "Увімкнути плагін?",
+        "plugin_replace_title": "Зупинити поточний плагін?",
+        "plugin_press_key": "Натисніть клавішу на самому приладі",
+        "plugin_none": "Немає файлів .OPL у {path}",
+        "plugin_output_off": "Спершу вимкніть вихід генератора",
+        "plugin_truncated": "Показано не всі файли плагінів",
         "settings_wireless_module": {
             "full": "Бездротовий модуль",
             "short": "Бездрот. модуль"

@@ -159,7 +159,6 @@ void ApplicationController::sendClone(uint32_t now) {
     }
     if (bodeOwns() || data_.zeroBusy()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgNotLoadedWaveformMemoryOrRateUnavailable), now); return; }
     auto &output = data_.generator();
-    using Stage = generator::ArbitraryBanks::Stage;
     const auto timerHz = output.snapshot().timerHz;
 #if OPENOSC_BOARD == 703
     if (clone_->draft.request.sampleClock != timerHz) {
@@ -174,17 +173,12 @@ void ApplicationController::sendClone(uint32_t now) {
     }
     auto stage = output.beginArbitrary(clone_);
 #if OPENOSC_BOARD == 703
-    if (stage == Stage::Conflict) { // A built-in DAC signal plays and a waveform is loaded: lend a third bank.
+    if (stage == generator::ArbitraryBanks::Stage::Conflict) { // A built-in DAC signal plays and a waveform is loaded: lend a third bank.
         if (!clone_->scratch) clone_->scratch = static_cast<generator::ArbitraryBanks::Table *>(lv_malloc(sizeof(generator::ArbitraryBanks::Table)));
         if (clone_->scratch) stage = output.beginArbitrary(clone_, clone_->scratch);
     }
 #endif
-    switch (stage) {
-    case Stage::Ready: break;
-    case Stage::Busy: view_.notify(Tooltip::Unavailable, tr(TextId::MsgAwgMemoryInUseOverUsb), now); return;
-    case Stage::Conflict: view_.notify(Tooltip::Unavailable, tr(TextId::MsgTurnTheOutputOffOrSelectAwg), now); return;
-    default: view_.notify(Tooltip::Unavailable, tr(TextId::MsgNoAwgOnThisGenerator), now); return;
-    }
+    if (!arbitraryStaged(stage, now)) return;
     const unsigned points = r.points;
     const uint32_t rate = r.rate;
     bool staged = true;
