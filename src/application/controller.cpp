@@ -376,16 +376,12 @@ void ApplicationController::applyPreferences() {
     dataRefresh_=true;
 }
 bool ApplicationController::selectLanguage(uint8_t language) {
-    releaseKeptTrend(); // Before the font cache takes the GUI heap.
-    if (!fonts::ExternalFonts::needs(language)) { // English: its cache's GUI heap back, the verified map kept.
+    releaseKeptTrend(); // A view rebuild follows.
+    if (!fonts::ExternalFonts::needs(language)) { // English: the cached glyphs go, the verified map stays.
         fonts::ExternalFonts::release();
         return i18n::select(language);
     }
-    // Another language's cache shape (ExternalFonts): taken again by the first glyph drawn in this one.
-    if (fonts::ExternalFonts::activate(fs_)) {
-        if (language != i18n::language()) fonts::ExternalFonts::release();
-        return i18n::select(language);
-    }
+    if (fonts::ExternalFonts::activate(fs_)) return i18n::select(language);
     if (fonts::ExternalFonts::needs(i18n::language())) i18n::select(i18n::English);
     return false;
 }

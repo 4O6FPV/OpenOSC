@@ -8,7 +8,7 @@ namespace openosc::fonts {
 // languages' own names) are built in: layouts never depend on the pack, and those glyphs are drawn from
 // flash at once. The pack this application was built with is found by its CRC, checked whole and
 // mapped once (activate(), main loop, volume mounted and locally owned); an LVGL refresh then reads the
-// other glyphs through the block device and a small cache in the GUI heap, never through FatFs.
+// other glyphs through the block device and a small cache of its own, never through FatFs.
 // Without a usable pack, or while the language in force needs none (English), they draw nothing and
 // nothing is read; the application keeps a language that needs the pack out of force (needs()), so the
 // interface stays readable. The verified map stays across language changes.
@@ -22,8 +22,8 @@ public:
     // Before the volume is unmounted (or the NOR leaves its addressing): no more reads, the cache
     // keeps what it holds for the screens drawn after. activate() maps the pack again.
     static void suspend();
-    // Main loop, outside a refresh: the cache's GUI heap back (a language in force that does not need
-    // the pack). A later glyph of the pack takes it again.
+    // Main loop, outside a refresh: the cached glyphs go. A language that does not need the pack then
+    // draws none of its glyphs, whatever was on the screens before.
     static void release();
     static bool ready();
     static State state();

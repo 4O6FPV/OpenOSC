@@ -68,6 +68,8 @@ SECTIONS {
     /* MDMA linked-list nodes of a split record (HistoryCopy): the MDMA cannot fetch them from DTCM. */
     .capture_nodes (NOLOAD) : { . = ALIGN(8); KEEP(*(.capture_nodes)) } > AXI
     .screenshot_writer (NOLOAD) : { *(.screenshot_writer) . = ALIGN(8); } > AXI
+    /* The font pack's cached glyph bitmaps (src/ui/external_fonts); none in a build without a pack. */
+    .font_cache (NOLOAD) : ALIGN(4) { *(.font_cache) } > AXI
     /* Plugins (STM32 only, src/plugin): the module's bytes, the interpreter's heap and the module's 64 KiB page,
        then the session's workspace and picture. The startup code leaves it alone: each owner clears its part. */
     .plugin_arena (NOLOAD) : ALIGN(32) { *(.plugin_arena .plugin_arena.*) } > AXI

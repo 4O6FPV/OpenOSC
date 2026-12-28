@@ -13,7 +13,7 @@ they are. The application build derives from them, unchanged:
   pack: their bitmap_index then carries External and their offset in it;
 - the font pack: those bitmaps byte for byte, per face, behind a small header (format 2). Its CRC-32
   names it (/openosc/FONTS/LNG-XXXXXXXX.FNT) and is compiled into the application, which uses no other;
-- font_pack.hpp: the pack's size, CRC and face table, the languages that need it and their cache shapes.
+- font_pack.hpp: the pack's size, CRC and face table, and the languages that need it.
 """
 import argparse
 from dataclasses import dataclass
@@ -37,7 +37,6 @@ FACE = struct.Struct("<HHII")            # pixel size, flags, offset, bytes
 FACE_COMPRESSED = 1
 MAX_FACES = {1: 3, 2: 16}
 EXTERNAL = 1 << 19                       # bitmap_index flag (LVGL's 20-bit field): the bitmap is in the pack.
-GROUPS = (12, 16)                        # Cache pools by pixel size: up to 12, up to 16, larger.
 DIRECTORY = "/openosc/FONTS"  # FontPackFile::Directory
 
 
@@ -94,10 +93,6 @@ class Face:
 
     def external(self, resident):
         return [gid for gid, code in enumerate(self.characters) if gid and self.length(gid) and code not in resident]
-
-    @property
-    def group(self):
-        return sum(self.size > limit for limit in GROUPS)
 
 
 def manifest():
@@ -254,21 +249,6 @@ def pack_languages(faces, resident, locales=None):
     return [locale.code for locale in locales or i18n.load() if used_characters(locale) & external]
 
 
-def shapes(faces, resident, languages, locales=None):
-    """Per language and cache pool: the largest bitmap its texts take from the pack (0: none), plus one."""
-    by_code = {locale.code: locale for locale in locales or i18n.load()}
-    table = []
-    for code in languages:
-        used = used_characters(by_code[code])
-        largest = [0] * (len(GROUPS) + 1)
-        for face in faces:
-            for gid in face.external(resident):
-                if face.characters[gid] in used:
-                    largest[face.group] = max(largest[face.group], face.length(gid) + 1)
-        table.append((code, largest))
-    return table
-
-
 def c_bytes(data, indent="    "):
     lines = [indent + ", ".join(f"0x{b:02x}" for b in data[i:i + 16]) + "," for i in range(0, len(data), 16)]
     return "\n".join(lines) if lines else indent + "0"
@@ -297,29 +277,22 @@ def header_source(faces, splits, data, resident, locales=None):
         "    uint16_t pixels, flags;      // As the pack's header lists them.",
         "    uint32_t offset, bytes;      // Its bitmaps in the pack.",
         "    uint16_t glyphs;             // Glyph ids (0 reserved).",
-        "    uint8_t pool;                // The cache pool of its size.",
         "};",
         "inline constexpr Face Faces[FaceCount] = {",
     ]
     offset = header_bytes(FORMAT) if data else 0
     for face, (_, external, _) in zip(faces, splits):
         flags = FACE_COMPRESSED if face.compressed else 0
-        lines.append(f"    {{{face.size}, {flags}, {offset}U, {len(external)}U, {len(face.offsets)}, {face.group}}}, // {face.name}")
+        lines.append(f"    {{{face.size}, {flags}, {offset}U, {len(external)}U, {len(face.offsets)}}}, // {face.name}")
         offset += len(external)
-    pools = [max((face.length(gid) + 1 for face, (_, _, indices) in zip(faces, splits) if face.group == group
-                  for gid, index in enumerate(indices) if index & EXTERNAL), default=0)
-             for group in range(len(GROUPS) + 1)]
+    largest = max((face.length(gid) for face, (_, _, indices) in zip(faces, splits)
+                   for gid, index in enumerate(indices) if index & EXTERNAL), default=0)
     lines += [
         "};",
-        f"inline constexpr unsigned Pools = {len(GROUPS) + 1};",
-        "// Per pool the largest bitmap of any of its faces in the pack, and one byte the RLE reader may take.",
-        f"inline constexpr uint16_t PoolLargest[Pools] = {{{', '.join(map(str, pools))}}};",
-        f"inline constexpr uint16_t LargestExternal = {max(pools)};",
-        "// The languages whose texts draw glyphs of the pack, and per cache pool the largest such bitmap",
-        "// (and one byte; 0: none) as those texts need it.",
-        "struct Language { const char *code; uint16_t slotBytes[Pools]; };",
-        f"inline constexpr std::array<Language, {len(languages)}> Languages = {{{{",
-        *(f"    {{\"{code}\", {{{', '.join(map(str, sizes))}}}}}," for code, sizes in shapes(faces, resident, languages, locales)),
+        f"inline constexpr uint32_t LargestExternal = {largest}U; // The largest bitmap in the pack.",
+        "// The languages whose texts draw glyphs of the pack.",
+        f"inline constexpr std::array<const char *, {len(languages)}> Languages = {{{{",
+        *(f'    "{code}",' for code in languages),
         "}};",
         "} // namespace openosc::fonts::generated",
         "",

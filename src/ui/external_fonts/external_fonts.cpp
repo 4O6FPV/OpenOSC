@@ -13,10 +13,14 @@
 namespace openosc::fonts {
 namespace {
 using namespace generated;
-// The cache's GUI heap per pool (12, 14 and 24 px faces): about 8.4 KiB. The slots take the largest
-// bitmap the language in force takes from the pack (Languages[]): 48/24/4 for Chinese, more for the
-// smaller Cyrillic and Latin glyphs; a larger one (another script in a file name) goes to the scratch.
-constexpr uint16_t PoolBudget[Pools] = {4608, 2784, 1040};
+// The cache's own AXI SRAM: the GUI heap stays whole for LVGL in every language. The fullest of the
+// main screens (46 Chinese glyphs of the pack) takes 4.3 KiB of it; the rest is for longer texts (file
+// names) and keeps glyphs of the screens before. Without a pack nothing refers to it and it is not
+// linked.
+constexpr uint32_t CacheBytes = 6144;
+static_assert(CacheBytes >= GlyphCache::footprint(LargestExternal), "every glyph of the pack fits the cache");
+alignas(4) uint8_t cacheMemory[CacheBytes] __attribute__((section(".font_cache")));
+GlyphCache cache(PackBytes ? cacheMemory : nullptr, PackBytes ? CacheBytes : 0);
 constexpr unsigned RedrawMs = 200;  // A screen with glyphs that were not read is drawn again after this.
 constexpr uint8_t FailedRounds = 5; // Redraws in a row that missed a glyph: the pack is given up.
 
@@ -28,8 +32,6 @@ struct Pack {
     uint32_t redrawAt = 0;
     BlockDevice *disk = nullptr;
     FileExtents extents;
-    GlyphCache cache;
-    uint8_t *scratch = nullptr; // LargestExternal bytes after the cache's, when a pool's slots are smaller.
 } pack;
 
 const uint8_t *fetch(lv_font_fmt_txt_glyph_loader_t *loader, uint32_t gid);
@@ -94,34 +96,6 @@ bool load(void *, uint32_t glyph, uint8_t *data, uint32_t bytes) {
     return face < FaceCount && span(face, glyph & 0xffff, external, first, last) && external && last - first == bytes
         && readPack(Faces[face].offset + first, data, bytes);
 }
-// The cache's memory, from the GUI heap on the first glyph a refresh reads (LVGL runs by then), in
-// the shape of the language in force (released when it changes). One slot per pool when the heap has
-// no room for more.
-bool attachCache() {
-    if (pack.cache.attached()) return true;
-    const uint16_t *largest = nullptr;
-    for (const Language &language : Languages)
-        if (!std::strcmp(language.code, i18n::code(i18n::language()))) largest = language.slotBytes;
-    GlyphCache::Shape shapes[Pools];
-    bool scratch = false;
-    for (unsigned single = 0; single < 2; ++single) {
-        for (unsigned i = 0; i < Pools; ++i) {
-            const uint16_t bytes = largest && largest[i] ? largest[i] : PoolLargest[i];
-            const uint16_t slots = single ? 1 : uint16_t(PoolBudget[i] / (((bytes + 3) & ~3U) + 8));
-            shapes[i] = {slots, bytes};
-            scratch |= bytes < PoolLargest[i];
-        }
-        const size_t cache = GlyphCache::bytes(shapes, Pools);
-        if (void *memory = lv_malloc(cache + (scratch ? LargestExternal : 0))) {
-            if (pack.cache.attach(memory, shapes, Pools)) {
-                pack.scratch = scratch ? static_cast<uint8_t *>(memory) + cache : nullptr;
-                return true;
-            }
-            lv_free(memory);
-        }
-    }
-    return false;
-}
 // LVGL's loader (lv_font_fmt_txt.c, with the loader's lock): the raw bitmap of glyph `gid`, valid
 // until the next glyph; null draws nothing. A resident glyph is its flash bitmap at once.
 const uint8_t *fetch(lv_font_fmt_txt_glyph_loader_t *loader, uint32_t gid) {
@@ -131,19 +105,10 @@ const uint8_t *fetch(lv_font_fmt_txt_glyph_loader_t *loader, uint32_t gid) {
     uint32_t first = 0, last = 0;
     if (face == FaceCount || !span(face, gid, external, first, last)) return nullptr;
     if (!external) return residents[face] + first;
-    const unsigned pool = Faces[face].pool;
-    const uint32_t bytes = last - first;
     // What is cached, no read: without a usable pack, or in a language that needs none (English).
-    if (!pack.reads || !ExternalFonts::needs(i18n::language())) return pack.cache.get(pool, key(face, gid), bytes, nullptr, nullptr);
-    const uint8_t *data = nullptr;
-    if (attachCache()) {
-        if (bytes <= pack.cache.slotBytes(pool)) data = pack.cache.get(pool, key(face, gid), bytes, load, nullptr);
-        else if (pack.scratch && load(nullptr, key(face, gid), pack.scratch, bytes)) {
-            for (uint32_t i = bytes; i < LargestExternal; ++i) pack.scratch[i] = 0;
-            data = pack.scratch;
-        }
-    }
-    if (!data) pack.missed = true;
+    const bool reads = pack.reads && ExternalFonts::needs(i18n::language());
+    const uint8_t *data = cache.get(key(face, gid), last - first, reads ? load : nullptr, nullptr);
+    if (!data && reads) pack.missed = true;
     return data;
 }
 // The pack's header as this application's faces need it.
@@ -181,8 +146,8 @@ bool mapped(BlockDevice &disk, const uint8_t *head) {
 
 bool ExternalFonts::needs(uint8_t language) {
     const char *code = i18n::code(language);
-    for (const Language &listed : Languages)
-        if (!std::strcmp(code, listed.code)) return true;
+    for (const char *listed : Languages)
+        if (!std::strcmp(code, listed)) return true;
     return false;
 }
 bool ExternalFonts::activate(Filesystem &fs) {
@@ -210,17 +175,14 @@ bool ExternalFonts::activate(Filesystem &fs) {
         return false;
     }
     pack.disk = &fs.device();
-    pack.cache.clear();
+    cache.clear();
     pack.reads = true;
     pack.missed = false;
     pack.rounds = 0;
     return true;
 }
 void ExternalFonts::suspend() { pack.reads = false; pack.missed = false; }
-void ExternalFonts::release() {
-    if (void *memory = pack.cache.detach()) lv_free(memory);
-    pack.scratch = nullptr;
-}
+void ExternalFonts::release() { cache.clear(); }
 bool ExternalFonts::ready() { return pack.reads; }
 ExternalFonts::State ExternalFonts::state() { return pack.state; }
 // Rounds: redraws in a row that still missed a glyph. A redraw that read every glyph (no miss by the
