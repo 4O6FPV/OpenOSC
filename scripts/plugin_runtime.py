@@ -1,6 +1,6 @@
 """The WebAssembly engine of the plugins (src/plugin/runtime): WAMR 2.4.6, its classic interpreter only.
 
-The sources are not in this repository. The first build of an STM32 application downloads the pinned archive
+The sources are not in this repository. The first application build downloads the pinned archive
 (6 MB) into PlatformIO's workspace (.pio/plugin_runtime), checks its SHA-256 and unpacks its core/ folder.
 To build without a network, put the same archive there beforehand (the name is ARCHIVE).
 """

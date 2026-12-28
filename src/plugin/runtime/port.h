@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 /* The memory of the one module, 64 KiB: WAMR gets it, cleared, when it instantiates a module that has one. */
-extern uint8_t openosc_plugin_page[65536];
+uint8_t *openosc_plugin_page(void);
 
 /* The code bytes the next call may read to find where its blocks end (interpreter.c). */
 void openosc_plugin_set_search_limit(uint32_t bytes);

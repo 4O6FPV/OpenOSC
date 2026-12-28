@@ -29,8 +29,23 @@ uint16_t *LvglDisplay::borrowBackBuffer() {
     return borrowed_;
 }
 
+#if defined(OPENOSC_GD32H737) && OPENOSC_PLUGINS
+uint16_t *LvglDisplay::borrowForPlugin() {
+    auto *frame = borrowBackBuffer();
+    pluginBuffer_ = true;
+    return frame;
+}
+#endif
+
 const uint16_t *LvglDisplay::snapshot() {
     lv_refr_now(display_);
+#if defined(OPENOSC_GD32H737) && OPENOSC_PLUGINS
+    if (pluginBuffer_) {
+        // The single draw buffer is also the complete screen. Pin it until the reader finishes.
+        frozen_ = true;
+        return front_;
+    }
+#endif
     auto *pixels = borrowBackBuffer();
     copyFrame(pixels, front_);
     return pixels;
@@ -38,6 +53,10 @@ const uint16_t *LvglDisplay::snapshot() {
 
 void LvglDisplay::returnBackBuffer() {
     if (!borrowed_) return;
+#if defined(OPENOSC_GD32H737) && OPENOSC_PLUGINS
+    frozen_ = false;
+    if (pluginBuffer_) return;
+#endif
     // LVGL tracks dirty rectangles only during double buffering. Restore the
     // entire current screen before the first partial refresh after a loan.
     copyFrame(borrowed_, front_);

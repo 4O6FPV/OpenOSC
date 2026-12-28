@@ -3,12 +3,14 @@
 import {readFileSync, statSync, writeFileSync} from "node:fs";
 import {basename, resolve} from "node:path";
 import {parseArgs} from "node:util";
+import {crc32} from "node:zlib";
 import {abi} from "./tools/abi.mjs";
 import {Plugin, PluginError} from "./tools/host.mjs";
-import {PackageError, sourceName, stepOf} from "./tools/package.mjs";
+import {envelope, monitor} from "./tools/monitor.mjs";
+import {describeAbi, PackageError, sourceName, stepOf} from "./tools/package.mjs";
 import {png} from "./tools/png.mjs";
 import {readRecord, RecordError} from "./tools/records.mjs";
-import {sine, video} from "./tools/signals.mjs";
+import {sine, testCard, video} from "./tools/signals.mjs";
 import {build, BuildError} from "./tools/toolchain.mjs";
 import {ModuleError} from "./tools/wasm.mjs";
 
@@ -19,13 +21,15 @@ PLUGIN is a directory with a plugin.json, which is compiled first, or an .OPL pa
   build DIRECTORY [-o FILE.OPL]     Compile and pack. The default file is DIRECTORY.OPL, here.
   info PLUGIN                       Check a package and show what it says about itself.
   eval PLUGIN READING...            A DMM plugin's result for each reading, in V, A, ohm, F, Hz or degrees C.
-  scope PLUGIN RECORD               Run a Scope plugin over a record. RECORD is a CSV or RAW file saved by the
-                                    instrument, a file of plain bytes with --rate, or a made-up signal: sine, pal, ntsc.
+  scope PLUGIN RECORD...            Run a Scope plugin over one or more records in turn. RECORD is a CSV or RAW file saved by
+                                    the instrument, a file of plain bytes with --rate, or sine, pal, ntsc, pal-bars, ntsc-bars.
   awg PLUGIN                        Make a generator plugin's table.
+  face PLUGIN                       Draw the DMM digit atlas. Use --png FILE to see the digits.
+  reference RECORD -o NAME.REF      Make a reference for NAME.OPL from a capture. Use --channel 2 for CH2.
 
 Options:
   --set "LABEL=VALUE"   A setting of the plugin, by its label or its number from 1. Repeat for more.
-  --png FILE            scope: write the picture. --scale N enlarges it, 3 by default.
+  --png FILE            scope: write the last picture. --scale N enlarges it, 3 by default.
   --csv FILE            awg: write the table, ready for /openosc/AWG.
   --model NAME          awg: zt703s (default) or zt706s, which differ in the lengths they play.
   --rate HZ             The sample rate of plain bytes or of a made-up signal.
@@ -33,6 +37,16 @@ Options:
   --noise V             Noise of a made-up signal.  --frequency HZ: of the sine.  --start S: into the video frame.
   --signed              Plain bytes are -128..127 instead of 0..255.
   --volts-per-code V, --volts-offset V   The scale of plain bytes. Without them only the codes are known.
+
+Scope plugins of ABI 0.2:
+  --channel N           Work on CH1 or CH2 whatever the plugin prefers.
+  --other RECORD        The other channel for the feature "dual". A CSV or RAW file with both channels has it already.
+  --armed               The user allows the plugin's actions: hold, log and save. A granted hold ends the run.
+  --held                The instrument is in HOLD.
+  --key N               The user presses the plugin's key F3 before record N.
+  --reference RECORD    The reference trace, as the envelope of a record.
+  --interval MS         The time between two records, 500 by default. The feature "ticks" gets a call every 250 ms.
+  --ticks N             Calls after the last record.
 `;
 class UsageError extends Error {}
 const fail = message => { throw new UsageError(message); };
@@ -41,15 +55,22 @@ const options = {
     output: {type: "string", short: "o"}, set: {type: "string", multiple: true}, png: {type: "string"}, scale: {type: "string"},
     csv: {type: "string"}, model: {type: "string"}, rate: {type: "string"}, samples: {type: "string"}, noise: {type: "string"},
     frequency: {type: "string"}, start: {type: "string"}, signed: {type: "boolean"}, "volts-per-code": {type: "string"},
-    "volts-offset": {type: "string"}, help: {type: "boolean", short: "h"},
+    "volts-offset": {type: "string"}, channel: {type: "string"}, other: {type: "string"}, armed: {type: "boolean"}, held: {type: "boolean"},
+    key: {type: "string"}, reference: {type: "string"}, interval: {type: "string"}, ticks: {type: "string"}, help: {type: "boolean", short: "h"},
 };
-const models = {zt703s: {minimum: 2, maximum: abi.OSC_AWG_MAX_POINTS}, zt706s: {minimum: 20, maximum: 255}}; // docs/AWG.md
-const signals = {sine, pal: options => video({...options, system: "pal"}), ntsc: options => video({...options, system: "ntsc"})};
+const models = {zt703s: {minimum: 2, maximum: abi.OSC_AWG_MAX_POINTS, rate: 10e6}, zt706s: {minimum: 20, maximum: 255, rate: 200e6}}; // docs/AWG.md
+const signals = {sine, pal: options => video({...options, system: "pal"}), ntsc: options => video({...options, system: "ntsc"}),
+    "pal-bars": options => testCard({...options, system: "pal"}), "ntsc-bars": options => testCard({...options, system: "ntsc"})};
 const MaxSamples = 524288;
 
 function number(text, what) {
     const value = text.trim() ? Number(text) : NaN;
     return Number.isFinite(value) ? value : fail(`${what}: "${text}" is not a number.`);
+}
+function whole(values, option, low, high, otherwise) {
+    if (values[option] === undefined) return otherwise;
+    const value = number(values[option], `--${option}`);
+    return Number.isInteger(value) && value >= low && value <= high ? value : fail(`--${option} must be a whole number from ${low} to ${high}.`);
 }
 const numbers = (values, names) => Object.fromEntries(Object.entries(names).filter(([option]) => values[option] !== undefined)
     .map(([option, name]) => [name, number(values[option], `--${option}`)]));
@@ -75,6 +96,8 @@ function settings(plugin, given = []) {
 
 function describe({manifest: m, limit}, bytes) {
     const lines = [`${m.name}, revision ${m.revision} (${m.id})`, `Input: ${sourceName(m.kind, m.source)}. At most ${limit} instructions a call. ${bytes} bytes.`];
+    const {version, features} = describeAbi(m);
+    lines.push(`ABI ${version}.${features.length ? ` Features: ${features.join(", ")}.` : ""}`);
     if (m.kind === abi.OSC_KIND_SCALAR) lines.push(`Result: ${m.unit}, ${m.decimals} decimals.`);
     m.params.forEach((p, i) => lines.push(`Setting ${i + 1}: "${p.label}" ${p.initial}, from ${p.low} to ${p.high} in steps of ${stepOf(p)}`));
     return lines.join("\n");
@@ -85,12 +108,42 @@ function report(plugin, {status, readouts, steps}) {
     for (const r of readouts) console.log(`${r.label}: ${show(r)}`);
     console.log(`${steps} steps. The longest, step ${plugin.counts.indexOf(plugin.peak)}, took ${plugin.peak} of ${plugin.limit} instructions.`);
 }
+const wishes = ({result: {actions}, granted}) => actions.length ? `Asks for ${actions.join(", ")}${granted.length ? "" : ": not allowed without --armed"}` : "";
+// One line for each job of a run. Ticks that change nothing are left out.
+function* lines(events, name) {
+    let shown = "";
+    for (const event of events) {
+        const {status, readouts} = event.result, text = [status, ...readouts.map(r => `${r.label} ${show(r)}`)].filter(Boolean).join("; ");
+        const wish = wishes(event);
+        if (event.kind === "record" || text !== shown || wish)
+            yield `${(event.now_ms / 1000).toFixed(2)} s, ${event.kind === "tick" ? "tick" : `record ${event.record}, ${name(event.record)}`}: ${text}${wish && ` [${wish}]`}`;
+        shown = text;
+    }
+}
 function save(path, data) {
     writeFileSync(path, data);
     console.log(`Written: ${path}`);
 }
 
+// A function that takes a RECORD of the command line and a channel to a record.
+function recordReader(values) {
+    const wanted = numbers(values, {rate: "rate", samples: "samples", noise: "noise", frequency: "frequency", start: "start"});
+    if (wanted.rate !== undefined && !(wanted.rate > 0)) fail("--rate must be above zero.");
+    whole(values, "samples", 1, MaxSamples);
+    const plain = {signed: values.signed, ...numbers(values, {rate: "rate", "volts-per-code": "voltsPerCode", "volts-offset": "voltsOffset"})};
+    return (source, channel) => Object.hasOwn(signals, source) ? signals[source](wanted) : readRecord(source, {channel, ...plain});
+}
+
 const commands = {
+    reference(values, path, ...rest) {
+        if (!path || rest.length || !values.output?.toLowerCase().endsWith(".ref"))
+            fail("reference takes one record and -o FILE.REF");
+        const input = recordReader(values)(path, whole(values, "channel", 1, 2, 1));
+        if (input.samples.length < abi.OSC_CANVAS_WIDTH) fail("The record needs at least one sample per column.");
+        const {low, high} = envelope(input), data = Buffer.concat([Buffer.from("REF1"), low, high, Buffer.alloc(4)]);
+        data.writeUInt32LE(crc32(data.subarray(0, -4)), data.length - 4);
+        save(values.output, data);
+    },
     build(values, directory, ...rest) {
         if (!directory || rest.length) fail("build takes one directory.");
         const bytes = compile(directory);
@@ -108,24 +161,34 @@ const commands = {
         for (const text of readings) console.log(`${text}: ${show({value: plugin.evaluate(number(text, "The reading"), set), decimals, unit})}`);
         console.log(`At most ${plugin.peak} of ${plugin.limit} instructions.`);
     },
-    scope(values, path, source, ...rest) {
-        if (!source || rest.length) fail("scope takes a plugin and one record.");
-        const plugin = load(path);
-        let record;
-        if (Object.hasOwn(signals, source)) {
-            const wanted = numbers(values, {rate: "rate", samples: "samples", noise: "noise", frequency: "frequency", start: "start"});
-            if (wanted.rate !== undefined && !(wanted.rate > 0)) fail("--rate must be above zero.");
-            if (wanted.samples !== undefined && !(Number.isInteger(wanted.samples) && wanted.samples > 0 && wanted.samples <= MaxSamples)) fail(`--samples must be a whole number from 1 to ${MaxSamples}.`);
-            record = signals[source](wanted);
-        } else record = readRecord(source, {
-            channel: plugin.manifest.source === abi.OSC_SOURCE_SCOPE_CH2 ? 2 : 1, signed: values.signed,
-            ...numbers(values, {rate: "rate", "volts-per-code": "voltsPerCode", "volts-offset": "voltsOffset"}),
+    scope(values, path, ...sources) {
+        if (!sources.length) fail("scope takes a plugin and one or more records.");
+        const plugin = load(path), scale = whole(values, "scale", 1, 10, 3);
+        const channel = whole(values, "channel", 1, 2, plugin.manifest.source === abi.OSC_SOURCE_SCOPE_CH2 ? 2 : 1);
+        const record = recordReader(values), reference = values.reference === undefined ? undefined : envelope(record(values.reference, channel));
+        const taken = function* () {
+            for (const source of sources) yield {...record(source, channel), ...(values.other === undefined ? {} : {other: record(values.other, 3 - channel)})};
+        };
+        const run = monitor(plugin, taken(), settings(plugin, values.set), {
+            channel, reference, armed: values.armed, held: values.held, key: whole(values, "key", 1, sources.length, 0),
+            interval_ms: whole(values, "interval", 1, 3600000, 500), ticks: whole(values, "ticks", 0, 10000, 0),
         });
-        const scale = values.scale === undefined ? 3 : number(values.scale, "--scale");
-        if (!(Number.isInteger(scale) && scale >= 1 && scale <= 10)) fail("--scale must be a whole number from 1 to 10.");
-        const result = plugin.scope(record, settings(plugin, values.set));
-        report(plugin, result);
+        let last;
+        const watched = function* () { for (last of run) yield last; };
+        const several = sources.length > 1 || values.ticks !== undefined;
+        for (const line of lines(watched(), n => basename(sources[n - 1]))) if (several) console.log(line);
+        const {result} = last, wish = wishes(last);
+        if (!several) {
+            report(plugin, result);
+            if (wish) console.log(`${wish}.`);
+        } else console.log(`At most ${plugin.peak} of ${plugin.limit} instructions a step.`);
         if (values.png) save(values.png, png(result.pixels, scale));
+    },
+    face(values, path, ...rest) {
+        if (!path || rest.length) fail("face takes one plugin.");
+        const plugin = load(path), result = plugin.face(settings(plugin, values.set));
+        report(plugin, result);
+        if (values.png) save(values.png, png(result.pixels, whole(values, "scale", 1, 10, 3), true));
     },
     awg(values, path, ...rest) {
         if (!path || rest.length) fail("awg takes one plugin.");
@@ -134,6 +197,7 @@ const commands = {
         const plugin = load(path), result = plugin.awg(models[model], settings(plugin, values.set));
         report(plugin, result);
         console.log(result.codes.length ? `${result.codes.length} points, codes ${Math.min(...result.codes)} to ${Math.max(...result.codes)}.` : "No table.");
+        if (result.rate) console.log(`Suggested sample rate: ${result.rate} S/s.${result.rate > models[model].rate ? ` The ${model.toUpperCase()} plays up to ${models[model].rate}.` : ""}`);
         if (values.csv && result.codes.length) save(values.csv, `code\n${result.codes.join("\n")}\n`);
     },
 };

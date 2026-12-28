@@ -26,6 +26,16 @@ const systems = {
 // Eight grey steps from white to black over a frame that is darker at its lower half: up, down, left and right differ.
 export const bars = (x, y) => (1 - Math.floor(x * 8) / 7) * (y < 0.5 ? 1 : 0.5);
 
+// 75% bars from white to black. Bit order is green, red, blue from most to least significant.
+function colourBars(x, _y, angle, sign) {
+    const bits = 7 - Math.floor(x * 8);
+    const r = bits & 2 ? 0.75 : 0, g = bits & 4 ? 0.75 : 0, b = bits & 1 ? 0.75 : 0;
+    const y = 0.299 * r + 0.587 * g + 0.114 * b;
+    return y + 0.492 * (b - y) * Math.sin(angle) + sign * 0.877 * (r - y) * Math.cos(angle);
+}
+
+export const testCard = options => video({...options, picture: colourBars});
+
 // A composite video signal. `start`: seconds into the frame, 0 is the first field sync. picture(x, y): 0..1.
 export function video({system = "pal", samples = 524288, rate = 12.5e6, start = 0.005, interlaced = true, colour = 0, noise = 0,
                        amplitude = 1, offset = 0, hum = 0, line, picture = bars} = {}) {
@@ -35,7 +45,9 @@ export function video({system = "pal", samples = 524288, rate = 12.5e6, start = 
     const volts = seconds => {
         const us = (seconds + start) * 1e6, h = Math.floor(us / half) % frame, second = h >= fields[0];
         const n = second ? h - fields[0] : h, length = fields[second ? 1 : 0], t = us % half; // Half line n of this field.
-        const chroma = Math.sin(2 * Math.PI * s.burst * us);
+        const angle = 2 * Math.PI * s.burst * us;
+        const chroma = Math.sin(angle);
+        const sign = system === "pal" && Math.floor(us / period) % 2 ? -1 : 1;
         const drift = offset + hum * Math.sin(2 * Math.PI * 50 * seconds);
         const level = (() => {
             if (n < s.broad) return t < half - 4.7 ? -0.3 : 0;
@@ -43,9 +55,14 @@ export function video({system = "pal", samples = 524288, rate = 12.5e6, start = 
             // From here whole lines; they begin at the half lines whose number in the frame is even.
             const later = h % 2 ? t + half : t, number = (h - h % 2 - (second ? fields[0] : 0)) / 2;
             if (later < 4.7) return h % 2 ? 0 : -0.3;
-            if (later < s.blank) return later > 5.6 && later < 7.8 ? 0.15 * chroma * (colour ? 1 : 0) : 0;
+            if (later < s.blank) {
+                if (!(colour || picture === colourBars) || later <= 5.6 || later >= 7.8) return 0;
+                // The alternating burst phase distinguishes PAL from NTSC with a 4.43 MHz carrier.
+                return 0.15 * (system === "pal" ? Math.SQRT1_2 * (sign * Math.cos(angle) - chroma) : -chroma);
+            }
             const x = (later - s.blank) / (period - 1.6 - s.blank), y = (number - s.first) / s.active;
             if (x >= 1 || y < 0 || y >= 1) return 0;
+            if (picture === colourBars) return s.setup + (0.7 - s.setup) * colourBars(x, y, angle, sign);
             const luma = Math.max(0, Math.min(1, picture(x, y)));
             return s.setup + (0.7 - s.setup) * luma + colour * chroma;
         })();

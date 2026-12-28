@@ -16,7 +16,9 @@ extern "C" void lv_draw_dma2d_interrupt_handler(void); // vendor/lvgl dma2d (LV_
 
 namespace openosc {
 namespace {
-alignas(64) uint16_t framebuffers[2][Display::Width * Display::Height] __attribute__((section(".framebuffer")));
+// Byte storage can also host the GD32 plugin workspace while the panel scans the other frame.
+alignas(64) uint8_t framebuffers[2][Display::Width * Display::Height * sizeof(uint16_t)] __attribute__((section(".framebuffer")));
+uint16_t *frame(unsigned index) { return reinterpret_cast<uint16_t *>(framebuffers[index]); }
 #ifdef OPENOSC_GD32H737
 lv_draw_buf_copy_cb_t defaultCopy;
 void syncFrame(lv_draw_buf_t *dest, const lv_area_t *area, const lv_draw_buf_t *src, const lv_area_t *sourceArea) {
@@ -92,8 +94,8 @@ bool LvglDisplay::showBootSplash(bool inherited) {
         if (!Display{}.initialize(true)) return false;
     } else {
         // The second stage still owns buffer 0. Draw the complete screen in buffer 1 first.
-        boot_splash::draw(framebuffers[1]);
-        if (!presentBootFrame(framebuffers[1])) return false;
+        boot_splash::draw(frame(1));
+        if (!presentBootFrame(frame(1))) return false;
     }
     bootShownAt_ = Board::milliseconds();
     bootShowing_ = true;
@@ -103,7 +105,7 @@ void LvglDisplay::showCustomBootSplash(Filesystem &filesystem) {
     if (!bootShowing_) return;
     const bool secondIsFront = Display::scanningBootBuffer(uint32_t(reinterpret_cast<uintptr_t>(framebuffers[1])));
     if (!secondIsFront && !Display::scanningBootBuffer()) return;
-    auto *back = framebuffers[secondIsFront ? 0 : 1];
+    auto *back = frame(secondIsFront ? 0 : 1);
     // Only a complete, verified image reaches the panel. Keep the original display deadline.
     if (boot_splash::loadCustom(filesystem, back)) presentBootFrame(back);
 }
@@ -112,8 +114,8 @@ bool LvglDisplay::initialize() {
     Display panel;
     const bool secondIsFront = Display::scanningBootBuffer(uint32_t(reinterpret_cast<uintptr_t>(framebuffers[1])));
     if (!secondIsFront && !Display::scanningBootBuffer() && !panel.initialize(true)) return false;
-    auto *front = framebuffers[secondIsFront ? 1 : 0];
-    auto *back = framebuffers[secondIsFront ? 0 : 1];
+    auto *front = frame(secondIsFront ? 1 : 0);
+    auto *back = frame(secondIsFront ? 0 : 1);
     std::memset(back, 0, sizeof framebuffers[0]);
     flip_.attach(ltdc, front);
     lv_init();
@@ -158,7 +160,7 @@ void LvglDisplay::render() {
         bootShowing_ = false;
     }
     if (waking_) resume();
-    if (complete(Board::milliseconds())) lv_timer_handler(); // Not while the panel still shows the back buffer.
+    if (!frozen_ && complete(Board::milliseconds())) lv_timer_handler(); // Not while the panel still shows the back buffer.
 }
 // The LTDC restarted on the latest presented frame, then the backlight; a failed restart leaves
 // it off and dark (render() retries).

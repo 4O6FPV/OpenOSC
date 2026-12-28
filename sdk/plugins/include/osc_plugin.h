@@ -12,6 +12,17 @@
 /* "No result": the instrument leaves the value empty. */
 #define OSC_NAN __builtin_nan("")
 
+/* What plugin.json asks for: osc-plugin.mjs gives both to the compiler. */
+#ifndef OSC_PLUGIN_ABI_MINOR
+#define OSC_PLUGIN_ABI_MINOR OSC_ABI_MINOR
+#define OSC_PLUGIN_FEATURES 255
+#endif
+#if OSC_PLUGIN_ABI_MINOR < 2
+#define OSC_SINCE_0_2 __attribute__((unavailable("needs \"abi\": \"0.2\" in plugin.json")))
+#else
+#define OSC_SINCE_0_2
+#endif
+
 static inline const OscInput *osc_input(void) { return (const OscInput *)OSC_INPUT_OFFSET; }
 static inline OscOutput *osc_output(void) { return (OscOutput *)OSC_OUTPUT_OFFSET; }
 
@@ -50,5 +61,57 @@ static inline uint8_t *osc_rows(unsigned first, unsigned count) {
     out->first_row = first;
     out->row_count = count;
     return out->rows[0];
+}
+
+/*
+ * The status put together from texts and numbers. What does not fit is left out:
+ *     OscLine line = osc_line();
+ *     osc_add(&line, "FAIL ");
+ *     osc_add_number(&line, failed);
+ */
+typedef struct OscLine { char *at, *end; } OscLine;
+static inline OscLine osc_line(void) {
+    char *const status = osc_output()->status;
+    return (OscLine){status, status + sizeof osc_output()->status - 1}; /* The host cleared it: the NUL is there. */
+}
+static inline void osc_add(OscLine *line, const char *text) {
+    while (*text && line->at < line->end) *line->at++ = *text++;
+}
+static inline void osc_add_number(OscLine *line, uint32_t value) {
+    uint32_t digits = 1;
+    for (uint32_t rest = value; rest > 9; rest /= 10) ++digits;
+    if (digits > (uint32_t)(line->end - line->at)) return;
+    line->at += digits;
+    for (char *to = line->at; digits; --digits, value /= 10) *--to = (char)('0' + value % 10);
+}
+
+/* ---- ABI 0.2, Scope and generator ------------------------------------------------------------------ */
+
+/* The clock, the state of the instrument and all twelve settings; the other channel; the reference. */
+OSC_SINCE_0_2 static inline const OscContext *osc_context(void) { return (const OscContext *)OSC_CONTEXT_OFFSET; }
+/* What the plugin asks for in this step. */
+OSC_SINCE_0_2 static inline OscRequest *osc_request(void) { return (OscRequest *)OSC_REQUEST_OFFSET; }
+/* Setting `index` of plugin.json, from 0. */
+OSC_SINCE_0_2 static inline double osc_param(unsigned index) { return osc_context()->params[index]; }
+
+/* A call between two records, without samples. Test it first: OSC_INPUT_FIRST and OSC_INPUT_LAST are set too. */
+OSC_SINCE_0_2 static inline bool osc_is_tick(void) { return osc_input()->flags & OSC_INPUT_TICK; }
+
+/* return osc_seek(sample): the next step begins with this sample of the record. */
+OSC_SINCE_0_2 static inline uint32_t osc_seek(uint32_t sample) {
+    osc_request()->next_offset = sample;
+    return OSC_SEEK;
+}
+
+/*
+ * osc_act(OSC_ACTION_LOG | OSC_ACTION_HOLD), in the step that returns OSC_DONE. The instrument follows while the user
+ * allows it: osc_context()->flags & OSC_CONTEXT_ARMED. An action without its feature does not compile.
+ */
+#define OSC_ALLOWED_ACTIONS \
+    ((OSC_PLUGIN_FEATURES & OSC_FEATURE_HOLD ? OSC_ACTION_HOLD : 0u) | (OSC_PLUGIN_FEATURES & OSC_FEATURE_LOG ? OSC_ACTION_LOG : 0u) | \
+     (OSC_PLUGIN_FEATURES & OSC_FEATURE_SAVE ? OSC_ACTION_RAW | OSC_ACTION_CSV | OSC_ACTION_PNG : 0u))
+OSC_SINCE_0_2 static inline void osc_act(uint32_t actions)
+    __attribute__((diagnose_if(actions & ~OSC_ALLOWED_ACTIONS, "plugin.json lacks the feature: \"hold\", \"log\" or \"save\"", "error"))) {
+    osc_request()->actions |= actions;
 }
 #endif

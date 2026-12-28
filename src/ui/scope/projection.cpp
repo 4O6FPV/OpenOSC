@@ -81,8 +81,10 @@ __attribute__((noinline)) bool pairedMath(scope::FrameView::PairCursor &reader, 
     return true;
 }
 // Reduction::Adaptive: each column's average, in pixels, between the column pass and adapt(), within
-// one projectTime(). Scratch in DTCM .bss (the linker keeps the stack's 48 KiB beside it), not in
-// Storage: the AXI SRAM that shares the capture arena has no room left.
+// one projectTime(). GD32 puts this scratch beside the plugin session to keep DTCM for the stack.
+#ifdef OPENOSC_GD32H737
+__attribute__((section(".gd32_column_means")))
+#endif
 int16_t means[3][MaximumWidth];
 // Channel > Filter: a column of filtered values. `whole`: also the unfiltered channel's and, with `math`, MATH of the
 // inputs, all from one reading of a pairs() record; else the column was read as recorded, and the filtered

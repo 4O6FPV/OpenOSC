@@ -1,6 +1,9 @@
 #include "openosc/application/controller.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/platform/power.hpp"
+#if OPENOSC_PLUGINS
+#include "openosc/plugin/session.hpp"
+#endif
 #include "openosc/usb/instrument_usb.hpp"
 
 namespace openosc {
@@ -52,6 +55,9 @@ uint32_t ApplicationController::servicePower(uint32_t keys,uint32_t now,bool mea
     // BatteryState::external) does not keep it on. PC9 is not proven VBUS: on a ZT703S it stayed HIGH on
     // battery after the cable was pulled (GitHub #23), and it then held the idle timer forever (#104).
     const bool inhibited=recorderBusy() || remote_ || (usb_ && usb_->connected()) || data_.generator().enabled() ||
+#if OPENOSC_PLUGINS
+        (pluginPicture() && plugin::Session::instance().armed()) ||
+#endif
         autoBusy() || data_.zeroBusy() || shots_.busy() || imageReader_.busy() || images_.clearing() || data_.scopeRecording() || data_.meterLogger().active() || data_.meterSession().active() ||
         (captures_ && captures_->clearing()) || logsClearing() || data_.meterSerial().enabled();
     const auto state=idle_.poll(now,inhibited);

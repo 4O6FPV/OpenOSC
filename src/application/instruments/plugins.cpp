@@ -1,5 +1,7 @@
 #if OPENOSC_PLUGINS
 #include "openosc/application/controller.hpp"
+#include "openosc/application/plugin_capture.hpp"
+#include "openosc/board/current.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/platform/board.hpp"
@@ -7,6 +9,7 @@
 #include "openosc/platform/input_service.hpp"
 #include "openosc/plugin/abi.h"
 #include "openosc/plugin/session.hpp"
+#include "openosc/settings/instrument_state.hpp"
 #include "openosc/ui/components/plugin_view.hpp"
 #include "openosc/ui/editors/plugin_properties.hpp"
 #include "openosc/ui/scope/format.hpp"
@@ -18,40 +21,66 @@
 // Settings > Plugins (docs/PLUGINS.md): one card over plugin::Session. A file is read when it is chosen and
 // runs only after Enable, answered by a key pressed on the instrument itself. The session works a slice a
 // pass (servicePlugins) and gets copies: the measurement, the capture and the generator never wait for it,
-// and a waveform goes to the generator only from here, with its output off.
+// and a waveform goes to the generator only from here, with its output off. A Scope plugin of ABI 0.2 may ask
+// for HOLD, a log line or a file with a result: done here, for a user who allowed it on the instrument itself,
+// as long as its picture stays on the screen.
 namespace openosc {
 using ui::PluginProperties;
+namespace {
+constexpr uint32_t PumpMs = 3; // A pass for the picture on the screen: more calls of the module, one ends it late.
+constexpr uint32_t CaptureRetryMs = 250;
+// While its actions are allowed: so often at most, as each is a write to the flash, and so many in all.
+constexpr uint32_t FileGapMs = 5000, LogGapMs = 1000;
+constexpr unsigned FileLimit = 20, LogLimit = 2000;
+struct Quota {
+    uint32_t at = 0;
+    uint16_t made = 0;
+    bool tried = false;
+    bool open(uint32_t now, uint32_t gap, unsigned limit) {
+        if (made >= limit || (tried && now - at < gap)) return false;
+        at = now;
+        return tried = true;
+    }
+};
+} // namespace
 
 struct ApplicationController::PluginScreen {
-    enum class Page : uint8_t { Card, Enable, Replace, Picture };
+    enum class Page : uint8_t { Card, Question, Picture };
     explicit PluginScreen(plugin::Session &session) : card(session) {}
     PluginProperties card;
     ui::PluginView picture;
     ui::PluginFrame frame;
     // The texts on show: a question's notice, the card of the setting the picture's arrows move.
-    char text[80] = "", label[16] = "", value[16] = "";
+    char text[112] = "", label[16] = "", value[16] = "", made[24] = "";
+    Quota files, lines;                   // Since its actions were allowed.
     uint32_t revision = 0, paintedAt = 0; // Of the session as drawn.
     uint32_t shownAt = 0;                 // When this page came up: an earlier key was meant for another.
     unsigned editing = 0;                 // The row of a setting being edited (0: none).
     unsigned setting = 0;                 // The picture's.
     Page page = Page::Card;
+    PluginQuestion asked = PluginQuestion::Enable;
     bool stale = false; // Draw again, whatever the session says.
-    bool asking() const { return page == Page::Enable || page == Page::Replace; }
+    bool asking() const { return page == Page::Question; }
     ui::Confirmation question() const {
-        return page == Page::Replace ? ui::Confirmation(tr(TextId::PluginReplaceTitle), tr(TextId::MsgLoad), text)
-                                     : ui::Confirmation(tr(TextId::PluginEnableTitle), tr(TextId::PluginEnable), text);
+        switch (asked) {
+        case PluginQuestion::Replace: return {tr(TextId::PluginReplaceTitle), tr(TextId::MsgLoad), text};
+        case PluginQuestion::Allow: return {"Allow actions?", "Allow", text}; // English, as the rights it names.
+        default: return {tr(TextId::PluginEnableTitle), tr(TextId::PluginEnable), text};
+        }
     }
-    unsigned row() const { return PluginProperties::FirstParameter + setting; }
+    unsigned row() const { return card.parameterRow(setting); }
 };
 
 bool ApplicationController::pluginOnMeter() const {
     const auto &session = plugin::Session::instance();
-    return session.active() && session.manifest()->kind == OSC_KIND_SCALAR;
+    return session.active() && session.manifest()->meter();
 }
 bool ApplicationController::pluginReadsScope() const {
     const auto &session = plugin::Session::instance();
-    return plugins_ && panel_ == Panel::Plugins && session.active() && session.manifest()->kind == OSC_KIND_BLOCK &&
-           session.manifest()->source != OSC_SOURCE_AWG;
+    return plugins_ && panel_ == Panel::Plugins && session.active() && session.manifest()->scope();
+}
+bool ApplicationController::pluginPicture() const {
+    return plugins_ && panel_ == Panel::Plugins && plugins_->page == PluginScreen::Page::Picture;
 }
 bool ApplicationController::pluginRecordDone() const {
     return pluginReadsScope() && plugin::Session::instance().record() == data_.scopeFrameSequence();
@@ -63,6 +92,18 @@ void ApplicationController::pluginReading(ui::MeterContext &context) {
     pluginShown_ = pluginRevision();
     if (!pluginOnMeter()) return;
     const auto &session = plugin::Session::instance();
+    if (session.manifest()->face()) {
+        context.pluginFace = session.pixels();
+        context.pluginFaceRevision = session.revision();
+        return;
+    }
+    if (session.manifest()->indicator()) {
+        const double value = session.value();
+        if (session.hasValue() && meterSelecting() == dmm::Function::Unknown &&
+            value >= OSC_INDICATOR_OFF && value <= OSC_INDICATOR_TOP && value == uint8_t(value))
+            context.pluginIndicator = uint8_t(value);
+        return;
+    }
     PluginProperties::result(session, pluginValue_, sizeof pluginValue_);
     if (meterSelecting() != dmm::Function::Unknown) utf8::copy(pluginValue_, sizeof pluginValue_, "--"); // As the reading.
     context.plugin = session.manifest()->name;
@@ -72,6 +113,16 @@ void ApplicationController::pluginReading(ui::MeterContext &context) {
 
 void ApplicationController::openPlugins(uint32_t now) {
     auto &session = plugin::Session::instance();
+#ifdef OPENOSC_GD32H737
+    if (!display_.pluginBuffer()) {
+        if (shots_.busy() || imageReader_.busy() || imageShowing_ || screenLease_.busy(now)) {
+            view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishScreenshotFirst), now);
+            return;
+        }
+        screenLease_.revoke();
+        session.attach(display_.borrowForPlugin());
+    }
+#endif
     if (!plugins_) {
         void *memory = lv_malloc(sizeof(PluginScreen));
         if (!memory) { view_.notify(Tooltip::Critical, tr(TextId::MsgNotEnoughMemoryForTheFileList), now); return; }
@@ -84,6 +135,7 @@ void ApplicationController::openPlugins(uint32_t now) {
 void ApplicationController::closePlugins() {
     if (!plugins_) return;
     if (plugins_->editing) plugins_->card.cancelEdit(plugins_->editing, 0); // As F4: an edit not finished is not kept.
+    plugin::Session::instance().arm(false);
     plugin::Session::instance().closeBrowser();
     plugins_->~PluginScreen(); // The picture's object too.
     lv_free(plugins_);
@@ -93,6 +145,11 @@ void ApplicationController::stopPlugins() {
     closePlugins();
     plugin::Session::instance().disable(); // Its open file as well: the volume may go now.
     pluginRunning_ = false;
+    // A host's change of the Scope had stored the capture chosen for the plugin too. The settings saved now are the
+    // user's; the capture itself follows if the shutdown is given up (servicePluginCapture).
+    if (!pluginCapture_) return;
+    InstrumentState::capture(pluginCapture_->restored(data_.scopeRequest()), prefs_);
+    changed(Board::milliseconds());
 }
 void ApplicationController::rebuiltPlugins() {
     if (!plugins_) return;
@@ -104,9 +161,16 @@ void ApplicationController::rebuiltPlugins() {
 // the whole CPU. A calibration, Auto Setup, a sweep and the Recorder have it anywhere.
 void ApplicationController::servicePlugins(uint32_t now) {
     if (shutdownSequence_.active() || recoveryPending_) return;
+    releasePluginHold();
     auto &session = plugin::Session::instance();
     const bool busy = data_.zeroBusy() || autoBusy() || bodeOwns() || recorder_ || data_.interleaveMeasurement().active();
-    if (!busy && (plugins_ || session.reading() || (state_.mode == MeasurementMode::Multimeter && pluginOnMeter()))) session.service(data_, now);
+    if (!busy) servicePluginCapture(now);
+    if (!busy && (plugins_ || session.reading() || (state_.mode == MeasurementMode::Multimeter && pluginOnMeter()))) {
+        const uint32_t started = Board::milliseconds();
+        do session.service(data_, now);
+        while (session.working() && pluginPicture() && Board::milliseconds() - started < PumpMs);
+        applyPluginActions(now);
+    }
     const bool running = session.active();
     if (pluginRunning_ && !running && *session.error()) { // It stopped by itself.
         if (plugins_ && plugins_->page == PluginScreen::Page::Picture) showPluginCard(PluginProperties::EnableRow);
@@ -124,8 +188,93 @@ void ApplicationController::servicePlugins(uint32_t now) {
     refreshSoftKeys();
 }
 
+// What the module asked for with its last result. HOLD and a waveform file are of the very record of that result:
+// the newest one still, as the session ends a job whose record has gone. Nothing waits: a file while another is
+// written, or too soon after it, is left out. Each file gets a name of its own.
+void ApplicationController::applyPluginActions(uint32_t now) {
+    using Format = ScopeRecorder::Format;
+    constexpr uint32_t Files = OSC_ACTION_RAW | OSC_ACTION_CSV | OSC_ACTION_PNG;
+    auto &session = plugin::Session::instance();
+    const uint32_t actions = session.takeActions(); // In every pass: the session waits for it.
+    if (!actions || !pluginPicture()) return;
+    auto &p = *plugins_;
+    const bool newest = !session.tick() && session.record() == data_.scopeFrameSequence();
+    if ((actions & OSC_ACTION_HOLD) && newest && !data_.scopeHeld()) data_.holdScope(true);
+    if ((actions & OSC_ACTION_LOG) && p.lines.open(now, LogGapMs, LogLimit) && logPluginResult(now)) ++p.lines.made;
+    p.stale = true;
+    // Logging can take time. Check the record again before asking the recorder to take it.
+    if (!(actions & Files) || !newest || session.record() != data_.scopeFrameSequence() ||
+        data_.scopeRecording() || !p.files.open(now, FileGapMs, FileLimit)) return;
+    if (actions & OSC_ACTION_PNG) {
+        ++p.files.made;
+        showPlugins(); // The screen it is of: this result's.
+        startScreenshot(now);
+        return;
+    }
+    // The recorder takes a record in a pass to come, the next capture may start in this one: HOLD keeps the very
+    // record until the recorder has it.
+    const bool running = !data_.scopeHeld();
+    if (running) data_.holdScope(true);
+    pluginHold_ |= running;
+    if (!data_.recordScope(actions & OSC_ACTION_RAW ? Format::RawGz : Format::CsvGz)) return;
+    ++p.files.made;
+    recordWatched_ = true; // Its end is told as of any other.
+}
+void ApplicationController::releasePluginHold() {
+    if (!pluginHold_ || (data_.scopeRecording() && !data_.scopeRecorder().busy())) return;
+    pluginHold_ = data_.scopeHeld() && !data_.runScope(); // Refused: in the next pass.
+}
+// The capture settings chosen on the card, in force while the plugin runs there on the Scope. Any way out puts
+// the user's back, tried again while a save or a reader keeps the capture; in HOLD both wait for RUN. The
+// stored settings stay the user's throughout.
+void ApplicationController::servicePluginCapture(uint32_t now) {
+    using Preset = PluginCapture::Preset;
+    const auto preset = pluginReadsScope() && state_.mode == MeasurementMode::Oscilloscope ? plugins_->card.capture() : Preset::None;
+    const auto channel = uint8_t(plugin::Session::instance().channel() == OSC_SOURCE_SCOPE_CH2);
+    if (!pluginCapture_) {
+        if (preset == Preset::None) return;
+        void *memory = lv_malloc(sizeof(PluginCapture));
+        if (!memory) {
+            plugins_->card.capture(Preset::None);
+            plugins_->stale = true;
+            view_.notify(Tooltip::Critical, tr(TextId::MsgNotEnoughMemoryForTheFileList), now);
+            return;
+        }
+        pluginCapture_ = new (memory) PluginCapture;
+        pluginCapture_->before = pluginCapture_->set = data_.scopeRequest();
+        pluginCapture_->retryAt = now;
+    }
+    auto &c = *pluginCapture_;
+    if (preset != Preset::None && preset == c.preset && channel == c.channel) return;
+    if (int32_t(now - c.retryAt) < 0) return;
+    c.retryAt = now + CaptureRetryMs;
+    const auto own = c.restored(data_.scopeRequest());
+    const auto next = PluginCapture::with(preset, own, channel);
+    const bool applied = preset == Preset::None ? applyScope(next, now, ScopeApply::StageIfHeld) // Stored as well, should a host have changed it.
+        : data_.scopeHeld() ? data_.stageScope(next) : data_.configureScope(next);
+    if (applied) { c.before = own; c.set = next; }
+    const bool field = preset == Preset::Field;
+    const bool interleave = board::Current::Features.interleaveControl() && (field || c.interleave);
+    if (!applied || (interleave && !data_.selectInterleave(field ? scope::InterleaveMode::Off : scope::InterleaveMode(prefs_.scope.interleave)))) {
+        if (preset != Preset::None && !c.told) view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now);
+        c.told = true;
+        return;
+    }
+    dataRefresh_ = true;
+    if (preset == Preset::None) {
+        lv_free(pluginCapture_); // Nothing in it has a destructor to run.
+        pluginCapture_ = nullptr;
+        return;
+    }
+    c.preset = preset; c.channel = channel; c.interleave = field; c.told = false;
+    char text[80];
+    std::snprintf(text, sizeof text, "CH%u%s: 500 mV/div, %s", channel + 1U, field ? "" : " alone, 1X", PluginCapture::name(preset));
+    view_.notify(Tooltip::Done, text, now);
+}
+
 void ApplicationController::showPluginCard(unsigned row) {
     auto &p = *plugins_;
+    plugin::Session::instance().arm(false); // Allowed for the picture just left.
     p.page = PluginScreen::Page::Card;
     p.picture.close();
     p.card.generator(data_.generator().settings());
@@ -161,6 +310,14 @@ void ApplicationController::showPlugins() {
         PluginProperties::readout(session, i, frame.readouts[i].value, sizeof frame.readouts[i].value);
     }
     frame.status = session.status();
+    frame.allowed = session.armed() ? p.made : nullptr;
+    if (frame.allowed) {
+        char *text = p.made;
+        const unsigned rights = p.card.rights(), files = p.files.made, lines = p.lines.made;
+        if (rights & OSC_FEATURE_SAVE) std::snprintf(text, sizeof p.made, rights & OSC_FEATURE_LOG ? "%u/%u log %u" : "%u/%u files", files, FileLimit, lines);
+        else if (rights & OSC_FEATURE_LOG) std::snprintf(text, sizeof p.made, "log %u", lines);
+        else p.card.rightsText(text, sizeof p.made);
+    }
     if (p.setting < manifest.paramCount) {
         p.card.name(p.row(), p.label, sizeof p.label);
         p.card.value(p.row(), p.value, sizeof p.value);
@@ -180,6 +337,7 @@ ui::SoftKeys ApplicationController::pluginSoftKeys() const {
     Keys keys = Keys::list(false);
     if (p.setting < plugin::Session::instance().manifest()->paramCount) keys.keys[0] = {p.label, p.value, true};
     keys.keys[1] = {p.frame.whole ? TextId::MsgFit : TextId::MsgFull, "", true};
+    if (p.card.features(OSC_FEATURE_KEY)) keys.keys[2] = {"Key", "", true}; // The plugin says what it does.
     return keys;
 }
 
@@ -205,22 +363,42 @@ void ApplicationController::pluginCardKeys(uint32_t keys, uint32_t now) {
         return;
     }
     if (outcome == Outcome::Changed && item == Item::File) {
-        if (session.active()) { askPlugin(true); return; }
-        session.select(p.card.wanted());
+        if (session.active()) { askPlugin(PluginQuestion::Replace); return; }
+        selectPlugin();
     } else if (outcome == Outcome::Activate && item == Item::Enable) {
-        if (!session.active()) { askPlugin(false); return; }
+        if (!session.active()) { askPlugin(PluginQuestion::Enable); return; }
         session.disable();
+    } else if (outcome == Outcome::Activate && item == Item::Allow) {
+        askPlugin(session.active() ? PluginQuestion::Allow : PluginQuestion::Enable);
+        return;
+    } else if (outcome == Outcome::Activate && item == Item::Save) {
+        if (!pluginKeyHere(now)) return;
+        if (session.saveProfile()) view_.notify(Tooltip::Done, tr(TextId::SettingsSaved), now);
+        else view_.notify(Tooltip::Critical, "Cannot save plugin settings", now);
     } else if (outcome == Outcome::Activate && item == Item::Show) { showPluginResult(now); return; }
     showPlugins();
 }
-// Enable names what will run; Replace, the file to read instead of the plugin that runs. Cancel comes first.
-void ApplicationController::askPlugin(bool replace) {
+// The file chosen on the card. The capture chosen was for the plugin before it.
+void ApplicationController::selectPlugin() {
+    plugins_->card.capture(PluginCapture::Preset::None);
+    plugin::Session::instance().select(plugins_->card.wanted());
+}
+// Enable names what will run; Replace, the file to read instead of the plugin that runs; Allow, what it may do
+// and until when. Cancel comes first.
+void ApplicationController::askPlugin(PluginQuestion question) {
     auto &p = *plugins_;
     const auto &session = plugin::Session::instance();
-    if (replace) utf8::copy(p.text, sizeof p.text, session.filename(p.card.wanted()));
-    else if (const auto *m = session.manifest()) std::snprintf(p.text, sizeof p.text, "%s r%lu, %s", m->name, static_cast<unsigned long>(m->revision), m->id);
-    else return;
-    p.page = replace ? PluginScreen::Page::Replace : PluginScreen::Page::Enable;
+    const auto *m = session.manifest();
+    if (question == PluginQuestion::Replace) utf8::copy(p.text, sizeof p.text, session.filename(p.card.wanted()));
+    else if (!m) return;
+    else if (question == PluginQuestion::Allow) {
+        char rights[24];
+        p.card.rightsText(rights, sizeof rights);
+        std::snprintf(p.text, sizeof p.text, p.card.rights() & OSC_FEATURE_SAVE ? "%s: %s (up to %u), until you leave its picture" : "%s: %s, until you leave its picture",
+                      m->name, rights, FileLimit);
+    } else std::snprintf(p.text, sizeof p.text, "%s r%lu, %s", m->name, static_cast<unsigned long>(m->revision), m->id);
+    p.page = PluginScreen::Page::Question;
+    p.asked = question;
     navigator_.reset();
     showPlugins();
     p.shownAt = p.paintedAt;
@@ -229,27 +407,35 @@ void ApplicationController::pluginQuestionKeys(uint32_t keys, uint32_t now) {
     using Outcome = ui::PropertyNavigator::Outcome;
     auto &p = *plugins_;
     auto &session = plugin::Session::instance();
-    const bool replace = p.page == PluginScreen::Page::Replace;
+    const auto asked = p.asked;
     auto question = p.question();
     const auto outcome = navigator_.keys(keys, question);
     const bool answered = outcome == Outcome::Activate && navigator_.row();
     if (!answered) {
-        if (outcome == Outcome::Back || outcome == Outcome::Activate) showPluginCard(replace ? 0 : PluginProperties::EnableRow);
+        if (outcome == Outcome::Back || outcome == Outcome::Activate) showPluginCard(asked == PluginQuestion::Replace ? 0 : asked == PluginQuestion::Allow ? PluginProperties::AllowRow : PluginProperties::EnableRow);
         else showPlugins();
         return;
     }
-    if (replace) {
-        session.select(p.card.wanted());
+    if (asked == PluginQuestion::Replace) {
+        selectPlugin();
         showPluginCard(0);
         return;
     }
     if (!pluginKeyHere(now)) return;
+    if (asked == PluginQuestion::Allow) {
+        if (session.active()) showPluginResult(now); // It may have stopped behind the question.
+        if (!pluginPicture()) { showPluginCard(PluginProperties::AllowRow); return; }
+        p.files = p.lines = {};
+        session.arm(true);
+        showPlugins();
+        return;
+    }
     const bool enabled = session.enable();
     pluginRunning_ = enabled;
     showPluginCard(enabled ? PluginProperties::ShowRow : PluginProperties::EnableRow);
     if (!enabled) view_.notify(Tooltip::Critical, session.error(), now);
 }
-// SYST:KEY presses keys too: code from a file starts, and its waveform goes to the generator, only for a
+// SYST:KEY presses keys too: code from a file starts, acts, and its waveform goes to the generator, only for a
 // person at the instrument.
 bool ApplicationController::pluginKeyHere(uint32_t now) {
     if (InputService::physicalSince(plugins_->shownAt)) return true;
@@ -259,10 +445,10 @@ bool ApplicationController::pluginKeyHere(uint32_t now) {
 // Where the result is: the DMM screen, the picture, the generator. Asks to enable the plugin first.
 void ApplicationController::showPluginResult(uint32_t now) {
     const auto &session = plugin::Session::instance();
-    if (!session.active()) { askPlugin(false); return; }
+    if (!session.active()) { askPlugin(PluginQuestion::Enable); return; }
     const auto &manifest = *session.manifest();
     if (manifest.kind == OSC_KIND_BLOCK && manifest.source == OSC_SOURCE_AWG) { sendPluginWaveform(now); return; }
-    const bool meter = manifest.kind == OSC_KIND_SCALAR;
+    const bool meter = manifest.meter();
     const auto mode = meter ? MeasurementMode::Multimeter : MeasurementMode::Oscilloscope;
     if (selectMode(mode, now) != ModeChange::Selected) {
         view_.notify(Tooltip::Critical, tr(TextId::MsgCannotSwitchMeasurementHardware), now);
@@ -276,6 +462,7 @@ void ApplicationController::showPluginResult(uint32_t now) {
     panel_ = Panel::Plugins; // A mode change had left it.
     plugins_->page = PluginScreen::Page::Picture;
     plugins_->setting = 0;
+    if (plugins_->card.features(OSC_FEATURE_REFERENCE)) setPluginReference();
     navigator_.reset(PluginProperties::ShowRow);
     showPlugins();
 }
@@ -288,6 +475,7 @@ void ApplicationController::pluginPictureKeys(uint32_t keys, uint32_t now) {
         return;
     }
     if (keys & (Keypad::F2 | Keypad::F4)) p.frame.whole = !p.frame.whole; // F4: one step back.
+    else if ((keys & Keypad::F3) && p.card.features(OSC_FEATURE_KEY)) plugin::Session::instance().key();
     else if ((keys & Keypad::F1) && settings) p.setting = (p.setting + 1) % settings;
     else if (p.setting < settings) { // As in an edit: Left and Right one step, Up and Down a coarse one.
         const int fine = (keys & Keypad::Right ? 1 : 0) - (keys & Keypad::Left ? 1 : 0);
@@ -296,9 +484,11 @@ void ApplicationController::pluginPictureKeys(uint32_t keys, uint32_t now) {
     }
     showPlugins();
 }
-// The checked table into the Arbitrary memory and selected, as Clone waveform does, at the generator's
-// sample rate in force. The output is off and stays so: turning it on is the user's own step.
+// The checked table into the Arbitrary memory and selected, as Clone waveform does, at the sample rate the
+// plugin suggests, within this model's limits, else the one in force. The output is off and stays so: turning
+// it on is the user's own step.
 void ApplicationController::sendPluginWaveform(uint32_t now) {
+    if (generator::PwmOnly) { view_.notify(Tooltip::Unavailable, tr(TextId::SettingsActionUnavailable), now); return; }
     const auto &session = plugin::Session::instance();
     auto &output = data_.generator();
     if (!pluginKeyHere(now)) return;
@@ -307,7 +497,7 @@ void ApplicationController::sendPluginWaveform(uint32_t now) {
     const unsigned points = session.awgCount();
     if (!points) { view_.notify(Tooltip::Unavailable, *session.status() ? session.status() : tr(TextId::NoDataValue), now); return; }
     if (!arbitraryStaged(output.beginArbitrary(plugins_), now)) return;
-    const uint32_t rate = output.settings().arbitrarySamplesPerSecond;
+    const uint32_t rate = session.awgRate() ? session.awgRate() : output.settings().arbitrarySamplesPerSecond;
     const auto *codes = session.awgCodes();
     bool staged = generator::ArbitraryLimits::rate(rate, output.snapshot().timerHz);
     for (unsigned k = 0; k < points && staged; ++k) staged = output.putArbitrary(plugins_, k, codes[k]);

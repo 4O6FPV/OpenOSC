@@ -47,6 +47,13 @@ struct MeterContext {
     // A DMM plugin in force (docs/PLUGINS.md; null: none): its name, its result for this reading and its own
     // line. In QC check's place while that is off: the band, or the pill on the analog and trend displays.
     const char *plugin = nullptr, *pluginValue = "", *pluginStatus = "";
+#if OPENOSC_PLUGINS
+    uint8_t pluginIndicator = 0; // OSC_INDICATOR_*: a bright body or a band at its top, over the user's look.
+    // The digits' picture (PluginFace), read while the DMM shows: valid until the next update(). Null: none.
+    // Another revision: other digits at the same place.
+    const uint8_t *pluginFace = nullptr;
+    uint32_t pluginFaceRevision = 0;
+#endif
     unsigned dbmOhms = dmm::DbmReference::Default; // What an AC voltage's dBm is referred to (GitHub #747).
 };
 } // namespace openosc::ui

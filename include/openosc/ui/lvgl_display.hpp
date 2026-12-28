@@ -22,8 +22,13 @@ public:
     // reader. LVGL draws directly into the visible frame until it is returned.
     uint16_t *borrowBackBuffer();
     const uint16_t *snapshot();
-    const uint16_t *borrowedBuffer() const { return borrowed_; }
+    const uint16_t *borrowedBuffer() const { return frozen_ ? front_ : borrowed_; }
     void returnBackBuffer();
+#if defined(OPENOSC_GD32H737) && OPENOSC_PLUGINS
+    uint16_t *borrowForPlugin();
+    bool pluginBuffer() const { return pluginBuffer_; }
+    void releasePlugin() { pluginBuffer_ = false; }
+#endif
     uint32_t flushes() const { return flushes_; }
     // Frames LVGL finished drawing and handed to the panel; the newest one's flip may still wait
     // for the vertical blanking (flushes() counts the flips done).
@@ -52,6 +57,10 @@ private:
     uint32_t flushes_ = 0, presented_ = 0;
     uint32_t bootShownAt_ = 0;
     bool bootShowing_ = false;
+    bool frozen_ = false; // A screenshot is reading the visible frame while the back buffer belongs to a plugin.
+#if defined(OPENOSC_GD32H737) && OPENOSC_PLUGINS
+    bool pluginBuffer_ = false;
+#endif
     bool waking_ = false; // Switched on, the LTDC restart has not succeeded yet.
     FrameFlip flip_; // On the LTDC (lvgl_display.cpp).
 };

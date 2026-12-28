@@ -13,6 +13,14 @@ void ApplicationController::showImages() {
     view_.images(list);
 }
 void ApplicationController::openImages(uint32_t now) {
+#if defined(OPENOSC_GD32H737) && OPENOSC_PLUGINS
+    if (display_.pluginBuffer()) {
+        char path[96];
+        std::snprintf(path, sizeof path, "%s > %s", tr(TextId::Plugins), tr(TextId::PluginDisable));
+        view_.notify(Tooltip::Unavailable, path, now);
+        return;
+    }
+#endif
     if (shots_.busy()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishScreenshotFirst),now); return; }
     if (!cancelAuto(now)) return;
     state_.settingsOpen=false; panel_=Panel::Images; imageShowing_=false; imageFullSize_=false;

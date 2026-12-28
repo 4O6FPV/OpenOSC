@@ -19,9 +19,21 @@ template <size_t N> bool packed(const char (&field)[N]) {
     if (!field[0] || !text(field)) return false;
     return std::all_of(field + std::strlen(field), field + N, [](char c) { return !c; });
 }
-bool known(uint8_t kind, uint8_t source) {
-    return (kind == OSC_KIND_SCALAR && source >= OSC_SOURCE_DC_VOLTAGE && source <= OSC_SOURCE_TEMPERATURE) ||
-           (kind == OSC_KIND_BLOCK && source >= OSC_SOURCE_SCOPE_CH1 && source <= OSC_SOURCE_AWG);
+bool known(const OscPackageHeader &header) {
+    const bool extended = header.abi_minor >= 2;
+    return (header.kind == OSC_KIND_SCALAR && header.source >= OSC_SOURCE_DC_VOLTAGE &&
+            header.source <= (extended ? OSC_SOURCE_CONTINUITY : OSC_SOURCE_TEMPERATURE)) ||
+           (header.kind == OSC_KIND_BLOCK && header.source >= OSC_SOURCE_SCOPE_CH1 &&
+            header.source <= (extended ? OSC_SOURCE_FACE : OSC_SOURCE_AWG));
+}
+// ABI 0.1 has four settings and no features. 0.2 gives twelve to a block plugin, and features to the Scope's.
+unsigned settings(const OscPackageHeader &header) {
+    return header.abi_minor >= 2 && header.kind == OSC_KIND_BLOCK ? OSC_BLOCK_PARAMS : OSC_MAX_PARAMS;
+}
+bool features(const OscPackageHeader &header) {
+    if (header.abi_minor < 2) return false;
+    if (header.kind == OSC_KIND_SCALAR) return header.source == OSC_SOURCE_CONTINUITY && header.reserved[0] == OSC_METER_INDICATOR;
+    return header.source == OSC_SOURCE_SCOPE_CH1 || header.source == OSC_SOURCE_SCOPE_CH2;
 }
 } // namespace
 
@@ -31,10 +43,10 @@ const char *Package::parse(const uint8_t *data, size_t bytes, uint32_t fileBytes
     OscPackageHeader header;
     std::memcpy(&header, data, sizeof header);
     if (std::memcmp(header.magic, OSC_PACKAGE_MAGIC, sizeof header.magic)) return "Not a plugin file";
-    if (header.abi_major != OSC_ABI_MAJOR || header.abi_minor != OSC_ABI_MINOR) return "Made for another plugin API version";
-    if (!known(header.kind, header.source)) return "This plugin type is not supported";
-    if (header.param_count > OSC_MAX_PARAMS || header.decimals > OSC_MAX_DECIMALS || !header.revision ||
-        std::any_of(std::begin(header.reserved), std::end(header.reserved), [](uint8_t b) { return b != 0; })) return Damaged;
+    if (header.abi_major != OSC_ABI_MAJOR || !header.abi_minor || header.abi_minor > OSC_ABI_MINOR) return "Made for another plugin API version";
+    if (!known(header)) return "This plugin type is not supported";
+    if (header.param_count > settings(header) || header.decimals > OSC_MAX_DECIMALS || !header.revision ||
+        std::any_of(std::begin(header.reserved) + features(header), std::end(header.reserved), [](uint8_t b) { return b != 0; })) return Damaged;
     if (!header.wasm_bytes || header.wasm_bytes > OSC_MAX_WASM_BYTES) return "The module is larger than 16 KiB or empty";
     const uint32_t size = OSC_PACKAGE_HEADER_BYTES + header.param_count * OSC_PACKAGE_PARAM_BYTES;
     if (bytes < size || fileBytes != size + header.wasm_bytes) return "The file is incomplete";
@@ -45,6 +57,7 @@ const char *Package::parse(const uint8_t *data, size_t bytes, uint32_t fileBytes
     std::memcpy(manifest.unit, header.unit, sizeof manifest.unit);
     manifest.kind = header.kind; manifest.source = header.source;
     manifest.paramCount = header.param_count; manifest.decimals = header.decimals;
+    manifest.abiMinor = header.abi_minor; manifest.features = header.reserved[0];
     manifest.revision = header.revision;
     for (unsigned i = 0; i < header.param_count; ++i) {
         OscPackageParam record;

@@ -11,6 +11,7 @@ struct PluginFrame {
     struct Readout { char label[12] = "", value[28] = ""; };
     const uint8_t *pixels = nullptr; // nullptr: no picture yet.
     const char *name = "", *status = "";
+    const char *allowed = nullptr; // Its actions are let through, and what they made so far. nullptr: they are not.
     Readout readouts[Readouts];
     unsigned count = 0;
     bool whole = false; // The picture on the whole screen, its numbers in a line over it.

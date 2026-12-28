@@ -9,24 +9,33 @@
 namespace openosc::plugin {
 namespace {
 constexpr size_t InputHead = offsetof(OscInput, samples), OutputHead = offsetof(OscOutput, rows);
+constexpr uint32_t FileActions = OSC_ACTION_RAW | OSC_ACTION_CSV | OSC_ACTION_PNG;
 // The module's own writes and the host's never overlap in time: it runs only inside Runtime::step().
 OscInput &inputOf(uint8_t *page) { return *reinterpret_cast<OscInput *>(page + OSC_INPUT_OFFSET); }
+OscContext &contextOf(uint8_t *page) { return *reinterpret_cast<OscContext *>(page + OSC_CONTEXT_OFFSET); }
+OscRequest &requestOf(uint8_t *page) { return *reinterpret_cast<OscRequest *>(page + OSC_REQUEST_OFFSET); }
 OscOutput &outputOf(uint8_t *page) { return *reinterpret_cast<OscOutput *>(page + OSC_OUTPUT_OFFSET); }
 } // namespace
 
 uint8_t *BlockJob::samples(Runtime &runtime) { return inputOf(runtime.memory()).samples; }
+uint8_t *BlockJob::others(Runtime &runtime) { return contextOf(runtime.memory()).other; }
 uint32_t BlockJob::samples() const { return std::min<uint32_t>(OSC_BLOCK_SAMPLES, input_.total - input_.offset); }
-OscInput &BlockJob::prepare() {
+OscInput &BlockJob::prepare(uint8_t minor, uint8_t features) {
     abandon();
+    minor_ = minor; features_ = features;
     std::memset(&input_, 0, sizeof input_);
+    std::memset(&context_, 0, offsetof(OscContext, ref_low));
+    context_.dropped = dropped_;
     return input_;
 }
 void BlockJob::begin() {
-    staged_ = {};
-    std::memset(drawn_, 0, sizeof drawn_);
+    // A tick goes on from the last result.
+    staged_ = tick() ? result_ : Result{};
+    std::memset(drawn_, tick() && picture_ ? 0xFF : 0, sizeof drawn_);
     running_ = true;
 }
 void BlockJob::abandon() {
+    if (running_ && scope() && !tick()) ++dropped_;
     if (touched_) picture_ = false; // Rows of two jobs.
     running_ = touched_ = false;
 }
@@ -34,44 +43,61 @@ void BlockJob::clear() {
     abandon();
     picture_ = false;
     codes_ = 0;
+    codeRate_ = dropped_ = 0;
     result_ = {};
+}
+// The host's side of the page, fresh in every call: nothing the module left there counts.
+void BlockJob::place(uint8_t *page, uint32_t count, bool last) const {
+    OscInput &in = inputOf(page);
+    std::memcpy(&in, &input_, InputHead);
+    in.flags = input_.flags | (input_.step ? 0U : unsigned(OSC_INPUT_FIRST)) | (last ? unsigned(OSC_INPUT_LAST) : 0U);
+    in.count = count;
+    std::memset(&outputOf(page), 0, OutputHead);
+    if (minor_ < 2) return;
+    OscContext &context = contextOf(page);
+    std::memcpy(&context, &context_, offsetof(OscContext, other));
+    if (input_.step) context.flags &= ~uint32_t(OSC_CONTEXT_KEY);
+    const uint32_t others = context_.flags & OSC_CONTEXT_OTHER ? count : 0;
+    std::memset(context.other + others, 0, sizeof context.other - others);
+    std::memcpy(context.ref_low, context_.ref_low, sizeof context.ref_low);
+    std::memcpy(context.ref_high, context_.ref_high, sizeof context.ref_high);
+    std::memset(&requestOf(page), 0, sizeof(OscRequest));
 }
 BlockJob::Step BlockJob::step(Runtime &runtime) {
     uint8_t *page = runtime.memory();
     const uint32_t count = scope() ? samples() : 0;
     const bool last = scope() ? input_.offset + count == input_.total : input_.step + 1 == OSC_AWG_MAX_STEPS;
-    OscInput &in = inputOf(page);
-    std::memcpy(&in, &input_, InputHead);
-    in.flags = input_.flags | (input_.step ? 0U : unsigned(OSC_INPUT_FIRST)) | (last ? unsigned(OSC_INPUT_LAST) : 0U);
-    in.count = count;
-    OscOutput &out = outputOf(page);
-    std::memset(&out, 0, OutputHead);
+    place(page, count, last);
     uint32_t status = 0;
     if (!runtime.step(InputHead + count, status)) return fail(runtime.error());
-    if (status != OSC_DONE && status != OSC_MORE) {
+    if (status > uint32_t(minor_ >= 2 && scope() ? OSC_SEEK : OSC_MORE)) {
         std::snprintf(message_, sizeof message_, "The module gave up: code %lu", (unsigned long)status);
         return fail(message_);
     }
+    const OscOutput &out = outputOf(page);
+    const OscRequest request = minor_ >= 2 ? requestOf(page) : OscRequest{};
     const bool done = status == OSC_DONE;
-    if (!done && last) return fail("The module did not finish its last step");
+    if (!done && (tick() || (status == OSC_MORE && last))) return fail("The module did not finish its last step");
     if (const char *reason = check(out, done)) return fail(reason);
+    if (const char *reason = check(request, status)) return fail(reason);
     if (out.readout_count) {
         staged_.readoutCount = 0;
         for (unsigned i = 0; i < out.readout_count; ++i)
             if (out.readouts[i].label[0]) staged_.readouts[staged_.readoutCount++] = out.readouts[i]; // Without a label: hidden.
     }
     if (out.status[0]) std::memcpy(staged_.status, out.status, sizeof staged_.status);
-    if (scope() && out.row_count) draw(out);
-    if (done) { finish(out); return Step::Done; }
+    if (pictureJob() && out.row_count) draw(out);
+    if (done) { finish(out, request); return Step::Done; }
     ++input_.step;
-    input_.offset += count;
+    if (status == OSC_MORE) input_.offset += count;
+    else if (status == OSC_SEEK) input_.offset = request.next_offset;
     return Step::More;
 }
 // The module wrote it: nothing in it is trusted. The same rules as the SDK's own host (sdk/plugins/tools/
 // host.mjs), so what passes there runs here: the fields of the other profile, and a table before the end,
 // are not read.
 const char *BlockJob::check(const OscOutput &out, bool done) const {
-    if (scope()) {
+    if (pictureJob()) {
         if (out.row_count > OSC_OUTPUT_ROWS || out.first_row > OSC_CANVAS_HEIGHT - out.row_count) return "The module drew outside its picture";
     } else if (done && out.awg_count) {
         if (out.awg_count < input_.awg_min_points || out.awg_count > input_.awg_max_points) return "The table has a wrong number of points";
@@ -86,20 +112,35 @@ const char *BlockJob::check(const OscOutput &out, bool done) const {
     }
     return text(out.status) ? nullptr : "The module gave an invalid status line";
 }
+// The same for what only 0.2 has. An action needs its feature whether or not the user lets it through.
+const char *BlockJob::check(const OscRequest &request, uint32_t status) const {
+    if (request.actions && (!scope() || status != OSC_DONE)) return "Actions require a finished Scope job";
+    if (status == OSC_SEEK && request.next_offset >= input_.total) return "The module asked for samples past the record";
+    if (status != OSC_DONE && input_.step + 1 >= OSC_SCOPE_MAX_STEPS) return "The module takes too many steps";
+    uint32_t allowed = features_ & OSC_FEATURE_LOG ? OSC_ACTION_LOG : 0;
+    if (!tick()) allowed |= (features_ & OSC_FEATURE_HOLD ? OSC_ACTION_HOLD : 0) | (features_ & OSC_FEATURE_SAVE ? FileActions : 0);
+    if (request.actions & ~allowed) return "The module asked for an action it may not have";
+    const uint32_t file = request.actions & FileActions;
+    return file & (file - 1) ? "The module asked for two files at once" : nullptr;
+}
 void BlockJob::draw(const OscOutput &out) {
-    std::memcpy(output_.pixels[out.first_row], out.rows, out.row_count * OSC_CANVAS_WIDTH);
+    std::memcpy(output_->pixels[out.first_row], out.rows, out.row_count * OSC_CANVAS_WIDTH);
     for (uint32_t y = out.first_row; y < out.first_row + out.row_count; ++y) drawn_[y / 32] |= 1U << (y % 32);
     touched_ = true;
 }
-void BlockJob::finish(const OscOutput &out) {
-    if (scope()) {
+void BlockJob::finish(const OscOutput &out, const OscRequest &request) {
+    changed_ = touched_ || std::memcmp(&staged_, &result_, sizeof staged_);
+    if (pictureJob()) {
         if (touched_)
             for (uint32_t y = 0; y < OSC_CANVAS_HEIGHT; ++y)
-                if (!(drawn_[y / 32] >> (y % 32) & 1)) std::memset(output_.pixels[y], 0, OSC_CANVAS_WIDTH);
-        picture_ = touched_;
+                if (!(drawn_[y / 32] >> (y % 32) & 1)) std::memset(output_->pixels[y], 0, OSC_CANVAS_WIDTH);
+        picture_ = touched_ || (tick() && picture_);
+        if (!tick()) dropped_ = 0;
+        actions_ = request.actions;
     } else {
-        std::memcpy(output_.codes, out.codes, out.awg_count * sizeof *out.codes);
+        std::memcpy(output_->codes, out.codes, out.awg_count * sizeof *out.codes);
         codes_ = uint16_t(out.awg_count);
+        codeRate_ = codes_ ? request.awg_rate : 0;
     }
     result_ = staged_;
     running_ = touched_ = false;

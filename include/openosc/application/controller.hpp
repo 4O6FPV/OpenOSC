@@ -76,6 +76,7 @@ class InstrumentUsb;
 namespace scpi { class Engine; enum class Menu : uint8_t; }
 struct MenuRequest;
 struct ThemeBrowser;
+class PluginCapture;
 class ApplicationController {
 public:
     ApplicationController(LvglDisplay &display, NorFlash &nor, Filesystem &fs, PreferencesFile &preferences,
@@ -559,8 +560,11 @@ private:
     // generator one while the panel shows it.
 #if OPENOSC_PLUGINS
     struct PluginScreen;
+    enum class PluginQuestion : uint8_t { Enable, Replace, Allow };
     PluginScreen *plugins_ = nullptr;
+    PluginCapture *pluginCapture_ = nullptr; // The capture chosen for a plugin, until the user's own is back.
     bool pluginRunning_ = false;   // As the last pass left it: a module that stopped by itself is told once.
+    bool pluginHold_ = false;      // HOLD for a plugin's file alone, until the recorder has the record.
     uint32_t pluginShown_ = 0;     // The session's revision the DMM screen shows.
     char pluginValue_[32] = "";    // Its result as text, for the DMM screen.
     void openPlugins(uint32_t now);
@@ -575,12 +579,19 @@ private:
     void pluginCardKeys(uint32_t keys, uint32_t now);
     void pluginQuestionKeys(uint32_t keys, uint32_t now);
     void pluginPictureKeys(uint32_t keys, uint32_t now);
-    [[gnu::noinline]] void askPlugin(bool replace);
+    void selectPlugin();
+    [[gnu::noinline]] void askPlugin(PluginQuestion question);
     void showPluginResult(uint32_t now);
     bool pluginKeyHere(uint32_t now); // The key taken is a person's, else said so.
     [[gnu::noinline]] void sendPluginWaveform(uint32_t now);
+    [[gnu::noinline]] void applyPluginActions(uint32_t now);
+    void releasePluginHold();
+    [[gnu::noinline]] void servicePluginCapture(uint32_t now);
+    bool logPluginResult(uint32_t now); // The last result as a line of the plugins' log. False: not written.
+    void setPluginReference();          // The reference trace as the plot shows it, to the session.
     ui::SoftKeys pluginSoftKeys() const;
     bool pluginReadsScope() const; // Its picture needs records behind the panel.
+    bool pluginPicture() const;    // That picture is on the screen.
     bool pluginRecordDone() const; // The newest record is the one its picture shows.
     uint32_t pluginRevision() const;
     bool pluginOnMeter() const;    // An enabled DMM plugin.

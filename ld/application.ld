@@ -70,9 +70,10 @@ SECTIONS {
     .screenshot_writer (NOLOAD) : { *(.screenshot_writer) . = ALIGN(8); } > AXI
     /* The font pack's cached glyph bitmaps (src/ui/external_fonts); none in a build without a pack. */
     .font_cache (NOLOAD) : ALIGN(4) { *(.font_cache) } > AXI
-    /* Plugins (STM32 only, src/plugin): the module's bytes, the interpreter's heap and the module's 64 KiB page,
-       then the session's workspace and picture. The startup code leaves it alone: each owner clears its part. */
+    /* The plugin session persists here. On GD32 the interpreter and picture borrow the back buffer,
+       on STM32 they also live here. Each owner initializes its own storage. */
     .plugin_arena (NOLOAD) : ALIGN(32) { *(.plugin_arena .plugin_arena.*) } > AXI
+    .gd32_column_means (NOLOAD) : ALIGN(4) { *(.gd32_column_means) } > AXI
     .acquisition (NOLOAD) : { . = ALIGN(32); KEEP(*(.acquisition)) } > AHB
     .generator (NOLOAD) : { . = ALIGN(32); KEEP(*(.generator)) } > SRAM4
     .settings_workspace (NOLOAD) : { . = ALIGN(32); KEEP(*(.settings_workspace)) . = ALIGN(32); } > SRAM4
@@ -138,6 +139,6 @@ SECTIONS {
            "ITCM: decoder, trace ring, Glow silhouette, Bode session, SCPI measure and DMM session recorder exceed usable RAM")
     ASSERT(SIZEOF(.capture_trial) == 16384, "The AutoSetup trial area must be AXI SRAM")
     ASSERT(SIZEOF(.capture_nodes) == 960, "MDMA history nodes must be AXI SRAM")
-    ASSERT(SIZEOF(.plugin_arena) <= (LENGTH(AHB) == 32K ? 0 : 132K), "Plugins exceed their 132 KiB of AXI SRAM")
+    ASSERT(SIZEOF(.plugin_arena) <= (LENGTH(AHB) == 32K ? 8K : 132K), "Plugin storage exceeds its AXI SRAM budget")
     ASSERT(__openosc_image_end <= __openosc_flash_end, "Application exceeds Flash reservation")
 }

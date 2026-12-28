@@ -16,6 +16,7 @@
 
 namespace openosc::scope { struct BodePoint; }
 namespace openosc::scpi {
+enum class PluginField : uint8_t { Count, Parameter, Channel, Result };
 struct SpectrumReading {
     const float *amplitudes = nullptr;
     uint32_t revision = 0;
@@ -257,6 +258,9 @@ public:
     // board, refused now (Bode, calibration, AutoSetup, a file operation) or by the setter itself.
     virtual int16_t settingRead(const char *, char *out, size_t size) { if (size) *out = 0; return -113; }
     virtual int16_t settingWrite(const char *, const char *, bool &capture) { capture = false; return -113; }
+    // Only an already running plugin. No remote load, enable, file actions or key events.
+    virtual const char *pluginId() const { return nullptr; }
+    virtual int16_t pluginField(PluginField, unsigned, bool, double &) { return -113; }
     virtual int16_t settingKeys(const char *, uint32_t, char *out, size_t size, uint32_t &count, uint32_t &total) {
         if (size) *out = 0;
         count = total = 0;

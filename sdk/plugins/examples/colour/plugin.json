@@ -1,0 +1,21 @@
+{
+    "id": "openosc.colour",
+    "name": "Colour video",
+    "abi": "0.2",
+    "source": "scope_ch1",
+    "revision": 1,
+    "features": ["video", "key", "log", "hold"],
+    "params": [
+        {"label": "0Grey 1Fast 2HQ", "default": 1, "min": 0, "max": 2},
+        {"label": "0A 1PAL 2NT 3SE", "default": 0, "min": 0, "max": 3},
+        {"label": "Brightness %", "default": 0, "min": -50, "max": 50},
+        {"label": "Contrast %", "default": 100, "min": 50, "max": 200},
+        {"label": "Colour %", "default": 100, "min": 0, "max": 200},
+        {"label": "Hue deg", "default": 0, "min": -90, "max": 90},
+        {"label": "NTSC setup IRE", "default": 7.5, "min": 0, "max": 10},
+        {"label": "Shift us", "default": 0, "min": -2, "max": 2},
+        {"label": "0Hz 1mV 2Lock", "default": 0, "min": 0, "max": 2},
+        {"label": "0No 1Log 2Hold", "default": 0, "min": 0, "max": 2}
+    ],
+    "files": ["colour.c"]
+}

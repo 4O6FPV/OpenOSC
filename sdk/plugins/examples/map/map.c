@@ -1,8 +1,8 @@
 /*
- * A record as a colour map: every row of the picture is the next slice of the record, the colour is the
+ * A colour map: every row is one record or the next slice of a record, the colour is the
  * level. A signal that repeats once a row draws vertical bands, a drift slants them, a glitch stands out.
  *
- * One pass over the record. The block gives 512 samples and 4096 instructions, so a row is at least
+ * Slices use one pass. The block gives 512 samples and 4096 instructions, so a row is at least
  * MIN_STEP samples apart from the next one: of shorter slices only every second, third... is drawn.
  */
 #include "osc_plugin.h"
@@ -15,7 +15,7 @@
 #define LEVELS 64u
 
 static struct {
-    double step;       /* Samples from one drawn row to the next, exact. */
+    double start, step; /* Samples to the first row and between rows. */
     uint32_t pixel;    /* Samples of one pixel, in fixed point. */
     uint32_t position; /* The next pixel's place in the record, in fixed point. */
     uint32_t x, row, rows, stretch;
@@ -54,7 +54,7 @@ static void colours(const OscInput *in, double low, double high) {
 
 /* False: this record cannot be drawn, the status says why. The first block is used up here. */
 static bool begin(const OscInput *in) {
-    const uint32_t left = in->total - in->count;
+    uint32_t left = in->total - in->count;
     double slice = (in->params[0] * 1e-3 + in->params[1] * 1e-6) * in->sample_rate; /* Samples a row. */
     if (slice <= 0) {
         slice = left / HEIGHT;
@@ -62,6 +62,14 @@ static bool begin(const OscInput *in) {
     }
     if (slice < 16) return osc_status("Row time is too short for this sample rate"), false;
     if (slice > left) return osc_status("The record is shorter than one row"), false;
+    map.start = in->count;
+    if (osc_context()->params[5] >= 0.5 && in->trigger < in->total) {
+        /* The trigger falls at a row boundary, even if it lies in a skipped slice. */
+        const double phase = (in->trigger - map.start) / slice;
+        map.start += (phase - __builtin_floor(phase)) * slice;
+        left = in->total - (uint32_t)map.start;
+        if (slice > left) return osc_status("No complete aligned row"), false;
+    }
     const uint32_t every = slice >= MIN_STEP ? 1 : (uint32_t)((MIN_STEP - 1) / slice) + 1;
     map.skipped = every - 1;
     map.step = slice * every;
@@ -72,7 +80,7 @@ static bool begin(const OscInput *in) {
     if (map.stretch > MAX_STRETCH) map.stretch = MAX_STRETCH;
     map.pixel = (uint32_t)(slice * ((1u << POSITION_BITS) / (double)WIDTH));
     map.mean = map.pixel >= 16u << POSITION_BITS;
-    map.position = in->count << POSITION_BITS;
+    map.position = (uint32_t)(map.start * (1u << POSITION_BITS));
     map.x = map.row = 0;
     colours(in, in->params[2], in->params[3]);
     return true;
@@ -118,10 +126,75 @@ static uint32_t draw(const uint8_t *samples, uint32_t at, uint32_t end) {
     return at;
 }
 
+/* Seek to one sample per column. Stage the whole new line until the last step. An interrupted
+ * job cannot move the ring, and a setting change on HOLD replaces the most recent row. */
+static struct {
+    uint8_t rows[HEIGHT][WIDTH];
+    uint32_t used, next, sequence, channel, length, x, y;
+    double rate, scale, offset, low, high;
+    int32_t shift;
+    bool aligned, replace;
+} history;
+
+static uint32_t record(const OscInput *in) {
+    if (in->flags & OSC_INPUT_FIRST) {
+        const bool align = osc_context()->params[5] >= 0.5;
+        if (history.channel != in->channel || history.length != in->total || history.aligned != align ||
+            history.rate != in->sample_rate || history.scale != in->volts_per_code ||
+            history.offset != in->volts_offset || history.low != in->params[2] || history.high != in->params[3]) {
+            history.used = history.next = 0;
+            history.channel = in->channel;
+            history.length = in->total;
+            history.aligned = align;
+            history.rate = in->sample_rate;
+            history.scale = in->volts_per_code;
+            history.offset = in->volts_offset;
+            history.low = in->params[2];
+            history.high = in->params[3];
+        }
+        history.shift = align && in->trigger < in->total ? (int32_t)in->trigger - (int32_t)(in->total / 2) : 0;
+        history.x = history.y = 0;
+        history.replace = history.used && history.sequence == in->sequence;
+        colours(in, in->params[2], in->params[3]);
+        return OSC_AGAIN;
+    }
+    if (history.x < WIDTH) {
+        for (unsigned n = 0; n < 32 && history.x < WIDTH; ++n, ++history.x) {
+            const uint32_t at = history.x * in->total / WIDTH + history.shift;
+            if (at >= in->total) map.line[history.x] = 0;
+            else if (at - in->offset >= in->count) {
+                osc_request()->next_offset = at;
+                return OSC_SEEK;
+            } else map.line[history.x] = map.colour[in->samples[at - in->offset] >> 2];
+        }
+        return OSC_AGAIN;
+    }
+    const uint32_t target = (history.next + HEIGHT - history.replace) % HEIGHT;
+    const uint32_t used = history.used + (!history.replace && history.used < HEIGHT);
+    const uint32_t n = used - history.y < 8 ? used - history.y : 8;
+    uint8_t *out = osc_rows(HEIGHT - used + history.y, n);
+    for (unsigned i = 0; i < n; ++i, ++history.y, out += WIDTH) {
+        const uint32_t age = used - history.y - 1;
+        __builtin_memcpy(out, age ? history.rows[(target + HEIGHT - age) % HEIGHT] : map.line, WIDTH);
+    }
+    if (history.y < used) return OSC_AGAIN;
+    __builtin_memcpy(history.rows[target], map.line, WIDTH);
+    history.used = used;
+    history.sequence = in->sequence;
+    history.next = (target + 1) % HEIGHT;
+    osc_readout("Records", used, 0, "");
+    osc_readout("Dropped", osc_context()->dropped, 0, "");
+    if (history.aligned && in->trigger >= in->total) osc_status("No trigger: showing from record start");
+    else osc_status("Newest record at the bottom");
+    return OSC_DONE;
+}
+
 OSC_STEP uint32_t map_step(uint32_t input_bytes) {
     (void)input_bytes;
     const OscInput *in = osc_input();
+    if (osc_context()->params[4] >= 0.5) return record(in);
     if (in->flags & OSC_INPUT_FIRST) {
+        history.used = history.next = 0;
         if (in->flags & OSC_INPUT_LAST) return osc_status("The record is too short"), OSC_DONE;
         return begin(in) ? OSC_MORE : OSC_DONE;
     }
@@ -134,7 +207,7 @@ OSC_STEP uint32_t map_step(uint32_t input_bytes) {
         for (unsigned i = 0; i < map.stretch; ++i, out += WIDTH) __builtin_memcpy(out, map.line, WIDTH);
         if (++map.row == map.rows) return finish();
         map.x = 0;
-        map.position = (uint32_t)((OSC_BLOCK_SAMPLES + map.row * map.step) * (1u << POSITION_BITS));
+        map.position = (uint32_t)((map.start + map.row * map.step) * (1u << POSITION_BITS));
     }
     return in->flags & OSC_INPUT_LAST ? finish() : OSC_MORE;
 }

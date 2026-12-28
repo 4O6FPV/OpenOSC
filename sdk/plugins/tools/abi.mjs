@@ -23,6 +23,12 @@ for (const [, name, value] of source.matchAll(/^#define (OSC_\w+) ("[^"]*"|[^"\s
 for (const [, body] of source.matchAll(/\benum \{([^}]*)\}/g))
     for (const [, name, value] of body.matchAll(/(OSC_\w+) = ([^,\n]+)/g)) abi[name] = number(value.trim());
 
+// The constants of one prefix by the rest of their names in lower case: {hold: 1, log: 2, ...} for "OSC_FEATURE_".
+export const named = prefix => Object.fromEntries(Object.entries(abi).filter(([name]) => name.startsWith(prefix))
+    .map(([name, value]) => [name.slice(prefix.length).toLowerCase(), value]));
+export const bitsOf = (names, list) => list.reduce((bits, name) => bits | names[name], 0);
+export const namesOf = (names, bits) => Object.keys(names).filter(name => bits & names[name]);
+
 const types = {char: [1, "Text"], uint8_t: [1, "Uint8"], uint16_t: [2, "Uint16"], uint32_t: [4, "Uint32"], double: [8, "Float64"]};
 
 // Fields in C order with natural alignment: {offset, size, count, type} by name. A union's members share an offset.
@@ -55,12 +61,12 @@ const text = bytes => {
     return Buffer.from(end < 0 ? bytes : bytes.subarray(0, end)).toString("latin1");
 };
 
-// Reads one record at `offset` of a Uint8Array into a plain object.
-export function read(name, bytes, offset = 0) {
+// Reads one record at `offset` of a Uint8Array into a plain object: all its fields, or those of the list `only`.
+export function read(name, bytes, offset = 0, only = Object.keys(records[name].fields)) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const result = {};
-    for (const [field, {offset: at, size, count, type, array}] of Object.entries(records[name].fields)) {
-        const start = offset + at;
+    for (const field of only) {
+        const {offset: at, size, count, type, array} = records[name].fields[field], start = offset + at;
         if (type === "Text") result[field] = text(bytes.subarray(start, start + count));
         else if (type === "Uint8" && array) result[field] = bytes.slice(start, start + count);
         else {

@@ -18,6 +18,7 @@ constexpr int ColumnX = PictureX + PictureWidth + 4, ColumnWidth = 320 - ColumnX
 static_assert(PictureY >= Top && PictureY + PictureHeight <= Bottom, "The picture stands between the status bar and the keys");
 static_assert(PluginFrame::Width * 2 == 320 && PluginFrame::Height * 2 == 240, "Whole: the picture is the screen");
 constexpr int LineHeight = 16; // Over the whole picture.
+constexpr const char *Armed = "ARMED"; // English, as the plugin's own texts beside it.
 
 constexpr std::array<uint16_t, 256> palette() {
     std::array<uint16_t, 256> colors{};
@@ -141,13 +142,25 @@ void PluginView::column(lv_layer_t *layer) const {
         label(layer, readout.value, ColumnX, y + Label, ColumnWidth, Value, theme_->foreground, 14);
         y += Label + Value + Gap;
     }
-    label(layer, frame_.status, ColumnX, y, ColumnWidth, PictureY + PictureHeight - y, theme_->muted, 12);
+    int bottom = PictureY + PictureHeight;
+    if (frame_.allowed) { // At the bottom: it may act by itself now.
+        label(layer, frame_.allowed, ColumnX, bottom -= Label, ColumnWidth, Label, theme_->foreground, 12);
+        label(layer, Armed, ColumnX, bottom -= Label, ColumnWidth, Label, theme_->generator, 12);
+    }
+    label(layer, frame_.status, ColumnX, y, ColumnWidth, bottom - y, theme_->muted, 12);
 }
 // Over the whole picture: the numbers with their names, the plugin's line after them, or below when it has no room there.
 void PluginView::line(lv_layer_t *layer) const {
-    if (!frame_.count && !*frame_.status) return;
     constexpr int Left = 4, Right = 316, Gap = 4, Next = 12;
     const auto *font = Elements::font(12);
+    if (frame_.allowed) { // In the corner above.
+        const int word = TextFit::width(Armed, font), made = TextFit::width(frame_.allowed, font);
+        const int x = Right - made - (made ? Gap : 0) - word;
+        fill(layer, {x - Gap, 0, 319, LineHeight - 1}, theme_->background);
+        label(layer, Armed, x, 1, word + 1, LineHeight - 1, theme_->generator, 12);
+        label(layer, frame_.allowed, Right - made, 1, made + 1, LineHeight - 1, theme_->foreground, 12);
+    }
+    if (!frame_.count && !*frame_.status) return;
     const auto end = [&](unsigned count) { // Where the first `count` numbers end.
         int x = Left;
         for (unsigned i = 0; i < count; ++i) x += TextFit::width(frame_.readouts[i].label, font) + Gap + TextFit::width(frame_.readouts[i].value, font) + Next;

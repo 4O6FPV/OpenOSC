@@ -9,12 +9,16 @@ const chunk = (type, data) => {
     return Buffer.concat([size, body, check]);
 };
 
-export function png(pixels, scale = 3) {
+export function png(pixels, scale = 3, alpha = false) {
     const rows = [];
     for (let y = 0; y < Height; ++y) {
         const row = Buffer.alloc(1 + Width * scale * 3);
         for (let x = 0; x < Width * scale; ++x) {
             const c = pixels[y * Width + Math.floor(x / scale)];
+            if (alpha) {
+                row.fill(c, 1 + x * 3, 4 + x * 3);
+                continue;
+            }
             row[1 + x * 3] = (c >> 5) * 255 / 7;
             row[2 + x * 3] = (c >> 2 & 7) * 255 / 7;
             row[3 + x * 3] = (c & 3) * 85;

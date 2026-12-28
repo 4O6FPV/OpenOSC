@@ -89,6 +89,7 @@ private:
     void decodeApply(const decoding::Settings &settings); // Valid as a whole (else -221), then the backend's.
     bool systemCommand(const Command &command); // Idle settings and MMEMory: (system.cpp), either profile.
     bool settingsCommand(const Command &command); // SYSTem:SET, SYSTem:SET?, SYSTem:SET:KEYS? (settings.cpp), either profile.
+    bool pluginCommand(const Command &command);
     // Menus (GitHub #333, menu.cpp): <menu>:CONTrol[:OPTions], the layouts and colours, ANAL:ACT and
     // BODE:ACT, each in the profile whose menus they are. menuQuery: a header whose query takes the row
     // as its argument (dispatch's queryArgument).

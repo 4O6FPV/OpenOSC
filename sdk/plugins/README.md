@@ -1,6 +1,9 @@
 # OpenOSC plugin SDK
 
-Everything to write plugins for the DMM, the Scope and the generator of OpenOSC in C. The guide is [docs/PLUGINS.md](../../docs/PLUGINS.md).
+Write plugins in C for the OpenOSC DMM, Scope and generator. The [plugin guide](../../docs/PLUGINS.md)
+covers setup, the API and device-specific display and generator limitations.
+
+Build each `.OPL` once for STM32 and GD32H737. Both use the same WebAssembly format and plugin API.
 
 With Node.js 22.2 or later, `clang` and `wasm-ld` installed, from the folder that holds `sdk`:
 
@@ -12,7 +15,7 @@ node sdk/plugins/osc-plugin.mjs eval PRESSURE.OPL 0.5 2.5 4.5
 | Path | Content |
 | --- | --- |
 | `osc-plugin.mjs` | The tool: builds packages and runs them on the computer with the instrument's limits |
-| `examples/` | Five plugins to copy from |
+| `examples/` | Sensor conversions, continuity cues, DMM digits, maps, mask testing, video and generator examples |
 | `include/osc_plugin.h`, `include/osc_math.h` | What a plugin includes |
 | `support/` | `memcpy`, `memmove` and `memset` for the compiler |
 | `tools/` | The parts of the tool |

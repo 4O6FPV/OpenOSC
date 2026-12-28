@@ -309,6 +309,9 @@ OPENOSC_GD32_HOT_CODE("main") void ApplicationController::render() {
     if (display_.borrowedBuffer() && !shots_.busy() && !imageReader_.busy() && !imageShowing_ &&
         !screenLease_.busy(Board::milliseconds())) {
         screenLease_.revoke();
+#if defined(OPENOSC_GD32H737) && OPENOSC_PLUGINS
+        if (display_.pluginBuffer() && plugin::Session::instance().release()) display_.releasePlugin();
+#endif
         display_.returnBackBuffer();
     }
     rendering_ = true;

@@ -1,4 +1,4 @@
-#include "openosc/plugin/runtime.hpp"
+#include "workspace.hpp"
 #include "module_check.hpp"
 #include "port.h"
 #include "wasm_export.h"
@@ -6,31 +6,27 @@
 
 namespace openosc::plugin {
 namespace {
-// The interpreter's whole heap: the loaded module, its instance and the stack of its calls. The module's
-// memory (openosc_plugin_page) and its bytes lie beside it.
-constexpr uint32_t PoolBytes = 24 * 1024;
+#ifndef OPENOSC_GD32H737
+InterpreterStorage interpreterStorage __attribute__((section(".plugin_arena")));
+constexpr auto *interpreter = &interpreterStorage;
+#endif
 // The frames of the module's own functions: locals, operands and open blocks. No C stack is used for them.
 constexpr uint32_t StackBytes = 8 * 1024;
 // Code bytes one call may read to find the ends of blocks (interpreter.c): twice the largest module.
 constexpr uint32_t SearchBytes = 2 * Runtime::PayloadBytes;
 
-// The startup code does not clear this section: load() clears the pool, WAMR's platform the page.
-struct Arena {
-    alignas(32) uint8_t payload[Runtime::PayloadBytes];
-    uint8_t pool[PoolBytes];
-    char error[96];
-};
-__attribute__((section(".plugin_arena"))) Arena arena;
-static_assert(sizeof openosc_plugin_page == Runtime::PageBytes);
+static_assert(Runtime::PageBytes == 65536);
 } // namespace
+
+extern "C" uint8_t *openosc_plugin_page() { return interpreter->page; }
 
 Runtime &Runtime::instance() {
     static Runtime runtime;
     return runtime;
 }
 
-uint8_t *Runtime::payload() { return arena.payload; }
-uint8_t *Runtime::memory() { return profile_ == Profile::Block ? openosc_plugin_page : nullptr; }
+uint8_t *Runtime::payload() { return interpreter->payload; }
+uint8_t *Runtime::memory() { return profile_ == Profile::Block ? interpreter->page : nullptr; }
 
 void Runtime::reset() {
     unload();
@@ -40,7 +36,7 @@ void Runtime::reset() {
 bool Runtime::load(uint32_t bytes, bool block) {
     reset();
     if (!bytes || bytes > PayloadBytes) return fail("The module is empty or too large");
-    if (const char *reason = checkModule(arena.payload, bytes, block)) return fail(reason);
+    if (const char *reason = checkModule(payload(), bytes, block)) return fail(reason);
     if (!instantiate(bytes, block)) return false;
     profile_ = block ? Profile::Block : Profile::Scalar;
     return true;
@@ -48,6 +44,7 @@ bool Runtime::load(uint32_t bytes, bool block) {
 
 // A new engine for every module: nothing of the one before is left in the pool, nor its fragments.
 bool Runtime::instantiate(uint32_t bytes, bool block) {
+    auto &arena = *interpreter;
     memset(arena.pool, 0, sizeof arena.pool);
     RuntimeInitArgs options{};
     options.mem_alloc_type = Alloc_With_Pool;
@@ -80,6 +77,7 @@ void Runtime::unload() {
 
 // `reason` may lie in the pool: it is copied before the module goes.
 bool Runtime::fail(const char *reason) {
+    auto &arena = *interpreter;
     static constexpr char Prefix[] = "Exception: "; // Of a trap in a call.
     if (!strncmp(reason, Prefix, sizeof Prefix - 1)) reason += sizeof Prefix - 1;
     strncpy(arena.error, reason, sizeof arena.error - 1);

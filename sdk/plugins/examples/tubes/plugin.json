@@ -1,0 +1,11 @@
+{
+    "id": "openosc.tubes",
+    "name": "Nixie tubes",
+    "source": "face",
+    "revision": 1,
+    "params": [
+        {"label": "Glow %", "default": 40, "min": 0, "max": 80},
+        {"label": "Unlit wires %", "default": 20, "min": 0, "max": 50}
+    ],
+    "files": ["tubes.c"]
+}

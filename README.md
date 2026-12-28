@@ -42,7 +42,7 @@ Open-source firmware for the **ZT703S** and **ZT706S** handheld oscilloscope mul
 | [Protocol decoders](https://github.com/bve/OpenOSC/wiki/Protocol-Decoders) | Inspect buses including UART, CAN FD, I²C, I3C, SMBus, SWD and cJTAG. Export events to CSV. |
 | [Multimeter](https://github.com/bve/OpenOSC/wiki/Multimeter) | Measure temperature, charge, 4–20 mA loops and current with a [clamp](docs/DMM_CURRENT_CLAMP.md). [Check parts against limits](docs/DMM_QC_CHECK.md), record readings and review sessions on the device. |
 | [Signal generator](https://github.com/bve/OpenOSC/wiki/Signal-Generator) | Generate standard waveforms, play a custom sample table or [clone a signal from Scope](docs/WAVEFORM_CLONE.md). |
-| [Plugins](https://github.com/bve/OpenOSC/wiki/Plugins) | On STM32 builds from [v0.24.6](https://github.com/bve/OpenOSC/releases/tag/v0.24.6) onward, load a DMM conversion, a Scope view or an AWG waveform from SPI Flash under **Settings → Plugins**. [Write a plugin in C](docs/PLUGINS.md) or try the [five SDK examples](sdk/plugins/examples). |
+| [Plugins](https://github.com/bve/OpenOSC/wiki/Plugins) | Load a DMM conversion, a Scope view or a generator waveform from SPI Flash under **Settings → Plugins**. Current STM32 and GD32H737 builds use the same files. See [device support and the C guide](docs/PLUGINS.md) or try the [SDK examples](sdk/plugins/examples). |
 | [Remote control](https://github.com/bve/OpenOSC/wiki/USB-and-Remote-Mode) | Use [SCPI](https://github.com/bve/OpenOSC/wiki/SCPI-Reference) and [client apps](https://github.com/bve/OpenOSC/wiki/Third-Party-Applications) over USB or an optional [ESP32-C3 or ESP32-S3](https://github.com/bve/OpenOSC/wiki/Mod-ESP32-C3-Wireless-Module). |
 
 [Where settings moved](https://github.com/bve/OpenOSC/wiki/Menu-Map#moved-settings) · [Compare stable and pre-release features](https://github.com/bve/OpenOSC/wiki/Releases-and-Versioning)
@@ -68,7 +68,7 @@ OpenOSC keeps the factory bootloader and factory calibration intact. [Return to 
 
 ## Building
 
-Run `pio run` from the repository root with [PlatformIO](https://platformio.org/). See [Building](https://github.com/bve/OpenOSC/wiki/Building) for targets and outputs, [Translating](docs/TRANSLATING.md) for languages and [Architecture](https://github.com/bve/OpenOSC/wiki/Architecture-Overview) for the source layout. The first STM32 application build needs internet access to download the [plugin engine](vendor/wamr/README.md).
+Run `pio run` from the repository root with [PlatformIO](https://platformio.org/). See [Building](https://github.com/bve/OpenOSC/wiki/Building) for targets and outputs, [Translating](docs/TRANSLATING.md) for languages and [Architecture](https://github.com/bve/OpenOSC/wiki/Architecture-Overview) for the source layout. The first application build needs internet access to download the [plugin engine](vendor/wamr/README.md).
 
 ## Contributing
 

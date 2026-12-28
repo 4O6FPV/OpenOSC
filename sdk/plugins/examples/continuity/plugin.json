@@ -1,0 +1,14 @@
+{
+    "id": "openosc.continuity",
+    "name": "Continuity signal",
+    "source": "continuity",
+    "features": ["indicator"],
+    "unit": "-",
+    "decimals": 0,
+    "revision": 1,
+    "params": [
+        {"label": "Threshold ohm", "default": 50, "min": 1, "max": 1000},
+        {"label": "Signal 0-3", "default": 1, "min": 0, "max": 3}
+    ],
+    "files": ["continuity.c"]
+}

@@ -51,7 +51,7 @@ export function build(directory) {
         const warnings = [], objects = [...json.files.map(file => resolve(directory, file)), sdk("support/memory.c")].map((file, i) => {
             const object = join(work, `${i}.o`);
             const {ok, text} = run(clang, ["--target=wasm32-unknown-unknown", "-mcpu=mvp", "-std=c11", "-O2", "-fno-unroll-loops", "-mllvm", "-disable-lsr", "-ffreestanding", "-fno-math-errno",
-                "-ffunction-sections", "-fdata-sections", "-Wall", "-Wextra", `-I${sdk("include")}`, `-I${firmwareInclude}`, "-c", file, "-o", object]);
+                "-ffunction-sections", "-fdata-sections", "-Wall", "-Wextra", `-DOSC_PLUGIN_ABI_MINOR=${manifest.abiMinor}`, `-DOSC_PLUGIN_FEATURES=${manifest.features}`, `-I${sdk("include")}`, `-I${firmwareInclude}`, "-c", file, "-o", object]);
             if (!ok) fail(text);
             if (text) warnings.push(text);
             return object;

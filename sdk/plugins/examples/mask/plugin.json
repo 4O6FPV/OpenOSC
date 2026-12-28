@@ -1,0 +1,21 @@
+{
+    "id": "openosc.mask",
+    "name": "Mask test",
+    "source": "scope_ch1",
+    "features": ["hold", "log", "save", "ticks", "key", "reference"],
+    "params": [
+        {"label": "Above codes", "default": 5, "min": 0, "max": 255},
+        {"label": "Below codes", "default": 5, "min": 0, "max": 255},
+        {"label": "Early columns", "default": 0, "min": 0, "max": 10},
+        {"label": "Late columns", "default": 0, "min": 0, "max": 10},
+        {"label": "Use REF", "default": 0, "min": 0, "max": 1},
+        {"label": "Interval s", "default": 0, "min": 0, "max": 600},
+        {"label": "Stop at count", "default": 0, "min": 0, "max": 10000},
+        {"label": "No signal s", "default": 0, "min": 0, "max": 600},
+        {"label": "HOLD on fail", "default": 0, "min": 0, "max": 1},
+        {"label": "Log 1bad 2all", "default": 0, "min": 0, "max": 2},
+        {"label": "Save 1R 2C 3P", "default": 0, "min": 0, "max": 3},
+        {"label": "Save limit", "default": 5, "min": 0, "max": 50}
+    ],
+    "files": ["mask.c"]
+}

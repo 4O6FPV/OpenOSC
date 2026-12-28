@@ -2,17 +2,18 @@
 
 A plugin is one `.OPL` file with a small program that OpenOSC runs in a sandbox. It can
 
-- turn a DMM reading into another quantity, such as volts from a sensor into bar,
-- analyse a Scope record and draw a picture with two numbers beside it,
+- convert a DMM reading, highlight continuity or draw a custom set of digits,
+- analyse one or two channels, draw a picture, report measurements and request a capture on failure,
 - calculate a waveform for the generator.
 
 > [!WARNING]
-> OpenOSC is in active development. The plugin interface has version 0.1, and a later OpenOSC may need plugins to be
-> built again. The five examples below have run on the processor of a ZT703S in a separate test program. The menus, the
-> picture and the generator table have been checked with the code of both models on a computer. Enabling a plugin with
-> the keys of the instrument, and anything on a ZT706S, has yet to be tried on hardware.
+> OpenOSC is in active development. Checks included computer tests and synthetic inputs on a ZT703S
+> (STM32) and a ZT706S (GD32H737). The ZT706S also ran the `tubes` example from SPI Flash in DMM mode.
+> Verify readings and custom digits with a known input.
 
-Plugins need the STM32 version of the ZT703S or ZT706S. The GD32H737 application is built without them.
+The current source builds support the same `.OPL` files on the ZT703S and ZT706S with either STM32 or
+GD32H737. API 0.2 also runs packages made for 0.1. The [v0.24.6 release](https://github.com/bve/OpenOSC/releases/tag/v0.24.6)
+supports plugins only on STM32 and only with API 0.1.
 
 * [Use a plugin](#use-a-plugin)
 * [Write a plugin](#write-a-plugin)
@@ -25,7 +26,12 @@ Plugins need the STM32 version of the ZT703S or ZT706S. The GD32H737 application
 3. Open **Settings → Plugins → File** and choose the plugin. The instrument reads and checks the file. Nothing runs yet.
 4. Select **Enable** and confirm. The question names the plugin, its revision and its id.
 
-**Enable** and **Send to generator** need a key pressed on the instrument itself. A key sent over USB or Wi-Fi is refused.
+**Enable**, **Allow actions**, **Save** and **Send to generator** require a key on the instrument.
+
+On GD32H737 the plugin browser and running plugins use the second display buffer. This preserves the
+Scope record length. You may see tearing during redraws, and screen updates pause while a screenshot
+is saved or transferred. To restore double buffering and use the image viewer, disable the plugin
+and close the browser.
 
 | Row | What it does |
 | --- | --- |
@@ -33,16 +39,26 @@ Plugins need the STM32 version of the ZT703S or ZT706S. The GD32H737 application
 | Enable, Disable | Starts or stops the plugin. One plugin runs at a time. |
 | View | The latest result. Press **MENU** to open the DMM or the picture. |
 | Send to generator | For a waveform, in the place of **View**. Shows the number of points. |
-| The plugin's settings | Up to four. Press **MENU** to edit. Left and Right change a value by one step, Up and Down by a larger one. The result follows while you edit. **F4** restores the old value. |
-| Name, Input | The plugin's name and revision, and what it works on. |
+| Allow actions | Review the requested actions. Confirm to allow them until you leave the picture. |
+| Capture | Video plugins offer the current settings or a temporary capture preset. |
+| The plugin's settings | Up to 12 on a block plugin. Press **MENU** to edit. Left and Right change a value by one step, Up and Down by a larger one. **F4** restores the old value. |
+| Name, Input | The plugin's name, revision and source. On a 0.2 Scope plugin choose CH1 or CH2. |
+| Save | Store the numeric settings and channel for this version of the package. |
 
-After a restart, choose and enable the plugin again. Its settings return to the author's values.
+After a restart, choose and enable the plugin again. A matching 0.2 settings file in `/openosc/SETTINGS`
+restores the saved values. The package checksum identifies the file. A missing or damaged profile starts
+with the author's defaults. Capture presets and permissions always start off.
 
 ### On the DMM
 
 The plugin's name and result appear below the reading on all four DMM displays. The reading itself stays as it is. The
 plugin uses the displayed value with HOLD and the temperature offset applied. While a [QC check](DMM_QC_CHECK.md) is on,
 it takes the place of the plugin's result.
+
+Two other profiles affect the display. The **continuity** example follows live resistance even under HOLD.
+It highlights contact below 50 Ω by default. The board reports resistance separately from the beeper,
+so the visual cue can lag the sound. The **tubes** example draws the ten digits once, then the instrument
+uses them for the main reading. The instrument still formats the value, signs, decimal point and units.
 
 ### On the Scope
 
@@ -53,14 +69,18 @@ it takes the place of the plugin's result.
 | HOLD | Freezes the record. A long record in RUN may be replaced before the plugin has read all of it. |
 | F1 | Selects the next setting. The arrows change it. |
 | F2 | **Full** fills the screen with the picture, **Fit** brings the numbers back. |
+| F3 | Sends one event to a plugin that declares `key`. The mask test learns a new reference. |
 | F4 | One step back. |
 | MENU | Returns to the plugin's rows. |
 
 ### On the generator
 
 The table is calculated when the plugin is enabled and again after a changed setting. Turn the output off, then press
-**Send to generator**. It loads the table as the **Arbitrary** waveform at the present sample rate and leaves the output
+**Send to generator**. It loads the table as the **Arbitrary** waveform at the suggested or current sample rate and leaves the output
 off. Check the level and the frequency, then turn the output on yourself.
+
+The ZT703S with GD32H737 has PWM output only. Waveform plugins can calculate the table and show
+its point count on this model. Sending the table to the generator is unavailable.
 
 ### Examples
 
@@ -70,12 +90,59 @@ Build them with the [SDK](#set-up). Each is a starting point for your own.
 | --- | --- | --- |
 | [`pressure`](../sdk/plugins/examples/pressure) | DC V | Scales a sensor's voltage: 0.5 to 4.5 V becomes 0 to 10 bar. A voltage outside the input range gives no result. |
 | [`ntc`](../sdk/plugins/examples/ntc) | Resistance | Temperature of an NTC thermistor from its resistance at 25 °C and its beta value. |
-| [`map`](../sdk/plugins/examples/map) | CH1 | Colours the record by its level, one slice of time a row. Set **Row ms** and **Row plus us** to the period of the signal to see drift and glitches. |
+| [`continuity`](../sdk/plugins/examples/continuity) | Live Ω | Select the threshold and cue. Modes 0–3 select off, yellow, white and a top band. |
+| [`tubes`](../sdk/plugins/examples/tubes) | DMM digits | Adjust the glow of lit wires and the brightness of unlit cathodes. |
+| [`map`](../sdk/plugins/examples/map) | Scope | Show successive slices or set **Records** to 1 for one row per capture, newest at the bottom. **Align trigger** aligns slices on their boundary and records at the centre. |
+| [`mask`](../sdk/plugins/examples/mask) | Scope | Compare a capture with a reference, count passes and failures and optionally log or save failures. |
+| [`colour`](../sdk/plugins/examples/colour) | Scope | Inspect composite video, sync and signal levels. Try greyscale, fast or high quality. |
+| [`bars`](../sdk/plugins/examples/bars) | Generator | Make a repeating video test line for the generator. |
 | [`cvbs`](../sdk/plugins/examples/cvbs) | CH1 | A grey picture from composite video with PAL or NTSC timing, with the line and field rates. |
 | [`harmonics`](../sdk/plugins/examples/harmonics) | Generator | One period of a sine with a harmonic of your choice added. |
 
 `cvbs` needs 6 to 30 MS/s and a record of at least 22 ms. The field rate appears when the record holds two field syncs.
 A record of 41 ms always does.
+
+### Inspect video
+
+1. Select **colour** and the input channel. Use **Capture** to try a temporary 512K record at 2 ms/div
+   for a field or 500 µs/div for detailed timing. The second preset uses one channel at 1×.
+   In HOLD, resume acquisition to apply the preset. Leaving the plugin restores your capture settings.
+2. Check the actual sample rate. The decoder accepts 6 to 36 MS/s. When the samples cannot resolve
+   the colour carrier, the picture is monochrome. Try **HOLD** with a stable record.
+3. Press **F3** to cycle through greyscale, fast colour and high quality. The system selector offers
+   automatic detection, PAL, NTSC and SECAM. Use the readout selector to inspect the line and field
+   rates, sync and burst levels or carrier frequency and missing syncs.
+4. To watch for loss of sync, choose the HOLD action and confirm **Allow actions**. The plugin asks
+   for HOLD and a log entry if the picture or field sync is missing or over 10% of line syncs are lost.
+
+For a timing check, **bars** generates a single repeating monochrome PAL or NTSC line. Choose a staircase,
+ramp, bursts or white. This line has no field sync or colour carrier. Check the actual signal level
+and timing on the Scope. The number of points and suggested rate depend on the generator model.
+
+### Test a signal against a mask
+
+1. Choose **mask**, adjust the vertical tolerance in ADC codes and the timing tolerance in columns of the picture.
+2. Choose **View**. The first completed capture becomes the reference. To use a stored trace, select **Use REF**.
+   The instrument first looks for the on-screen REF in the time view. Keep the full record visible.
+   If there is no trace, it looks for a file with the plugin's name and the extension `.REF`.
+3. Each of 160 columns includes the minimum and maximum of **all** its samples. White is inside the band,
+   red is outside. Check the margin and counts. **F3** starts a new series. A change of scale or record length
+   also starts a new series. Reprocessing a held record does not count it twice.
+4. To stop or record a failure, set the requested actions and use **Allow actions**. The log mode selects
+   off, failures or all checks. The save mode selects off, RAW.GZ, CSV.GZ or PNG. Check the file and log counters.
+
+To use a saved capture, convert it on a computer and put the result beside `MASK.OPL`. This command also
+accepts RAW, CSV and RAW.GZ. A reference contains 160 low and 160 high codes. Use the same range, sample
+rate, record length and trigger position as the original capture.
+
+```bash
+node sdk/plugins/osc-plugin.mjs reference CAP00001.CSV.GZ --channel 1 -o MASK.REF
+```
+
+In RUN the instrument can replace a record during analysis. Only finished records count. A no-signal
+timeout detects a gap in new records seen by the plugin, including during an interval between checks.
+It can also indicate that analysis was too slow. Start on HOLD
+when checking a long record or trying a new video decoder.
 
 ### If there is no result
 
@@ -238,10 +305,12 @@ node sdk/plugins/osc-plugin.mjs awg sdk/plugins/examples/harmonics --model zt706
 | `id` | The plugin's identity, such as `yourname.pressure`: 1 to 31 of `a-z 0-9 . _ -`. |
 | `name` | The name on the screen, up to 23 characters. |
 | `source` | What it works on, see below. |
-| `unit` | DMM plugins only: the unit of the result, up to 7 characters. `-` shows none. `Ohm` and `degC` appear as Ω and °C. |
-| `decimals` | DMM plugins only: 0 to 6, 3 if left out. |
+| `abi` | Set `"0.2"` for the extended block API. Without this key the tool picks the earliest version that supports the manifest. |
+| `features` | Optional list of the facilities the plugin uses. See [Block features](#block-features). |
+| `unit` | Scalar plugins only. Up to 7 characters. `-` shows none. `Ohm` and `degC` appear as Ω and °C. |
+| `decimals` | Scalar plugins only. 0 to 6, 3 if left out. |
 | `revision` | Your own version number from 1. Raise it with every file you give away. |
-| `params` | Up to four settings, each with `label` (up to 15 characters), `default`, `min` and `max`. |
+| `params` | Up to 12 settings for a 0.2 block, four otherwise. Each has `label` (up to 15 characters), `default`, `min` and `max`. |
 | `files` | The C files, relative to the folder. |
 
 Texts are printable ASCII and appear in English in every language of the instrument.
@@ -253,7 +322,9 @@ Texts are printable ASCII and appear in English in every language of the instrum
 | `resistance`, `capacitance` | Ω, F |
 | `frequency` | Hz, the second reading of AC V and AC A |
 | `temperature` | °C |
-| `scope_ch1`, `scope_ch2` | The record of one channel |
+| `continuity` | Live Ω. With `indicator` in the features, return a cue code from 0 to 3. Invalid and stale inputs clear the cue. |
+| `face` | A block plugin that prepares the DMM digit atlas |
+| `scope_ch1`, `scope_ch2` | The preferred channel, with the other channel available through `dual` |
 | `awg` | None: the plugin makes a table |
 
 **The range of a setting decides its step.** On the instrument a value moves in the power of ten that splits the range
@@ -268,8 +339,8 @@ The instrument counts WebAssembly instructions and stops a call that takes too m
 step of a Scope or generator plugin. That keeps the keys and the trace alive. The tool counts them in the same way and
 prints the longest call.
 
-- 512 samples share 4096 instructions, so 8 for each. A simple loop takes 10 to 20 a sample. Look at every second or
-  fourth one, or handle eight at a time as a 64-bit number.
+- 512 samples share 4096 instructions. For a longer calculation, save your position and return `OSC_AGAIN`.
+  A job can process a whole block over several calls, including the final block.
 - Add up in a local variable and store the sum once after the loop. The compiler cannot keep a static variable in a
   register while it reads samples.
 - Calculate tables and scale factors once, on `OSC_INPUT_FIRST`. If that takes long, spread it over several steps.
@@ -304,7 +375,14 @@ The CSV must be the instrument's own, with its columns of codes. Data from elsew
 node sdk/plugins/osc-plugin.mjs scope PLUGIN.OPL samples.bin --rate 10e6 --volts-per-code 0.02 --volts-offset -2.56
 ```
 
-`sine`, `pal` and `ntsc` in the place of a file are signals made by the tool. `--samples`, `--rate`, `--noise` and
+`sine`, `pal`, `ntsc`, `pal-bars` and `ntsc-bars` in the place of a file are signals made by the tool.
+The last two produce 75% colour bars. For example, try
+
+```bash
+node sdk/plugins/osc-plugin.mjs scope sdk/plugins/examples/colour pal-bars --png pal.png
+```
+
+`--samples`, `--rate`, `--noise` and
 `--start` change them. Try a record of a few samples, one of 524,288, a flat line and the highest and lowest value of
 every setting.
 
@@ -315,7 +393,14 @@ every setting.
 3. Change the C file, then run `eval`, `scope` or `awg` on the folder. It is compiled each time.
 4. Build the `.OPL` file and copy it to the instrument.
 
-A plugin for two inputs at once, or one that sets up the instrument, is outside version 0.1.
+Try the extended profiles on a computer first.
+
+```bash
+node sdk/plugins/osc-plugin.mjs eval sdk/plugins/examples/continuity 49 50
+node sdk/plugins/osc-plugin.mjs face sdk/plugins/examples/tubes --png tubes.png
+node sdk/plugins/osc-plugin.mjs scope sdk/plugins/examples/map sine sine --set Records=1 --png records.png
+node sdk/plugins/osc-plugin.mjs scope sdk/plugins/examples/mask sine sine --armed --set "Log 1bad 2all=2" --png mask.png
+```
 
 ## Reference
 
@@ -330,19 +415,48 @@ above.
 It is called when the reading or a setting changes. Unused settings are 0. A result that is NaN or infinite shows as
 `--`. The module has no memory, table or variables of its own that change.
 
-### Scope and generator: `osc_step_v1`
+### Block features
+
+List only what a Scope plugin needs in `features`. For example, use `"features": ["dual", "key"]` to
+receive both channels and the F3 event. These capabilities are available in ABI 0.2.
+
+| Feature | Behaviour |
+| --- | --- |
+| `dual` | When `OSC_CONTEXT_OTHER` is set, `osc_context()->other` contains the other channel at the same offsets. Convert it with `other_per_code` and `other_offset`. |
+| `key` | `OSC_CONTEXT_KEY` on the first call after F3. |
+| `reference` | Check `OSC_CONTEXT_REFERENCE` before using `ref_low` and `ref_high`. Each array has one code per column. |
+| `video` | Offers a temporary 512K capture at 2 ms/div or 500 µs/div. Leaving restores the fields still set to the preset. |
+| `ticks` | While waiting for a record, a single call at most every 250 ms with `OSC_INPUT_TICK` and no samples. Return `OSC_DONE`. |
+| `hold` | Request `OSC_ACTION_HOLD` for the current record. |
+| `log` | Request `OSC_ACTION_LOG` for the status and readouts. This is the only action a tick can request. |
+| `save` | Request one of `OSC_ACTION_RAW`, `OSC_ACTION_CSV` or `OSC_ACTION_PNG`. |
+
+Use `osc_param(i)` for settings 0 to 11. `osc_context()` supplies wrapping millisecond counters
+`now_ms` and `record_ms`, the number of abandoned jobs in `dropped` and flags including `OSC_CONTEXT_HELD`.
+Keep state across calls in static variables. Commit history only when the job finishes.
+
+On the step returning `OSC_DONE`, call `osc_act(OSC_ACTION_LOG | OSC_ACTION_HOLD)` to request both actions.
+The instrument honours requests only while the user has armed this view (`OSC_CONTEXT_ARMED`).
+A request can be skipped while storage is busy or the record has changed. The view allows up to 20
+captures at least five seconds apart and 2,000 log entries at least one second apart. While this view
+is armed, the idle timer cannot switch the instrument off. Low battery protection remains active.
+The firmware writes a CSV in `/openosc/LOGS`, up to 256 KiB per boot. No filenames come from the module.
+
+### Scope, digit atlas and generator steps
 
 `uint32_t osc_step_v1(uint32_t input_bytes)`
 
-A job is one record or one table. The plugin reads `osc_input()`, writes `osc_output()` and returns
+A job is one record, one table, one atlas or one idle event. Read `osc_input()`, write `osc_output()` and return
 
 - `OSC_MORE`: the block is used up, call again with the next one,
+- `OSC_AGAIN` for a 0.2 Scope record to continue on the same block,
+- `osc_seek(index)` for a 0.2 Scope record to continue at that sample, anywhere before `total`,
 - `OSC_DONE`: the job is finished, show the result. A plugin may finish before the last block,
 - any other number: an error. The plugin is stopped and the number is shown.
 
 | Field of `OscInput` | Meaning |
 | --- | --- |
-| `flags` | `OSC_INPUT_FIRST`: a new job starts, forget the one before. `OSC_INPUT_LAST`: the last call, return `OSC_DONE`. `OSC_INPUT_AMPERES`: a current probe is set, so the scale below is in amperes. |
+| `flags` | `OSC_INPUT_FIRST` starts a job. `OSC_INPUT_LAST` marks the last block. `OSC_MORE` is invalid there. `OSC_INPUT_AMPERES` means the scale is in amperes. |
 | `sequence`, `step` | The number of the record, and of the call within the job from 0. |
 | `samples`, `count` | The block: codes 0 to 255 and how many. 0 and 255 are the limits of the converter. |
 | `offset`, `total` | The place of `samples[0]` in the record, and the record's length. |
@@ -363,13 +477,21 @@ Numbers and the status keep the last value a step gave them. `rows` and `codes` 
 job can be dropped at any step, so start from nothing on `OSC_INPUT_FIRST`. Static variables live until the plugin is
 disabled.
 
+A Scope job must finish within 32,768 calls. An AWG or face job has up to 256 calls. For a generator table,
+set `osc_request()->awg_rate` in the final step to suggest a rate in samples per second. Zero keeps the current rate.
+The generator checks the rate when the user transfers the table.
+
+For a digit atlas, `OSC_INPUT_FACE` is set. Write 160 × 120 intensity bytes with `osc_rows`. Draw 0 through
+4 across the top and 5 through 9 below, in 32 × 60 cells. Each pixel is an opacity from 0 to 255. The instrument
+applies the reading colour. Keep each digit distinct at every size and across all display palettes.
+
 ### The module
 
 | Property | Rule |
 | --- | --- |
 | Format | WebAssembly 1.0 (MVP), up to 16 KiB, without imports, start function and custom sections |
-| Exports | The function above, and `memory` for Scope and generator plugins |
-| Memory | One page of 64 KiB that cannot grow. Input at 16, output at 4096, the plugin's data and stack from 8192 |
+| Exports | The function above, and `memory` for block plugins |
+| Memory | One page of 64 KiB that cannot grow. Input at 16, 0.2 context at 1024, requests at 3072, output at 4096, guest data and stack from 8192 |
 | Stack | 8 KiB. Large arrays belong in static variables: a stack that overflows runs into them unnoticed |
 | Counts | Up to 256 functions, 64 signatures, 64 globals, 256 functions called through pointers. A function has up to 16 parameters and 128 locals |
 
@@ -379,12 +501,21 @@ Another language can be used if its compiler keeps to this table. The packager w
 
 ### The .OPL file
 
-A header of 96 bytes, up to four settings of 40 bytes, then the module. `OscPackageHeader` and `OscPackageParam` in
+A header of 96 bytes, up to 12 settings of 40 bytes, then the module. `OscPackageHeader` and `OscPackageParam` in
 `abi.h` give the fields. The CRC-32 covers everything except itself. It finds damaged files and tells nothing about who
 made them.
 
 ### What a plugin can do to the instrument
 
-A plugin has no way to reach files, settings, the network or the hardware. It sees its input and its own 64 KiB, and the
-instrument checks what comes back. It cannot turn the generator on. A wrong plugin can still show a wrong number: check
-it with a known input before you rely on it, and keep to the safety rules of the measurement itself.
+The instrument supplies copies of the inputs and validates the results. Only the firmware opens files,
+controls acquisition and transfers generator tables. The user switches on the generator. Use trusted
+plugins and verify measurements with known inputs.
+
+### SCPI
+
+`PLUG:ID?` returns the enabled plugin's id in quotes or an empty string. `PLUG:COUN?` returns the number
+of settings. Their indices start at 1. Read with `PLUG:PAR? 1` and write with `PLUG:PAR 1,2.5`.
+`PLUG:CHAN?` and `PLUG:CHAN 2` read and select the Scope channel. A video plugin keeps the selected
+channel while its picture is open. `PLUG:RES? 1` reads a scalar result or the first numeric readout.
+Use index 2 for the other readout. Writes are refused while actions are armed. These commands cannot
+select a file, start a plugin or grant permissions.

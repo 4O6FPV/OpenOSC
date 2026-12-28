@@ -130,12 +130,11 @@ if image_kind == "application":
     zlib_root = root / "vendor/zlib/src"
     env.Append(CPPPATH=[str(zlib_root)], CPPDEFINES=["Z_SOLO", "NO_GZIP"])
     env.BuildSources(env.subst("$BUILD_DIR/vendor/zlib"), str(zlib_root))
-    if not gd32: # Its AXI SRAM has no room for the plugins' memory.
-        import plugin_runtime  # noqa: E402
-        try:
-            plugin_runtime.add(env, env.subst("$PROJECT_WORKSPACE_DIR"))
-        except plugin_runtime.EngineError as error:
-            sys.exit(f"Plugins: {error}")
+    import plugin_runtime  # noqa: E402
+    try:
+        plugin_runtime.add(env, env.subst("$PROJECT_WORKSPACE_DIR"))
+    except plugin_runtime.EngineError as error:
+        sys.exit(f"Plugins: {error}")
     env.BoardConfig().update("upload.maximum_size", board.max_payload)
     env.Append(LINKFLAGS=[f"-Wl,--defsym=__openosc_flash_end=0x{board.flash_end:08X}"])
     env.Append(LIBS=["m"])

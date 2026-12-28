@@ -110,6 +110,10 @@ public:
     int setIdle(const IdleSettings &) override;
     int16_t settingRead(const char *path, char *out, size_t size) override;                  // remote/settings.cpp.
     int16_t settingWrite(const char *path, const char *value, bool &capture) override;
+#if OPENOSC_PLUGINS
+    const char *pluginId() const override;
+    int16_t pluginField(scpi::PluginField field, unsigned index, bool write, double &value) override;
+#endif
     int16_t settingKeys(const char *path, uint32_t start, char *out, size_t size, uint32_t &count, uint32_t &total) override;
     int fileList(const char *folder, uint32_t start, char *out, size_t size, uint32_t &count, uint32_t &total) override;
     int fileOpen(const char *path, uint32_t &bytes) override;

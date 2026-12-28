@@ -267,6 +267,7 @@ void Engine::dispatch(const Command &c) {
     if (c.error) { error(c.error, c.query); return; }
     if (c.block) { if (!uploadCommand(c)) arbitraryCommand(c); return; } // Only MMEM:UPL:DATA and SOUR:ARB:DATA take a block (blockBegin).
     if (settingsCommand(c)) return; // The path is an argument to both the query and the write.
+    if (pluginCommand(c)) return;
     const bool queryArgument = Header::matches(c.header, "WAVeform:MEASure") || Header::matches(c.header, "WAVeform:ENVelope") ||
                                Header::matches(c.header, "WAVeform:VIEW") || Header::matches(c.header, "WAVeform:TONE") ||
                                Header::matches(c.header, "MMEMory:CATalog") ||

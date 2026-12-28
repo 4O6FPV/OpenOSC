@@ -6,7 +6,7 @@
 namespace openosc::plugin {
 // The start of an .OPL file (abi.h, OscPackageHeader and its parameter records), without its module.
 struct Package {
-    static constexpr size_t MaximumHeader = OSC_PACKAGE_HEADER_BYTES + OSC_MAX_PARAMS * OSC_PACKAGE_PARAM_BYTES;
+    static constexpr size_t MaximumHeader = OSC_PACKAGE_HEADER_BYTES + OSC_BLOCK_PARAMS * OSC_PACKAGE_PARAM_BYTES;
     Manifest manifest{};
     uint32_t wasmBytes = 0, crc = 0; // crc: as stored.
     uint32_t headerBytes() const { return OSC_PACKAGE_HEADER_BYTES + manifest.paramCount * OSC_PACKAGE_PARAM_BYTES; }

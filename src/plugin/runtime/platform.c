@@ -2,8 +2,6 @@
 #include "platform_api_vmcore.h"
 #include "port.h"
 
-uint8_t openosc_plugin_page[65536] __attribute__((section(".plugin_arena"), aligned(32)));
-
 int bh_platform_init(void) { return 0; }
 void bh_platform_destroy(void) {}
 
@@ -14,8 +12,9 @@ void os_free(void *ptr) {}
 
 /* Only a module's linear memory is mapped, and the checked profile gives it exactly one page. */
 void *os_mmap(void *hint, size_t size, int prot, int flags, os_file_handle file) {
-    if (size != sizeof openosc_plugin_page) return NULL;
-    return memset(openosc_plugin_page, 0, sizeof openosc_plugin_page);
+    if (size != 65536) return NULL;
+    uint8_t *page = openosc_plugin_page();
+    return page ? memset(page, 0, size) : NULL;
 }
 void os_munmap(void *addr, size_t size) {}
 int os_mprotect(void *addr, size_t size, int prot) { return 0; }

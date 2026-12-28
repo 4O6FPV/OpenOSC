@@ -19,6 +19,7 @@ bool measures(uint8_t source, dmm::Function function) {
     case OSC_SOURCE_FREQUENCY: // The second reading of the AC functions.
         return measures(OSC_SOURCE_AC_VOLTAGE, function) || measures(OSC_SOURCE_AC_CURRENT, function);
     case OSC_SOURCE_TEMPERATURE: return function == F::Temperature;
+    case OSC_SOURCE_CONTINUITY: return function == F::Continuity;
     default: return false;
     }
 }
@@ -26,14 +27,28 @@ const char *selection(uint8_t source) {
     static constexpr const char *lines[] = {
         "Select DC V on the DMM", "Select AC V on the DMM", "Select DC A on the DMM", "Select AC A on the DMM",
         "Select resistance on the DMM", "Select capacitance on the DMM", "Select AC V or AC A on the DMM",
-        "Select temperature on the DMM"};
-    static_assert(sizeof lines / sizeof *lines == OSC_SOURCE_TEMPERATURE);
+        "Select temperature on the DMM", "Select continuity on the DMM"};
+    static_assert(sizeof lines / sizeof *lines == OSC_SOURCE_CONTINUITY);
     return lines[source - 1]; // Checked with the package.
+}
+// The channel of a record; nullptr: it has none.
+const scope::ChannelMetadata *recorded(const scope::FrameMetadata &record, uint8_t source) {
+    const auto &channel = record.channels[source - OSC_SOURCE_SCOPE_CH1];
+    const bool taken = source == OSC_SOURCE_SCOPE_CH2 && record.layout == scope::Layout::InterleavedCh1; // Its converter reads CH1.
+    return channel.enabled && !taken ? &channel : nullptr;
+}
+// ChannelMetadata::volts as a line over the unsigned codes. Uncalibrated: left alone.
+void line(const scope::ChannelMetadata &channel, double &perCode, double &offset) {
+    double zero = 0, next = 0;
+    if (!channel.volts(-128, zero) || !channel.volts(-127, next) || !(next > zero)) return;
+    offset = zero;
+    perCode = channel.voltsPerCode * channel.probeNumerator / channel.probeDenominator;
 }
 } // namespace
 
 const char *meterInput(const dmm::Session &meter, uint64_t nowUs, uint8_t source, double &x) {
-    const auto &result = meter.displayed();
+    // Contact is live even when the user has frozen the main digits.
+    const auto &result = source == OSC_SOURCE_CONTINUITY ? meter.latest() : meter.displayed();
     const auto status = meter.status(nowUs, StaleUs);
     if (status == DataStatus::NoData || status == DataStatus::Stale) return "Waiting for a DMM reading";
     if (!measures(source, meter.reported(result))) return selection(source);
@@ -45,8 +60,8 @@ const char *meterInput(const dmm::Session &meter, uint64_t nowUs, uint8_t source
     return nullptr;
 }
 const char *scopeInput(const scope::FrameMetadata &record, uint8_t source, OscInput &input) {
-    const auto &channel = record.channels[source - OSC_SOURCE_SCOPE_CH1];
-    if (!channel.enabled || (source == OSC_SOURCE_SCOPE_CH2 && record.layout == scope::Layout::InterleavedCh1))
+    const auto *channel = recorded(record, source);
+    if (!channel)
         return source == OSC_SOURCE_SCOPE_CH1 ? "CH1 is off in this record" : "CH2 is off in this record";
     if (!record.samples || !record.samplesPerSecond.valid()) return "Waiting for a Scope record";
     input.sequence = record.sequence;
@@ -55,14 +70,15 @@ const char *scopeInput(const scope::FrameMetadata &record, uint8_t source, OscIn
     input.trigger = record.triggered ? record.triggerIndex : OSC_NO_TRIGGER;
     input.sample_rate = record.samplesPerSecond.value();
     input.seconds_per_div = double(record.timebaseNs) * 1e-9;
-    if (channel.probeKind == scope::ProbeKind::Current) input.flags = OSC_INPUT_AMPERES;
-    // ChannelMetadata::volts as a line over the unsigned codes.
-    double zero = 0, next = 0;
-    if (channel.volts(-128, zero) && channel.volts(-127, next) && next > zero) {
-        input.volts_offset = zero;
-        input.volts_per_code = channel.voltsPerCode * channel.probeNumerator / channel.probeDenominator;
-    }
+    if (channel->probeKind == scope::ProbeKind::Current) input.flags = OSC_INPUT_AMPERES;
+    line(*channel, input.volts_per_code, input.volts_offset);
     return nullptr;
+}
+void otherInput(const scope::FrameMetadata &record, uint8_t source, OscContext &context) {
+    const auto *channel = recorded(record, otherChannel(source));
+    if (!channel) return;
+    context.flags |= OSC_CONTEXT_OTHER;
+    line(*channel, context.other_per_code, context.other_offset);
 }
 bool scopeSamples(const scope::FrameView &frame, uint8_t source, uint32_t first, uint32_t count, uint8_t *codes) {
     auto cursor = frame.cursor(scope::Channel(source - OSC_SOURCE_SCOPE_CH1), first);
