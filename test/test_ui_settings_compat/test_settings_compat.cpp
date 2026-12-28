@@ -283,6 +283,11 @@ void test_beeper_round_trip() {
                                     "\"beeper_duty\"" + sep + "40", "\"beeper_duty\"" + sep + "99"));
     TEST_ASSERT_EQUAL_UINT8(0, odd.scope.beeperPitch);
     TEST_ASSERT_EQUAL_UINT8(0, odd.scope.beeperDuty);
+    // Narrowing first would make these invalid values look like 2400 Hz and 40%.
+    const auto overflow = parse(replaced(replaced(json, "\"beeper_hz\"" + sep + "2400", "\"beeper_hz\"" + sep + "67936"),
+                                         "\"beeper_duty\"" + sep + "40", "\"beeper_duty\"" + sep + "296"));
+    TEST_ASSERT_EQUAL_UINT8(0, overflow.scope.beeperPitch);
+    TEST_ASSERT_EQUAL_UINT8(0, overflow.scope.beeperDuty);
 }
 
 int main() {

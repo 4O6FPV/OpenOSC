@@ -2080,7 +2080,6 @@
         "companion_beeper_group": "Summer",
         "companion_beeper_title": "SUMMER",
         "companion_beeper_pitch": "Tonhöhe",
-        "companion_beeper_duty": "Tastgrad",
         "companion_beeper_test": "Testton"
     }
 }

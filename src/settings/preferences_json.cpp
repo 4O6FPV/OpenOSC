@@ -211,8 +211,10 @@ bool PreferencesJson::parse(const char *input, size_t bytes, Preferences &output
             if (index < 3) candidate.setCompanionWifiMode(uint8_t(index)); // Unknown: off.
         }
         // Settings > Wireless Module > Beeper (GitHub #730): a value this firmware does not offer keeps the default.
-        if (companion["beeper_hz"].is<unsigned>()) candidate.scope.beeperPitch = BeeperSettings::storedPitch(uint16_t(companion["beeper_hz"].as<unsigned>()));
-        if (companion["beeper_duty"].is<unsigned>()) candidate.scope.beeperDuty = BeeperSettings::storedDuty(uint8_t(companion["beeper_duty"].as<unsigned>()));
+        if (companion["beeper_hz"].is<uint16_t>())
+            candidate.scope.beeperPitch = BeeperSettings::storedPitch(companion["beeper_hz"].as<uint16_t>());
+        if (companion["beeper_duty"].is<uint8_t>())
+            candidate.scope.beeperDuty = BeeperSettings::storedDuty(companion["beeper_duty"].as<uint8_t>());
     }
     const auto timing = root["scope"].as<JsonObjectConst>();
     if (timing.containsKey("timebase_ns")) {

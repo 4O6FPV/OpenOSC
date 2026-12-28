@@ -2168,7 +2168,6 @@
         "companion_beeper_group": "Зуммер",
         "companion_beeper_title": "ЗУММЕР",
         "companion_beeper_pitch": "Высота тона",
-        "companion_beeper_duty": "Скважность",
         "companion_beeper_test": "Пробный сигнал"
     }
 }

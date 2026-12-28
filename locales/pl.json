@@ -2058,7 +2058,6 @@
         "companion_beeper_group": "Brzęczyk",
         "companion_beeper_title": "BRZĘCZYK",
         "companion_beeper_pitch": "Wysokość tonu",
-        "companion_beeper_duty": "Wypełnienie",
         "companion_beeper_test": "Sygnał testowy"
     }
 }

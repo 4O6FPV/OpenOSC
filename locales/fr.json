@@ -2138,7 +2138,6 @@
         "companion_beeper_group": "Buzzer",
         "companion_beeper_title": "BUZZER",
         "companion_beeper_pitch": "Hauteur du son",
-        "companion_beeper_duty": "Rapport cyclique",
         "companion_beeper_test": "Bip de test"
     }
 }

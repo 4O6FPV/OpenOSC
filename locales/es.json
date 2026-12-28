@@ -3010,7 +3010,6 @@
         "companion_beeper_group": "Zumbador",
         "companion_beeper_title": "ZUMBADOR",
         "companion_beeper_pitch": "Tono",
-        "companion_beeper_duty": "Ciclo útil",
         "companion_beeper_test": "Probar pitido"
     }
 }

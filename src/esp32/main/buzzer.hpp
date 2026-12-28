@@ -19,7 +19,7 @@ private:
     size_t count_ = 0, index_ = 0;
     uint32_t deadline_ = 0;
     uint16_t heldFrequency_ = 0;
-    unsigned duty_ = ((1u << 10) * Beeper::DefaultDuty + 50) / 100; // LEDC counts of the 10-bit timer.
+    uint8_t dutyPercent_ = Beeper::DefaultDuty;
     bool configured_ = false;
 };
 }

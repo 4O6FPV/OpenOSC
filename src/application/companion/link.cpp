@@ -176,10 +176,12 @@ void Link::beeper(uint16_t hz, uint8_t duty) {
 // The duty to the module when it differs from the one it has (a new link: always once, as the module
 // starts at its default), never while another command waits or after the module said it does not know it.
 void Link::queueBeeperDuty() {
-    if (state_ != State::On || queuedCommand_ || !status_.buzzer.available) return;
+    // Keep the value being acknowledged intact, even if the user reverts to the last
+    // confirmed duty while the module is still applying a different one.
+    if (state_ != State::On || queuedCommand_ || pending_ == Command::BuzzerSetup || !status_.buzzer.available) return;
     const bool dutyDue = dutySupport_ != DutySupport::No && dutySent_ != beeperDuty_;
     if (dutyDue) {
-        if (dutyAsked_ != beeperDuty_ && set(Command::BuzzerSetup, beeperDuty_)) dutyAsked_ = beeperDuty_;
+        if (set(Command::BuzzerSetup, beeperDuty_)) dutyAsked_ = beeperDuty_;
         return; // The test waits for it.
     }
     if (!beeperTest_) return;
@@ -234,6 +236,7 @@ void Link::finish(InstrumentUsb &usb, State next, TextId notice) {
     pending_ = {};
     autoClockPending_ = false;
     buzzerAwaitingStatus_ = false;
+    beeperTest_ = false;
     parked_ = false;
     releaseStream();
     state_ = next;
@@ -362,7 +365,8 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
         if (!(next.flags & Flag::Ble)) next.signals.ble = SignalUnavailable;
         if (frame.size - offset > SsidBytes) return;
         std::memcpy(next.ssid, frame.data + offset, frame.size - offset);
-        if (((next.flags ^ status_.flags) & ~Flag::FileRequest) || next.mode != status_.mode || next.ip != status_.ip ||
+        if (next.reported != status_.reported || next.buzzer.available != status_.buzzer.available ||
+            ((next.flags ^ status_.flags) & ~Flag::FileRequest) || next.mode != status_.mode || next.ip != status_.ip ||
             next.idle != status_.idle || next.networks != status_.networks || next.wifiPower != status_.wifiPower ||
             next.developmentAvailable != status_.developmentAvailable || next.developmentEnabled != status_.developmentEnabled ||
             std::strcmp(next.ssid, status_.ssid) || std::strcmp(next.apPassword, status_.apPassword)) ++revision_;
@@ -567,8 +571,8 @@ void Link::missed(uint32_t now) {
 }
 
 // No reply in time. Link: Baud stays. Stream: its output may or may not have reached the module and
-// the input of its reply is gone, so the session closes. Status or Exchange in On, and Hello of such a
-// restart: the link restarts while LinkRecovery allows it. Anything else: the module is unavailable.
+// the input of its reply is gone, so the session closes. Periodic requests and BuzzerSetup can restart
+// the link within the LinkRecovery budget. Other commands leave the module unavailable.
 void Link::expire(uint32_t now, InstrumentUsb &usb) {
     if (pending_ != Command::Link && pending_ != Command::Stream) {
         const bool again = state_ == State::On ? recovery_.expired(autoClockPending_ ? Command::Status : pending_, now)

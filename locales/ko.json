@@ -1896,7 +1896,6 @@
         "companion_beeper_group": "부저",
         "companion_beeper_title": "부저",
         "companion_beeper_pitch": "음 높이",
-        "companion_beeper_duty": "듀티",
         "companion_beeper_test": "테스트 비프"
     }
 }

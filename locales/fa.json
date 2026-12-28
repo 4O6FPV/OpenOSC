@@ -5211,7 +5211,6 @@
         "companion_beeper_group": "بوق",
         "companion_beeper_title": "بوق",
         "companion_beeper_pitch": "فرکانس صدا",
-        "companion_beeper_duty": "چرخه کار",
         "companion_beeper_test": "آزمایش بوق"
     }
 }

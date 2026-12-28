@@ -83,7 +83,10 @@ public:
              : page == Page::Beeper ? GroupBeeper : GroupDevelopment;
     }
     // Beeper (GitHub #730): the duty is the module's; one that does not know BuzzerSetup needs an update.
-    static bool dutyUnknown() { return link().state() == Link::State::On && !link().beeperDutySupported(); }
+    static bool dutyUnknown() {
+        return link().state() == Link::State::On &&
+               (!link().beeperDutySupported() || (link().status().reported && !link().buzzerStatus().available));
+    }
     PropertyKind kind(unsigned row) const override {
         if (page == Page::Scan) return PropertyKind::Action;
         const auto item = this->item(row);
@@ -97,7 +100,8 @@ public:
         case TxPower: return link().status().wifiPower ? PropertyKind::Choice : PropertyKind::Info;
         case Development: return link().status().developmentAvailable ? PropertyKind::Toggle : PropertyKind::Info;
         case Tcp: case Ble: return PropertyKind::Toggle;
-        case WirelessSwd: case Networks: case Sync: case BeeperTest: return PropertyKind::Action;
+        case BeeperTest: return link().buzzerStatus().available ? PropertyKind::Action : PropertyKind::Info;
+        case WirelessSwd: case Networks: case Sync: return PropertyKind::Action;
         default: return PropertyKind::Info;
         }
     }
@@ -108,7 +112,7 @@ public:
             T::CompanionBleSignal, T::CompanionSleepIdle, T::CompanionSyncTime, T::CompanionTimeZone,
             T::CompanionUtc, T::CompanionLocalTime, T::CompanionNetwork, T::CompanionAddress, T::CompanionApPassword, T::CompanionBlePin,
             T::CompanionDevelopment, T::CompanionWifiOptions, T::CompanionBluetoothGroup, T::CompanionTime, T::CompanionDevelopmentGroup,
-            T::CompanionBeeperGroup, T::CompanionBeeperPitch, T::CompanionBeeperDuty, T::CompanionBeeperTest};
+            T::CompanionBeeperGroup, T::CompanionBeeperPitch, T::Duty, T::CompanionBeeperTest};
         static_assert(sizeof names / sizeof *names == RowCount);
         if (listed()) {
             const auto item = this->item(row);

@@ -1974,7 +1974,6 @@
         "companion_beeper_group": "Cicalino",
         "companion_beeper_title": "CICALINO",
         "companion_beeper_pitch": "Altezza del tono",
-        "companion_beeper_duty": "Duty cycle",
         "companion_beeper_test": "Prova bip"
     }
 }

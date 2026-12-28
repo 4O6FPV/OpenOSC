@@ -29,11 +29,21 @@ BAT stays connected when the instrument is off. OpenOSC 0.24.7 or later asks the
 
 Use 3.3 V logic. Connect the SuperMini's 3V3 pin directly to the instrument's VDD pad and connect their grounds. Switching off the instrument cuts power to the SuperMini.
 
-On both SuperMini targets, **GPIO1** provides an active-high 3.3 V PWM signal for an optional buzzer driver. Connect it to a suitable driver input, such as the optocoupler input used for the ZT706S bench. The instrument sends notes and rests over the same GPIO link. The PWM runs at 25 % duty by default; **Settings → Wireless Module → Beeper → Duty** sets 10 to 50 % (the instrument sends it each time the link starts), and **Tone pitch** sets the frequency of the instrument's own tones (diode tones, DMM QC check). A higher duty is often louder through an optocoupler; **Test beep** plays a pattern to compare by ear. Duty needs this module firmware or later: an older module shows *Update ESP*. [Wireless buzzer commands](../../docs/SCPI_DESKTOP.md#wireless-module-commands)
+### Optional buzzer
+
+**GPIO1** provides an active-high 3.3 V PWM signal for an optional buzzer driver. Connect it to a suitable driver input, such as the optocoupler input used on the ZT706S bench. The instrument sends notes and rests over the GPIO link.
+
+Open **Settings → Wireless Module → Beeper** on the instrument.
+
+- **Duty** sets the PWM duty cycle for all tones, including [SCPI buzzer commands](../../docs/SCPI_DESKTOP.md#wireless-module-commands). Choose 10% to 50% in 5% steps. The default is 25%. The instrument sends this setting on each connection. Module firmware through v0.24.7 lacks adjustable duty. If **Update ESP** appears, update the module application.
+- **Tone pitch** on the ZT703S sets the frequency for diode tones and DMM QC checks. Choose 1000 to 5000 Hz in 100 Hz steps. The default is 2700 Hz. SCPI uses the frequency in the command.
+- **Test beep** plays a short pattern so you can compare the settings by ear. It requires a connected module with buzzer support.
 
 On ZT703S, **Measurement → Alerts → Diode tones** signals a short with a steady tone up to 0.100 V. It gives two beeps from 0.101 to 0.449 V and one from 0.450 to 0.900 V. These forward-voltage bands are approximate. The steady tone requires module firmware that supports holding it, and the module stops it if the instrument stops renewing it.
 
 Disconnect the SWD debug probe before enabling the companion. Restart the instrument with the probe disconnected if the menu still reports an attached debugger. The instrument returns the pins to SWD when the link closes. The companion leaves its TX pin as an input before the handshake and during sleep. Disconnect the companion from the SWD pins before using a separate wired probe.
+
+### Instrument link
 
 The instrument uses GPIO with LPTIM2/3 and BDMA2 on STM32H7B0 or TIMER15/16 and DMA0 on GD32H737. The ESP uses UART1. The link starts at 500000 baud, 8N2, after each wake. Both sides can then negotiate up to 4000000 baud and step down when replies are missed. Earlier builds without speed negotiation run at 500000 baud. Update both firmwares to enable faster transfers. The PA14 wire idles low and a high pulse wakes the module. The ESP32-C3 wakes through its GPIO deep-sleep wakeup. The ESP32-S3 uses the EXT0 wakeup of RTC_GPIO13, which keeps its RTC peripherals powered during sleep. [STM32H7B0 datasheet](https://www.st.com/resource/en/datasheet/stm32h7b0vb.pdf)
 

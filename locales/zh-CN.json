@@ -1954,7 +1954,6 @@
         "companion_beeper_group": "蜂鸣器",
         "companion_beeper_title": "蜂鸣器",
         "companion_beeper_pitch": "音调",
-        "companion_beeper_duty": "占空比",
         "companion_beeper_test": "测试鸣响"
     }
 }
