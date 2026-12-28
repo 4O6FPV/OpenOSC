@@ -78,7 +78,7 @@ unsigned element(const ResultSet &set, const DecodeEvent &e, unsigned i) {
 }
 bool payload(const DecodeEvent &e) { return e.payload != 0xFFFF && e.count && elementBytes(e.format); }
 bool smbus(const ResultSet &set, const DecodeEvent &e) { return e.kind == I2cTransaction && set.protocol() == Protocol::Smbus; }
-// The first DMX512 or SMBus row describes the entire group. Each CONT row still shows its own segment.
+// The first DMX512, MIDI SysEx or SMBus row describes the entire group. Each CONT row still shows its own segment.
 struct DetailSpan {
     unsigned last, count;
     uint16_t flags;
@@ -86,7 +86,7 @@ struct DetailSpan {
 DetailSpan detailSpan(const ResultSet &set, unsigned index) {
     const auto &e = set.event(index);
     DetailSpan span{index, e.count, e.flags};
-    if ((e.flags & DecodeEvent::Continued) || (e.kind != DmxPacket && !smbus(set, e))) return span;
+    if ((e.flags & DecodeEvent::Continued) || (e.kind != DmxPacket && e.kind != MidiSysex && !smbus(set, e))) return span;
     while (span.last + 1 < set.count() && continuesGroup(e, set.event(span.last + 1))) {
         const auto &next = set.event(++span.last);
         span.count += next.count;
@@ -151,6 +151,10 @@ void sdi12Text(const ResultSet &set, const DecodeEvent &e, Writer &w) {
     }
 }
 bool midi(uint8_t kind) { return kind >= MidiMessage && kind <= MidiFragment; }
+// Zero velocity releases the note. Keep the wire status in the event for running status and CSV.
+bool midiNoteOff(const ResultSet &set, const DecodeEvent &e) {
+    return (MidiDecoder::status(e) & 0xF0u) == 0x90 && MidiDecoder::data(set, e, 1) == 0;
+}
 // A MIDI message's DATA: "On C4 100", "CC7 64", "PB +512", "Clock", "SysEx 7E 7F ~" (bytes after F0).
 void midiDescribe(const ResultSet &set, const DecodeEvent &e, char *id, unsigned idSize, Writer &w) {
     using M = MidiDecoder;
@@ -174,7 +178,7 @@ void midiDescribe(const ResultSet &set, const DecodeEvent &e, char *id, unsigned
     char note[8];
     switch (s & 0xF0u) {
     case 0x80: case 0x90: case 0xA0:
-        w.add("%s", M::shortName(s));
+        w.add("%s", midiNoteOff(set, e) ? "Off" : M::shortName(s));
         if (a >= 0) { M::noteName(unsigned(a), note, sizeof note); w.add(" %s", note); }
         if (b >= 0) w.add(" %u", unsigned(b));
         return;
@@ -197,7 +201,7 @@ void midiLabel(const ResultSet &set, const DecodeEvent &e, char *out, unsigned c
     switch (s & 0xF0u) {
     case 0x80: case 0x90: case 0xA0:
         if (a >= 0) M::noteName(unsigned(a), note, sizeof note);
-        std::snprintf(out, capacity, "%s %s", M::shortName(s), note);
+        std::snprintf(out, capacity, "%s %s", midiNoteOff(set, e) ? "Off" : M::shortName(s), note);
         return;
     case 0xB0: case 0xC0:
         if (a >= 0) std::snprintf(out, capacity, "%s%u", M::shortName(s), unsigned(a));
@@ -207,7 +211,7 @@ void midiLabel(const ResultSet &set, const DecodeEvent &e, char *out, unsigned c
     }
 }
 // MIDI Detail: what the message says in full, then the line settings.
-void midiLine(const ResultSet &set, unsigned index, const Settings &s, unsigned n, Writer &w) {
+void midiLine(const ResultSet &set, unsigned index, const DetailSpan &span, const Settings &s, unsigned n, Writer &w) {
     using M = MidiDecoder;
     const auto &e = set.event(index);
     if (n) {
@@ -215,19 +219,25 @@ void midiLine(const ResultSet &set, unsigned index, const Settings &s, unsigned 
         if (e.kind == MidiMessage && M::runningStatus(e)) w.add("  running status");
         return;
     }
-    if (e.kind == MidiFragment) { w.add("data bytes with no status known"); return; }
+    if (e.kind == MidiFragment) {
+        w.add(e.flags & Ambiguous ? "waiting for one idle character" : "data bytes with no status known");
+        return;
+    }
     const uint8_t st = M::status(e);
     if (e.kind == MidiSysex) {
-        const int id = e.count > 1 && !(e.flags & DecodeEvent::Continued) ? int(element(set, e, 1)) : -1;
-        w.add("SysEx");
+        const bool continued = e.flags & DecodeEvent::Continued;
+        const bool eox = M::eox(set.event(span.last));
+        const unsigned end = span.count - unsigned(eox && span.count);
+        const int id = !continued && end > 1 ? int(element(set, e, 1)) : -1;
+        w.add(continued ? "SysEx segment" : "SysEx");
         if (id == 0x7E) w.add(" universal non-real-time");
         else if (id == 0x7F) w.add(" universal real-time");
         else if (id == 0x7D) w.add(" non-commercial");
-        else if (id == 0) w.add(" ID 00 %02X %02X", e.count > 2 ? element(set, e, 2) : 0u, e.count > 3 ? element(set, e, 3) : 0u);
+        else if (id == 0 && end >= 4) w.add(" ID 00 %02X %02X", element(set, e, 2), element(set, e, 3));
         else if (id > 0) w.add(" ID %02X", unsigned(id));
-        unsigned last = index, bytes = e.count;
-        while (last + 1 < set.count() && continuesGroup(set.event(last), set.event(last + 1))) bytes += set.event(++last).count;
-        w.add("  %u bytes%s", bytes, M::eox(set.event(last)) ? "" : (set.event(last).flags & DecodeEvent::Cut) ? "  cut" : "  no EOX");
+        w.add("  %u bytes", span.count);
+        if (span.flags & DecodeEvent::Cut) w.add("  cut");
+        else if (!eox && (span.flags & Note)) w.add("  no EOX");
         return;
     }
     const char *name = M::statusName(st);
@@ -244,17 +254,20 @@ void midiLine(const ResultSet &set, unsigned index, const Settings &s, unsigned 
     char note[8];
     switch (st & 0xF0u) {
     case 0x80: case 0x90: case 0xA0:
-        if (a >= 0) { M::noteName(unsigned(a), note, sizeof note); w.add("%s %s (%u)", (st & 0xF0u) == 0x90 && b == 0 ? "Note Off (On 0)" : name, note, unsigned(a)); }
+        if (a >= 0) { M::noteName(unsigned(a), note, sizeof note); w.add("%s %s (%u)", midiNoteOff(set, e) ? "Note Off (On 0)" : name, note, unsigned(a)); }
         else w.add("%s", name);
         if (b >= 0) w.add(" %s %u", (st & 0xF0u) == 0xA0 ? "pressure" : "vel", unsigned(b));
         return;
     case 0xB0:
-        w.add("CC %d", a);
-        if (a >= 0) { if (const char *c = M::controllerName(unsigned(a))) w.add(" %s", c); }
+        w.add("CC");
+        if (a >= 0) {
+            w.add(" %d", a);
+            if (const char *c = M::controllerName(unsigned(a))) w.add(" %s", c);
+        }
         if (b >= 0) w.add(" = %u", unsigned(b));
         return;
-    case 0xC0: w.add("Program %d (%d)", a, a >= 0 ? a + 1 : 0); return;
-    case 0xD0: w.add("Channel Pressure %d", a); return;
+    case 0xC0: w.add("Program"); if (a >= 0) w.add(" %d (%d)", a, a + 1); return;
+    case 0xD0: w.add("Channel Pressure"); if (a >= 0) w.add(" %d", a); return;
     default:
         if (b >= 0) w.add("Pitch Bend %+d", int(unsigned(a) | unsigned(b) << 7) - 8192);
         else w.add("Pitch Bend");
@@ -994,7 +1007,7 @@ void protocolLine(const ResultSet &set, unsigned index, const DetailSpan &span, 
     }
     if (e.kind == CanFrame) { canLine(set, index, s, n, w); return; }
     if (sdi12(e.kind)) { sdi12Line(set, index, s, n, w); return; }
-    if (midi(e.kind)) { midiLine(set, index, s, n, w); return; }
+    if (midi(e.kind)) { midiLine(set, index, span, s, n, w); return; }
     if (n == 2 && smbus(set, e)) { smbusLine(set, index, span, w); return; }
     if (n == 0) {
         switch (protocolOf(e.kind)) {
@@ -1335,6 +1348,11 @@ const char *TableText::code(const DecodeEvent &e) {
 }
 const char *TableText::code(const ResultSet &set, unsigned index) {
     const auto &e = set.event(index);
+    if (e.kind == MidiSysex && !(e.flags & DecodeEvent::Continued)) {
+        DecodeEvent whole = e;
+        whole.flags = detailSpan(set, index).flags;
+        return code(whole);
+    }
     const char *c = code(e);
     CanFdView v; // An FD frame whose CRC matched but whose stuff count did not: SBC, not CRC.
     if (std::strcmp(c, "CRC") || e.kind != CanFrame || !(e.field & canfd::Fdf) || !CanFdView::of(set, index, v)) return c;

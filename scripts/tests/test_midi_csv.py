@@ -40,11 +40,33 @@ class MidiCsvTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             midi_csv.table([0] * 11, 100, False)
 
+    def test_generator_line_limit_at_maximum_payload(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d, "table.csv")
+            for board, points in (("703", 1024), ("706", 255)):
+                data = [0xF8] * (points // 10)
+                args = ["--board", board, "--idle-high", "-o", str(out), "bytes", "F8 " * len(data)]
+                self.assertEqual(0, midi_csv.main(args))
+                lines = out.read_bytes().splitlines()
+                self.assertLessEqual(max(map(len, lines)), 64)
+                self.assertEqual(points, len(lines) - 2)
+                self.assertEqual(data, decode([int(x) for x in lines[2:]], True))
+
+    def test_invalid_input_leaves_output_untouched(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d, "table.csv")
+            args = ["-o", str(out)]
+            for bpm in ("0", "-10", "nan", "inf", "1e-309", "10000"):
+                self.assertEqual(2, midi_csv.main(args + ["clock", bpm]))
+            self.assertEqual(2, midi_csv.main(args + ["bytes", "F8", "--points", "0"]))
+            self.assertFalse(out.exists())
+
     def test_clock_file(self):
         with tempfile.TemporaryDirectory() as d:
             out = pathlib.Path(d, "clock.csv")
             self.assertEqual(0, midi_csv.main(["-o", str(out), "clock", "120"]))
             lines = out.read_text().splitlines()
+            self.assertLessEqual(max(map(len, lines)), 64)
             codes = [int(x) for x in lines[2:]]
             self.assertEqual(651, len(codes))  # 31250 * 60 / (24 * 120)
             self.assertEqual([0xF8], decode(codes, False))
@@ -59,6 +81,9 @@ class MidiCsvTest(unittest.TestCase):
                 os.chdir(d)
                 self.assertEqual(0, midi_csv.main(["bytes", "B0 7B 00"]))
                 self.assertTrue(pathlib.Path(d, "MIDI_B07B00_31250Sps.csv").exists())
+                for tail in ("FA", "FC"):
+                    self.assertEqual(0, midi_csv.main(["bytes", "F8 " * 12 + tail]))
+                self.assertEqual(3, len(list(pathlib.Path(d).glob("MIDI_*_31250Sps.csv"))))
             finally:
                 os.chdir(cwd)
 

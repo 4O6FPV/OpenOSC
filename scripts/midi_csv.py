@@ -10,13 +10,14 @@ a program change, All Notes Off.
   midi_csv.py bytes "B0 7B 00" --points 1024 All Notes Off on channel 1, about 30 times a second
   midi_csv.py bytes "C0 05"                  Program Change 6 (program 5) on channel 1
 
-The default wiring needs only the Generator: its output to DIN pin 4 through 47-100 ohms, its ground to
-pin 5, so current flows (a 0 bit) while the output is high: idle is code 0. --idle-high writes the
-usual polarity for a driver of your own (idle code 4095, a 0 bit at code 0).
+For a local Generator-to-Scope test, select inverted idle in the decoder (idle code 0).
+Use --idle-high for normal UART polarity (idle code 4095). A DIN input needs a MIDI OUT driver.
 """
 import argparse
+import math
 import pathlib
 import sys
+import zlib
 
 BAUD = 31250
 LIMITS = {"703": (2, 1024), "706": (20, 255)}  # Points per table (ArbitraryLimits).
@@ -54,7 +55,7 @@ def parse_bytes(text):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--board", choices=LIMITS, default="703", help="ZT703S (1024 points) or ZT706S (255)")
-    parser.add_argument("--idle-high", action="store_true", help="idle at code 4095 (a driver of your own)")
+    parser.add_argument("--idle-high", action="store_true", help="idle at code 4095 (normal UART polarity)")
     parser.add_argument("-o", "--output", help="the CSV file (default: a name ending in _31250Sps.csv)")
     sub = parser.add_subparsers(dest="command", required=True)
     clock = sub.add_parser("clock", help="a MIDI clock: 24 F8 bytes a quarter note")
@@ -66,26 +67,37 @@ def main(argv=None):
     low, high = LIMITS[args.board]
     try:
         if args.command == "clock":
-            points = round(BAUD * 60 / (24 * args.bpm))
-            if not low <= points <= high or points < 10:
-                slowest = BAUD * 60 / (24 * high)
-                raise ValueError(f"{args.bpm:g} BPM needs {points} points; this board plays {slowest:.1f} BPM or faster")
+            if not math.isfinite(args.bpm) or args.bpm <= 0:
+                raise ValueError("BPM must be finite and positive")
+            period = BAUD * 60 / 24
+            low = max(low, 10)  # One complete 8N1 character.
+            length = period / args.bpm
+            if not math.isfinite(length) or not low <= round(length) <= high:
+                raise ValueError(f"clock tempo must be about {period / high:.1f} to {period / low:.1f} BPM on this board")
+            points = round(length)
             data = [0xF8]
-            name = f"MIDI_Clock_{BAUD * 60 / (24 * points):.1f}bpm_{BAUD}Sps.csv"
+            name = f"MIDI_Clock_{period / points:.1f}bpm_{BAUD}Sps.csv"
         else:
             data = parse_bytes(args.hex)
-            points = args.points or high
+            points = args.points if args.points is not None else high
             if not low <= points <= high:
                 raise ValueError(f"--points must be {low}..{high} on this board")
-            name = "MIDI_" + "".join(f"{b:02X}" for b in data)[:24] + f"_{BAUD}Sps.csv"
+            label = bytes(data[:12]).hex().upper()
+            if len(data) > 12:
+                label += f"_{zlib.crc32(bytes(data)):08X}"
+            if args.points is not None or args.board != "703":
+                label += f"_{points}pts"
+            name = f"MIDI_{label}_{BAUD}Sps.csv"
         codes = table(data, points, args.idle_high)
     except ValueError as error:
         print(f"midi_csv: {error}", file=sys.stderr)
         return 2
+    if args.idle_high:
+        name = name.replace("MIDI_", "MIDI_High_", 1)
     path = pathlib.Path(args.output or name)
     with path.open("w", newline="\n") as f:
-        f.write(f"# MIDI {' '.join(f'{b:02X}' for b in data)} at {BAUD} S/s, {points} points, "
-                f"repeats every {points / BAUD * 1000:.2f} ms, idle {'high' if args.idle_high else 'low'}\n")
+        # ArbitraryCsv limits even comment lines to 64 bytes. Keep the header independent of payload size.
+        f.write(f"# MIDI {BAUD} S/s, {points} points, idle {'high' if args.idle_high else 'low'}\n")
         f.write("code\n")
         f.writelines(f"{c}\n" for c in codes)
     print(f"{path}: {points} points, every {points / BAUD * 1000:.2f} ms")

@@ -932,7 +932,9 @@ return `RATE OUT`). In live Roll mode, DCF77 streams
 incrementally across windows and retains up to 64 completed minutes in history;
 retained rows that have scrolled past the current Roll window are marked with
 the `NOTE` flag (`start_sample=0, end_sample=0`, shown as `hist` in the table).
-MIDI uses 31250 baud and 8N1 and idles high; the shared `DEC:UART:POL INV` decodes a line that idles low.
+
+MIDI uses 31250 baud and 8N1 and idles high. Use `DEC:UART:POL INV` for an idle-low line.
+
 SDI-12 uses 1200 baud and 7E1. The data line idles low, so `DEC:SDI12:POL`
 defaults to `INV`. A command ends at `!` and a response at CR LF. The CRC is
 checked on the replies to `aRC` and `aIMC` and on the `aD` replies after `aMC`,

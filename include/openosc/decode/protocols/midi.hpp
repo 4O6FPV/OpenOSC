@@ -8,7 +8,7 @@ struct MidiOptions {
 // MIDI 1.0 (MIDI 1.0 Detailed Specification 4.2, MMA) on one line: 31250 Bd 8N1, LSB first, idle high
 // (the current loop's "no current"). A status byte (bit 7 set) starts a message and its data bytes (bit 7
 // clear) follow; a channel message's status may be left out while it repeats (running status), so a
-// message can be data bytes alone. System Common and System Exclusive cancel running status. The
+// message can be data bytes alone. System Common, System Exclusive and System Reset cancel running status. The
 // System Real-Time bytes (0xF8..0xFF) are single bytes that may come anywhere, even inside another
 // message (spec p. 30): they are their own events, stored after the message they interrupted.
 //   channel  0x8n Note Off, 0x9n Note On, 0xAn Poly Pressure, 0xBn Control Change (CC 120..127 the
@@ -29,7 +29,6 @@ class MidiDecoder final : public ProtocolDecoder {
 public:
     static constexpr uint32_t Baud = 31250;
     static constexpr uint32_t RunningStatus = 1u << 8, Eox = 1u << 9;
-    static constexpr unsigned MaxPending = 16; // Real-time bytes held while a message is open.
     bool configure(const MidiOptions &options, const Rational &samplesPerSecond);
     void start(ResultSet &result, int initialLevel) override;
     void feed(const Transition *transitions, unsigned count, ResultSet &result) override;
@@ -47,33 +46,31 @@ public:
     // "C4" for 60 (C4 = middle C = 60), up to "G9" for 127.
     static void noteName(unsigned note, char *out, unsigned capacity);
     static const char *statusName(uint8_t status); // "Note On", "Clock", ... nullptr for a data byte.
-    static const char *shortName(uint8_t status);  // "On", "Clk", ...
+    static const char *shortName(uint8_t status);  // "On", "Clock", ...
     static const char *controllerName(unsigned cc); // The common controllers; nullptr otherwise.
 private:
-    struct Pending { uint32_t first; uint16_t flags; uint8_t value; }; // Its end: first + one character.
     void edge(uint32_t index, int level, ResultSet &result);
-    void character(ResultSet &result);
-    void onByte(uint8_t value, uint32_t first, uint32_t last, uint16_t err, ResultSet &result);
+    void character(ResultSet &result, uint32_t limit);
+    void onByte(uint8_t value, uint32_t first, uint32_t last, ResultSet &result);
     void startMessage(uint8_t status, bool running, uint32_t first);
-    void addByte(uint8_t value, uint32_t first, uint32_t last, uint16_t err);
+    void addByte(uint8_t value, uint32_t last);
     void closeMessage(ResultSet &result, uint16_t flags);
     void closeSysex(ResultSet &result, uint32_t last, uint16_t flags);
-    void closeOpen(ResultSet &result, uint16_t flags); // Whatever is open: Cut message, SysEx without EOX.
     void fragmentByte(uint8_t value, uint32_t first, uint32_t last, uint16_t err, ResultSet &result);
     void flushFragment(ResultSet &result);
-    void single(ResultSet &result, uint8_t kind, uint8_t value, uint32_t first, uint32_t last, uint16_t flags);
+    void realtime(ResultSet &result, uint8_t value, uint32_t first, uint32_t last, uint16_t flags);
     void flushPending(ResultSet &result);
     uint16_t base() const { return clock_.low() ? uint16_t(FsLow) : uint16_t(0); }
     BitClock clock_;
     CharacterFormat format_;
     CharacterReceiver rx_;
     EventWriter writer_;
-    Pending pending_[MaxPending]{};
+    unsigned pendingCount_ = 0; // Real-time bytes queued in the unused tail of the result descriptors.
     uint8_t bytes_[3]{};
-    uint32_t first_ = 0, last_ = 0, fragmentFirst_ = 0, fragmentLast_ = 0, sysexLast_ = 0, idleFrom_ = 0, frame_ = 0;
+    uint32_t first_ = 0, last_ = 0, fragmentLast_ = 0, sysexLast_ = 0, idleFrom_ = 0, frame_ = 0;
     uint32_t lostRealtime_ = 0;
-    uint16_t flags_ = 0, fragmentFlags_ = 0, sysexFlags_ = 0;
-    uint8_t status_ = 0, running_ = 0, count_ = 0, need_ = 0, pendingCount_ = 0;
+    uint16_t flags_ = 0;
+    uint8_t status_ = 0, running_ = 0, count_ = 0, need_ = 0;
     int8_t level_ = -1;
     bool configured_ = false, inverted_ = false, message_ = false, statusRan_ = false, sysex_ = false, synced_ = false, fragment_ = false;
 };

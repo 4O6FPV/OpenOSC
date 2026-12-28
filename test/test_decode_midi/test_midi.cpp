@@ -47,6 +47,7 @@ void decode(const Line &line, bool inverted = false, const Rational &fs = Ration
     const auto t = line.transitions(inverted);
     decoder.feed(t.data(), unsigned(t.size()), result);
     decoder.finish(line.points(), result);
+    result.dropped = decoder.dropped();
 }
 Line stream(const Bytes &b) {
     Line line;
@@ -252,6 +253,151 @@ void test_starts_inside_a_character() {
     for (unsigned i = 0; i + 1 < result.count(); ++i) TEST_ASSERT_EQUAL_UINT8(MidiFragment, result.event(i).kind);
 }
 
+void test_zero_velocity_is_an_off_without_changing_running_status() {
+    decode(stream({0x92, 60, 0, 60, 1, 60, 0}));
+    TEST_ASSERT_EQUAL_UINT(3, result.count());
+    TEST_ASSERT_EQUAL_STRING("Off C4", data(0).c_str());
+    TEST_ASSERT_EQUAL_STRING("On C4", data(1).c_str());
+    TEST_ASSERT_EQUAL_STRING("Off C4", data(2).c_str());
+    TableText::Line row{};
+    TableText::row(result, 2, TableText::unit(result), false, row);
+    TEST_ASSERT_NOT_NULL(std::strstr(row, "Off C4 0"));
+    TEST_ASSERT_EQUAL_UINT(0x92, MidiDecoder::status(result.event(2)));
+    TEST_ASSERT_TRUE(MidiDecoder::runningStatus(result.event(2)));
+}
+
+void test_cut_fields_do_not_invent_values() {
+    decode(stream({0xB0, 0xC1, 0xD2, 0xF0, 0xF7, 0xF0, 0, 1, 0xF7}));
+    TEST_ASSERT_EQUAL_UINT(5, result.count());
+    TEST_ASSERT_EQUAL_STRING("ch1 CC", detail(0, 5).c_str());
+    TEST_ASSERT_EQUAL_STRING("ch2 Program", detail(1, 5).c_str());
+    TEST_ASSERT_EQUAL_STRING("ch3 Channel Pressure", detail(2, 5).c_str());
+    TEST_ASSERT_NULL(std::strstr(detail(3, 5).c_str(), "ID"));
+    TEST_ASSERT_NULL(std::strstr(detail(4, 5).c_str(), "ID"));
+}
+
+void test_long_sysex_with_interleaved_realtime() {
+    Bytes bytes = {0xF0, 0x43};
+    for (unsigned i = 0; i < 32; ++i) {
+        bytes.push_back(i % 2 ? 0xFE : 0xF8);
+        bytes.insert(bytes.end(), 10, 7);
+    }
+    bytes.push_back(0xF7);
+    decode(stream(bytes));
+    TEST_ASSERT_EQUAL_UINT(34, result.count());
+    TEST_ASSERT_EQUAL_UINT(0, result.dropped);
+    TEST_ASSERT_EQUAL_STRING("SysEx ID 43  323 bytes", detail(0, 5).c_str());
+    TEST_ASSERT_EQUAL_STRING("points 640..114240 Fs 1.00MS/s", detail(0, 2).c_str());
+    for (unsigned i = 0; i < 32; ++i) {
+        const auto &e = result.event(i + 2);
+        TEST_ASSERT_EQUAL_UINT((4 + 11 * i) * Char, e.first);
+        TEST_ASSERT_EQUAL_UINT(i % 2 ? 0xFE : 0xF8, byte(e, 0));
+    }
+}
+
+void test_message_and_realtime_with_short_final_stop() {
+    Line line;
+    line.idle();
+    line.bytes({0x90, 60, 0xF8, 1});
+    line.levels.resize(line.points() - Bit / 4);
+    decode(line);
+    TEST_ASSERT_EQUAL_UINT(2, result.count());
+    TEST_ASSERT_EQUAL_UINT(line.points(), result.event(0).last);
+    TEST_ASSERT_EQUAL_UINT(5 * Char, result.event(1).last);
+}
+
+void test_sysex_pool_exhaustion_cannot_claim_eox() {
+    Bytes bytes(ResultSet::Pool, 0x01);
+    bytes.front() = 0xF0;
+    bytes.push_back(0xF7);
+    decode(stream(bytes));
+    const auto &last = result.event(result.count() - 1);
+    TEST_ASSERT_TRUE(last.flags & Truncated);
+    TEST_ASSERT_TRUE(last.flags & DecodeEvent::Cut);
+    TEST_ASSERT_FALSE(MidiDecoder::eox(last));
+    TEST_ASSERT_EQUAL_UINT(1, result.dropped);
+    TEST_ASSERT_NOT_NULL(std::strstr(detail(0, 4).c_str(), "CUT"));
+    TEST_ASSERT_NOT_NULL(std::strstr(detail(0, 5).c_str(), "cut"));
+}
+
+void test_realtime_queue_shares_the_result_limit() {
+    for (unsigned extra : {0u, 4u}) {
+        Bytes bytes = {0xF0};
+        for (unsigned i = 0; i < ResultSet::Events - 2 + extra; ++i) bytes.push_back(i % 2 ? 0xFA : 0xF8);
+        bytes.insert(bytes.end(), 255, 0x33);
+        bytes.push_back(0xF7);
+        decode(stream(bytes));
+        TEST_ASSERT_EQUAL_UINT(ResultSet::Events, result.count());
+        TEST_ASSERT_EQUAL_UINT(extra, result.dropped + result.lost());
+        TEST_ASSERT_EQUAL(extra != 0, bool(result.lastEvent()->flags & Truncated));
+        TEST_ASSERT_TRUE(MidiDecoder::eox(result.event(1)));
+        for (unsigned i = 2; i < result.count(); ++i) {
+            TEST_ASSERT_EQUAL_UINT((i + 1) * Char, result.event(i).first);
+            TEST_ASSERT_EQUAL_UINT(i % 2 ? 0xFA : 0xF8, byte(result.event(i), 0));
+        }
+    }
+}
+
+void test_bad_stop_loses_sync_until_idle() {
+    Line line;
+    line.idle();
+    line.hold(0, Bit); line.hold(1, 2 * Bit); // Noise offsets the first START by three bits.
+    line.bytes({0x90, 60, 100, 64, 100});
+    line.idle();
+    line.bytes({7, 1, 0xC1, 7});
+    line.idle();
+    decode(line);
+    TEST_ASSERT_EQUAL_UINT(3, result.count());
+    TEST_ASSERT_EQUAL_UINT8(MidiFragment, result.event(0).kind);
+    TEST_ASSERT_EQUAL_STRING("FE", TableText::code(result.event(0)));
+    TEST_ASSERT_TRUE(result.event(0).flags & Ambiguous);
+    TEST_ASSERT_EQUAL_UINT8(MidiFragment, result.event(1).kind);
+    TEST_ASSERT_FALSE(result.event(1).flags & Ambiguous);
+    TEST_ASSERT_EQUAL_UINT(0xC1, MidiDecoder::status(result.event(2)));
+}
+
+void test_break_cuts_open_message_and_sysex() {
+    for (const auto status : {0x90, 0xF0}) {
+        Line line;
+        line.idle();
+        line.bytes({uint8_t(status), 60});
+        line.hold(0, 2 * Char);
+        line.idle();
+        line.bytes({61, 1});
+        line.idle();
+        decode(line);
+        TEST_ASSERT_EQUAL_UINT(3, result.count());
+        TEST_ASSERT_EQUAL_UINT(2, result.event(0).count);
+        TEST_ASSERT_TRUE(result.event(0).flags & DecodeEvent::Cut);
+        TEST_ASSERT_TRUE(result.event(0).flags & Framing);
+        TEST_ASSERT_EQUAL_UINT8(MidiFragment, result.event(1).kind);
+        TEST_ASSERT_EQUAL_UINT8(MidiFragment, result.event(2).kind);
+    }
+}
+
+void test_long_fragment_never_reports_ok() {
+    Line line;
+    line.hold(1, Bit);
+    line.bytes(Bytes(600, 7));
+    line.idle();
+    decode(line);
+    TEST_ASSERT_EQUAL_UINT(3, result.count());
+    for (unsigned i = 0; i < result.count(); ++i) {
+        const auto &e = result.event(i);
+        TEST_ASSERT_EQUAL_UINT8(MidiFragment, e.kind);
+        TEST_ASSERT_TRUE(e.flags & Ambiguous);
+        TEST_ASSERT_TRUE(e.flags & DecodeEvent::Cut);
+        TEST_ASSERT_EQUAL_STRING("CUT", TableText::code(e));
+    }
+}
+
+void test_reset_clears_running_status() {
+    decode(stream({0xB0, 7, 100, 0xFF, 7, 1}));
+    TEST_ASSERT_EQUAL_UINT(3, result.count());
+    TEST_ASSERT_EQUAL_STRING("Reset", data(1).c_str());
+    TEST_ASSERT_EQUAL_UINT8(MidiFragment, result.event(2).kind);
+}
+
 void test_protocol_registration() {
     TEST_ASSERT_EQUAL_STRING("MIDI", Protocols::name(Protocol::Midi));
     TEST_ASSERT_EQUAL_STRING("midi", Protocols::key(Protocol::Midi));
@@ -279,6 +425,16 @@ int main() {
     RUN_TEST(test_framing_and_undefined);
     RUN_TEST(test_inverted_line);
     RUN_TEST(test_starts_inside_a_character);
+    RUN_TEST(test_zero_velocity_is_an_off_without_changing_running_status);
+    RUN_TEST(test_cut_fields_do_not_invent_values);
+    RUN_TEST(test_long_sysex_with_interleaved_realtime);
+    RUN_TEST(test_message_and_realtime_with_short_final_stop);
+    RUN_TEST(test_sysex_pool_exhaustion_cannot_claim_eox);
+    RUN_TEST(test_realtime_queue_shares_the_result_limit);
+    RUN_TEST(test_bad_stop_loses_sync_until_idle);
+    RUN_TEST(test_break_cuts_open_message_and_sysex);
+    RUN_TEST(test_long_fragment_never_reports_ok);
+    RUN_TEST(test_reset_clears_running_status);
     RUN_TEST(test_protocol_registration);
     return UNITY_END();
 }

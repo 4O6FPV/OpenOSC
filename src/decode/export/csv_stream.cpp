@@ -466,7 +466,7 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
     case TimeRef: put(trigger_ ? "trigger" : "start"); break;
     case ProtocolName: put(Protocols::key(set_->protocol())); break;
     case KindName: put(i3c ? i3cKind(e) : kindName(e.kind)); break;
-    case Status: put(TableText::code(e)); break;
+    case Status: put(e.kind == MidiSysex ? TableText::code(*set_, event_) : TableText::code(e)); break;
     case FlagsHex: hex(e.flags, 4); break;
     case IdHex:
         if (i2c) hex(e.field, e.aux & I2cTenBit ? 3 : 2);

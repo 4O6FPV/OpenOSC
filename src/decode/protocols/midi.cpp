@@ -1,5 +1,6 @@
 #include "openosc/decode/protocols/midi.hpp"
 
+#include <algorithm>
 #include <cstdio>
 
 namespace openosc::decoding::protocols {
@@ -79,10 +80,10 @@ bool MidiDecoder::configure(const MidiOptions &options, const Rational &fs) {
 }
 void MidiDecoder::start(ResultSet &result, int initialLevel) {
     writer_.reset(); rx_.cancel();
-    first_ = last_ = fragmentFirst_ = fragmentLast_ = sysexLast_ = idleFrom_ = 0;
-    lostRealtime_ = 0;
-    flags_ = fragmentFlags_ = sysexFlags_ = 0;
-    status_ = running_ = count_ = need_ = pendingCount_ = 0;
+    first_ = last_ = fragmentLast_ = sysexLast_ = idleFrom_ = 0;
+    lostRealtime_ = pendingCount_ = 0;
+    flags_ = 0;
+    status_ = running_ = count_ = need_ = 0;
     message_ = statusRan_ = sysex_ = fragment_ = false;
     level_ = int8_t(initialLevel < 0 ? -1 : (initialLevel ? 1 : 0) ^ int(inverted_));
     synced_ = false; // The first START counts once the line was idle a whole character before it.
@@ -95,31 +96,47 @@ void MidiDecoder::feed(const Transition *transitions, unsigned count, ResultSet 
 void MidiDecoder::edge(uint32_t index, int level, ResultSet &result) {
     if (level_ < 0) level_ = int8_t(level ^ 1);
     if (level == level_) return;
-    if (rx_.active() && rx_.advance(index, level_)) character(result);
-    else if (level == 0 && rx_.inLaterStop()) { rx_.cutStop(index); character(result); }
+    if (rx_.active() && rx_.advance(index, level_)) character(result, index);
     level_ = int8_t(level);
     if (level) { idleFrom_ = index; return; } // At mark since this edge.
     if (rx_.active()) return;
     // At mark since idleFrom_ (the record's start counts as idle when it began at mark).
-    if (!synced_ && index - idleFrom_ >= frame_) synced_ = true;
+    if (!synced_ && index - idleFrom_ >= frame_) {
+        flushFragment(result);
+        synced_ = true;
+    }
     rx_.begin(format_, clock_, index);
 }
-void MidiDecoder::character(ResultSet &result) {
+void MidiDecoder::character(ResultSet &result, uint32_t limit) {
     if (rx_.falseStart()) return;
     const uint8_t value = uint8_t(rx_.value());
     const uint16_t err = rx_.stopOk() ? 0 : uint16_t(Framing);
-    if (!synced_) { fragmentByte(value, rx_.start(), rx_.end(), uint16_t(err | Ambiguous), result); return; }
-    onByte(value, rx_.start(), rx_.end(), err, result);
+    const uint32_t last = std::min(rx_.end(), limit);
+    if (err) {
+        // A bad stop loses byte alignment. Neither this byte nor later data can establish a status.
+        if (message_) closeMessage(result, DecodeEvent::Cut | Framing);
+        if (sysex_) closeSysex(result, sysexLast_, DecodeEvent::Cut | Framing);
+        running_ = 0;
+        synced_ = false;
+    }
+    if (!synced_) { fragmentByte(value, rx_.start(), last, uint16_t(err | Ambiguous), result); return; }
+    onByte(value, rx_.start(), last, result);
 }
-void MidiDecoder::onByte(uint8_t value, uint32_t first, uint32_t last, uint16_t err, ResultSet &result) {
+void MidiDecoder::onByte(uint8_t value, uint32_t first, uint32_t last, ResultSet &result) {
     if (value >= 0xF8) { // Real-time: alone, now or once the open message is stored.
-        const uint16_t flags = uint16_t(err | base() | (value == 0xF9 || value == 0xFD ? Note : 0));
+        if (value == 0xFF) running_ = 0; // System Reset clears running status.
+        const uint16_t flags = uint16_t(base() | (value == 0xF9 || value == 0xFD ? Note : 0));
         if (message_ || sysex_) {
-            if (pendingCount_ < MaxPending) pending_[pendingCount_++] = {first, flags, value};
-            else ++lostRealtime_;
+            // Keep the writer's segments contiguous. Queue from the far end so a new
+            // SysEx segment can only displace the newest pending event when the table fills.
+            if (pendingCount_ < ResultSet::Events - result.count()) {
+                auto &e = result.event(ResultSet::Events - 1 - pendingCount_);
+                e.first = first; e.last = last; e.flags = flags; e.field = value;
+            }
+            ++pendingCount_;
         } else {
             flushFragment(result);
-            single(result, MidiRealtime, value, first, last, flags);
+            realtime(result, value, first, last, flags);
         }
         return;
     }
@@ -127,11 +144,11 @@ void MidiDecoder::onByte(uint8_t value, uint32_t first, uint32_t last, uint16_t 
         if (value == 0xF7 && sysex_) {
             writer_.push(result, value, first, last);
             sysexLast_ = last;
-            sysexFlags_ |= err;
             closeSysex(result, last, 0);
             return;
         }
-        closeOpen(result, DecodeEvent::Cut);
+        if (message_) closeMessage(result, DecodeEvent::Cut);
+        if (sysex_) closeSysex(result, sysexLast_, Note);
         flushFragment(result);
         if (value == 0xF0) {
             running_ = 0;
@@ -143,31 +160,31 @@ void MidiDecoder::onByte(uint8_t value, uint32_t first, uint32_t last, uint16_t 
             h.aux = uint32_t(writer_.nextGroup()) << GroupShift;
             writer_.begin(result, h);
             writer_.push(result, value, first, last);
-            sysex_ = true; sysexFlags_ = err; sysexLast_ = last;
+            sysex_ = true; sysexLast_ = last;
             return;
         }
         if (value >= 0xF0) running_ = 0; // System Common cancels running status.
         else running_ = value;
         startMessage(value, false, first);
-        addByte(value, first, last, err);
+        addByte(value, last);
         if (value == 0xF7 || value == 0xF4 || value == 0xF5) flags_ |= Note; // EOX without SysEx, undefined.
         if (!need_) closeMessage(result, 0);
         return;
     }
-    if (sysex_) { writer_.push(result, value, first, last); sysexLast_ = last; sysexFlags_ |= err; return; }
+    if (sysex_) { writer_.push(result, value, first, last); sysexLast_ = last; return; }
     if (message_) {
-        addByte(value, first, last, err);
+        addByte(value, last);
         if (!need_) closeMessage(result, 0);
         return;
     }
     if (running_) { // Running status: the status of the last channel message.
         flushFragment(result);
         startMessage(running_, true, first);
-        addByte(value, first, last, err);
+        addByte(value, last);
         if (!need_) closeMessage(result, 0);
         return;
     }
-    fragmentByte(value, first, last, err, result);
+    fragmentByte(value, first, last, 0, result);
 }
 void MidiDecoder::startMessage(uint8_t status, bool running, uint32_t first) {
     status_ = status; statusRan_ = running; first_ = first; count_ = 0; flags_ = base();
@@ -175,9 +192,9 @@ void MidiDecoder::startMessage(uint8_t status, bool running, uint32_t first) {
     if (running) --need_;
     message_ = true;
 }
-void MidiDecoder::addByte(uint8_t value, uint32_t, uint32_t last, uint16_t err) {
+void MidiDecoder::addByte(uint8_t value, uint32_t last) {
     if (count_ < 3) bytes_[count_++] = value;
-    last_ = last; flags_ |= err;
+    last_ = last;
     if (need_) --need_;
 }
 void MidiDecoder::closeMessage(ResultSet &result, uint16_t flags) {
@@ -192,15 +209,10 @@ void MidiDecoder::closeMessage(ResultSet &result, uint16_t flags) {
     flushPending(result);
 }
 void MidiDecoder::closeSysex(ResultSet &result, uint32_t last, uint16_t flags) {
-    if (flags & DecodeEvent::Cut) { /* The record ended inside it. */ }
-    else if (!(flags & Note)) writer_.edit(result).field |= Eox;
-    writer_.end(result, last, uint16_t(sysexFlags_ | flags));
+    if (!flags && !writer_.exhausted()) writer_.edit(result).field |= Eox;
+    writer_.end(result, last, flags);
     sysex_ = false;
     flushPending(result);
-}
-void MidiDecoder::closeOpen(ResultSet &result, uint16_t flags) {
-    if (message_) closeMessage(result, flags);
-    if (sysex_) closeSysex(result, sysexLast_, flags == DecodeEvent::Cut ? uint16_t(Note) : flags); // Ended by a status.
 }
 // Fragment bytes go straight to the writer: no other unit is open while they come (a status or a
 // real-time byte stores the fragment first).
@@ -212,19 +224,21 @@ void MidiDecoder::fragmentByte(uint8_t value, uint32_t first, uint32_t last, uin
         h.flags = base();
         h.aux = uint32_t(writer_.nextGroup()) << GroupShift;
         writer_.begin(result, h);
-        fragment_ = true; fragmentFirst_ = first; fragmentFlags_ = 0;
+        fragment_ = true;
     }
     writer_.push(result, value, first, last);
-    fragmentLast_ = last; fragmentFlags_ |= err;
+    // Mark each segment while it is still writable, including when the pool fills before end().
+    if (!writer_.exhausted()) writer_.edit(result).flags |= uint16_t(err | DecodeEvent::Cut);
+    fragmentLast_ = last;
 }
 void MidiDecoder::flushFragment(ResultSet &result) {
     if (!fragment_) return;
-    writer_.end(result, fragmentLast_, uint16_t(fragmentFlags_ | DecodeEvent::Cut));
+    writer_.end(result, fragmentLast_);
     fragment_ = false;
 }
-void MidiDecoder::single(ResultSet &result, uint8_t kind, uint8_t value, uint32_t first, uint32_t last, uint16_t flags) {
+void MidiDecoder::realtime(ResultSet &result, uint8_t value, uint32_t first, uint32_t last, uint16_t flags) {
     DecodeEvent h;
-    h.kind = kind; h.first = first; h.last = last;
+    h.kind = MidiRealtime; h.first = first; h.last = last;
     h.format = makeFormat(DecodeEvent::Bytes, 8);
     h.flags = flags;
     h.field = value;
@@ -232,19 +246,26 @@ void MidiDecoder::single(ResultSet &result, uint8_t kind, uint8_t value, uint32_
     writer_.block(result, h, &value, 1, nullptr, 0);
 }
 void MidiDecoder::flushPending(ResultSet &result) {
-    for (unsigned i = 0; i < pendingCount_; ++i)
-        single(result, MidiRealtime, pending_[i].value, pending_[i].first, pending_[i].first + frame_, pending_[i].flags);
+    if (!pendingCount_) return;
+    const unsigned kept = std::min(pendingCount_, ResultSet::Events - result.count());
+    // Only unused descriptors may be read. Reverse these in place so appending each
+    // real-time event cannot overwrite any later one, even if the table fills exactly.
+    auto *end = &result.event(ResultSet::Events - 1) + 1;
+    std::reverse(end - kept, end);
+    for (auto *e = end - kept; e != end; ++e)
+        realtime(result, uint8_t(e->field), e->first, e->last, e->flags);
+    if (pendingCount_ > kept) {
+        lostRealtime_ += pendingCount_ - kept;
+        result.lastEvent()->flags |= Truncated;
+    }
     pendingCount_ = 0;
 }
 void MidiDecoder::finish(uint32_t samples, ResultSet &result) {
     if (!configured_) return;
-    if (rx_.active() && rx_.advance(samples, level_)) character(result);
-    if (rx_.inLaterStop()) { rx_.endOfRecord(samples); character(result); }
+    if (rx_.active() && rx_.advance(samples, level_)) character(result, samples);
     rx_.cancel();
     if (message_) closeMessage(result, DecodeEvent::Cut);
     if (sysex_) closeSysex(result, sysexLast_, DecodeEvent::Cut);
     flushFragment(result);
-    flushPending(result);
-    clampToRecord(result, samples);
 }
 } // namespace openosc::decoding::protocols
