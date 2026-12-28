@@ -105,14 +105,16 @@ def write_builds(build, target, app_environment, version="0.23.4", chip_id=None)
 
 class WirelessModuleTargets(unittest.TestCase):
     def test_release_names_keep_the_esp32_c3_layout(self):
-        self.assertEqual([target.key for target in fw.ESP_TARGETS], ["esp32c3", "esp32s3"])
+        self.assertEqual([target.key for target in fw.ALL_ESP_TARGETS], ["esp32c3", "esp32s3", "esp32c6"])
         expected = {
             "esp32c3": ("OpenOSC-ESP32-C3-v1.2.3.zip", "OpenOSC-Companion-ESP32-C3-USB.bin",
                         "esp32c3-supermini", "esp32c3-supermini-panel", "esp32c3-recovery"),
             "esp32s3": ("OpenOSC-ESP32-S3-v1.2.3.zip", "OpenOSC-Companion-ESP32-S3-USB.bin",
                         "esp32s3-supermini", "esp32s3-supermini-panel", "esp32s3-recovery"),
+            "esp32c6": ("OpenOSC-ESP32-C6-v1.2.3.zip", "OpenOSC-Companion-ESP32-C6-USB.bin",
+                        "esp32c6-supermini", "esp32c6-supermini-panel", "esp32c6-recovery"),
         }
-        for target in fw.ESP_TARGETS:
+        for target in fw.ALL_ESP_TARGETS:
             with self.subTest(target=target.chip):
                 self.assertEqual((target.archive("1.2.3"), target.image("-USB"), target.app, target.panel_app,
                                   target.recovery), expected[target.key])
@@ -123,14 +125,14 @@ class WirelessModuleTargets(unittest.TestCase):
 
     def test_platformio_defines_each_environment(self):
         config = (fw.ESP / "platformio.ini").read_text(encoding="ascii")
-        for target in fw.ESP_TARGETS:
+        for target in fw.ALL_ESP_TARGETS:
             for environment in (target.app, target.panel_app, target.recovery):
                 self.assertIn(f"[env:{environment}]", config)
             self.assertIn(f"custom_panel_bundle = ../../build/{target.key}/panel/{fw.PANEL_ASSET}", config)
 
     def test_packaging_rejects_images_for_the_other_target(self):
-        c3, s3 = fw.ESP_TARGETS
-        for target, other in ((c3, s3), (s3, c3)):
+        c3, s3, c6 = fw.ALL_ESP_TARGETS
+        for target, other in ((c3, s3), (s3, c3), (c6, c3)):
             with self.subTest(target=target.chip), TemporaryDirectory() as directory, \
                  patch.object(fw, "ROOT", Path(directory)):
                 build = Path(directory) / "pio"
@@ -140,12 +142,12 @@ class WirelessModuleTargets(unittest.TestCase):
                 self.assertFalse(target.output().exists())
 
     def test_packaging_merges_each_target_at_its_partitions(self):
-        layout = fw.partitions()
-        for target in fw.ESP_TARGETS:
+        for target in fw.ALL_ESP_TARGETS:
             with self.subTest(target=target.chip), TemporaryDirectory() as directory, \
                  patch.object(fw, "ROOT", Path(directory)):
                 build = Path(directory) / "pio"
                 write_builds(build, target, target.app)
+                layout = fw.partitions(target)
                 usb, ota, recovery = fw.package(target, build, "0.23.4")
                 self.assertEqual([path.name for path in (usb, ota, recovery)],
                                  [target.image("-USB"), target.image(), target.image("-Recovery")])
@@ -258,7 +260,7 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(command[4::2], ["-e"] * len(environments))
         self.built.append(environments)
         rmtree(fw.ESP_BUILD, ignore_errors=True)
-        for target in fw.ESP_TARGETS:
+        for target in fw.ALL_ESP_TARGETS:
             for app in {target.app, target.panel_app} & set(environments):
                 write_builds(fw.ESP_BUILD, target, app)
                 if app == target.panel_app:  # As embed_panel.py: the bundle staged for this environment.
@@ -296,7 +298,7 @@ class CommandLine(unittest.TestCase):
                          {f"OpenOSC-Firmware-ZT703S-v{self.version}.OSC", *(target.archive(self.version) for target in fw.ESP_TARGETS)})
 
     def test_one_target_builds_and_writes_nothing_of_the_other(self):
-        for target in fw.ESP_TARGETS:
+        for target in fw.ALL_ESP_TARGETS:
             for panel in (False, True):
                 with self.subTest(target=target.key, panel=panel):
                     rmtree(self.root / "build", ignore_errors=True)
@@ -307,16 +309,19 @@ class CommandLine(unittest.TestCase):
                     self.assertEqual([path.name for path in (self.root / "build").iterdir()], [target.key])
 
     def test_one_target_updates_its_archive_in_a_release(self):
-        for target, other in (fw.ESP_TARGETS, fw.ESP_TARGETS[::-1]):
+        for target in fw.ALL_ESP_TARGETS:
+            others = [each for each in fw.ALL_ESP_TARGETS if each != target]
             with self.subTest(target=target.key):
                 release = self.root / target.key
                 assets = release / "assets"
                 self.panel = PanelBundle.panel
-                self.run_main("--panel", "--release-dir", release)  # A full release, then a new Panel for one module.
-                loose = [f"{each.key}-addon-v{self.version}.bin" for each in (target, other)]  # As before the ZIPs.
+                self.run_main("--panel", "--release-dir", release)  # A full release,
+                self.run_main("--esp32-only", "--esp32-target", "esp32c6", "--panel", "--release-dir", release)  # the C6 added,
+                loose = [f"{each.key}-addon-v{self.version}.bin" for each in (target, others[0])]  # As before the ZIPs.
                 for name in loose:
                     (assets / name).write_bytes(b"old")
                 before = {path.name: path.read_bytes() for path in assets.iterdir()}
+                # Then a new Panel for one module: both other archives stay.
                 self.panel = gzip.compress(b"<!doctype html><html><title>Newer</title></html>")
                 self.run_main("--esp32-only", "--esp32-target", target.key, "--panel", "--release-dir", release)
                 names = self.check_manifest(release)
@@ -325,7 +330,8 @@ class CommandLine(unittest.TestCase):
                 self.assertEqual(changed, {target.archive(self.version)})
                 for kind in ("", "-app"):  # The USB image and the update carry the new bundle.
                     self.assertIn(self.panel, self.member(release, target, kind))
-                self.assertIn(PanelBundle.panel, self.member(release, other))
+                for other in others:
+                    self.assertIn(PanelBundle.panel, self.member(release, other))
 
     def test_one_target_starts_a_release_with_its_archive(self):
         release = self.root / "release"
@@ -338,7 +344,7 @@ class CommandLine(unittest.TestCase):
         for arguments, message in (
                 (("--esp32-target", "esp32c3"), "--esp32-target requires --esp32-only"),
                 (("--esp32-target", "esp32s3", "--panel", "--release-dir", "release"), "--esp32-target requires --esp32-only"),
-                (("--esp32-only", "--esp32-target", "esp32c6"), "invalid choice: 'esp32c6'"),
+                (("--esp32-only", "--esp32-target", "esp32h2"), "invalid choice: 'esp32h2'"),
                 (("--esp32-only", "--esp32-target"), "expected one argument")):
             with self.subTest(arguments=arguments), redirect_stderr(StringIO()) as errors:
                 with self.assertRaises(SystemExit) as stopped:

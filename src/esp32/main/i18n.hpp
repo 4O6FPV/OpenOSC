@@ -192,8 +192,8 @@ inline constexpr char Runtime[] = R"html(
   if (!Object.keys(dict).length) return;
   const skipped = new Set(['SCRIPT', 'STYLE', 'TEXTAREA']);
   const written = new WeakMap();
-  // The pages name their chip (ESP32-C3 or ESP32-S3); the dictionaries write it as {chip}.
-  const chipName = /ESP32-(?:C3|S3)/;
+  // The pages name their chip (ESP32-C3, ESP32-S3 or ESP32-C6); the dictionaries write it as {chip}.
+  const chipName = /ESP32-(?:C3|S3|C6)/;
   const lookup = text => {
     const original = text.trim();
     if (!original) return null;

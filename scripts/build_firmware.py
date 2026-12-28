@@ -64,7 +64,9 @@ class EspTarget:
 
 ESP32C3 = EspTarget("esp32c3", "ESP32-C3", 0x0005)
 ESP32S3 = EspTarget("esp32s3", "ESP32-S3", 0x0009)
-ESP_TARGETS = (ESP32C3, ESP32S3)
+ESP32C6 = EspTarget("esp32c6", "ESP32-C6", 0x000D)
+ESP_TARGETS = (ESP32C3, ESP32S3)  # The release set.
+ALL_ESP_TARGETS = (*ESP_TARGETS, ESP32C6)  # The C6 is built only when --esp32-target names it.
 PANEL_ASSET = "openosc-panel.html.gz"
 PANEL_RELEASES = "https://github.com/Fyfar/openosc-panel/releases"
 PANEL_SIZE_LIMIT = 256 * 1024  # Maximum compressed bundle size in bytes.
@@ -132,8 +134,12 @@ def stage_panel(output, data):
             staged.replace(asset)
 
 
-def partitions():
-    with (ESP / "partitions.csv").open(encoding="ascii") as stream:
+def partitions(target=None):
+    # A target may have its own table (partitions_<key>.csv); the others share partitions.csv.
+    table = ESP / f"partitions_{target.key}.csv" if target is not None else ESP / "partitions.csv"
+    if not table.is_file():
+        table = ESP / "partitions.csv"
+    with table.open(encoding="ascii") as stream:
         rows = csv.reader(line for line in stream if line.strip() and not line.lstrip().startswith("#"))
         return {row[0].strip(): (int(row[3], 0), int(row[4], 0)) for row in rows}
 
@@ -169,7 +175,7 @@ def esp_image(path, version, target):
 
 
 def package(target, build, version, *, panel=None):
-    layout = partitions()
+    layout = partitions(target)
     app_environment = target.app if panel is None else target.panel_app
     output = target.output(panel is not None)
     app = esp_image(build / app_environment / "firmware.bin", version, target)
@@ -300,7 +306,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--esp32-only", action="store_true",
                         help="Build only the Wireless Module images. Add --release-dir to stage their ZIPs.")
-    parser.add_argument("--esp32-target", choices=[target.key for target in ESP_TARGETS],
+    parser.add_argument("--esp32-target", choices=[target.key for target in ALL_ESP_TARGETS],
                         help="With --esp32-only, build only this Wireless Module target")
     parser.add_argument("--panel", action="store_true", help="Include the OpenOSC Panel bundle in the Wireless Module images")
     parser.add_argument("--panel-tag", help="Fetch a specific OpenOSC Panel release tag instead of latest")
@@ -316,7 +322,7 @@ def main():
             parser.error("--panel-tag must be a release tag such as v0.31.0")
     if options.esp32_target is not None and not options.esp32_only:
         parser.error("--esp32-target requires --esp32-only")
-    targets = tuple(target for target in ESP_TARGETS if options.esp32_target in (None, target.key))
+    targets = tuple(target for target in ALL_ESP_TARGETS if target.key == options.esp32_target) or ESP_TARGETS
     panel = None
     if options.panel:
         try:
