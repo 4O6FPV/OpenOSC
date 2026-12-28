@@ -11,8 +11,9 @@ A plugin is one `.OPL` file with a small program that OpenOSC runs in a sandbox.
 > (STM32) and a ZT706S (GD32H737). The ZT706S also ran the `tubes` example from SPI Flash in DMM mode.
 > Verify readings and custom digits with a known input.
 
-The current source builds support the same `.OPL` files on the ZT703S and ZT706S with either STM32 or
-GD32H737. API 0.2 also runs packages made for 0.1. The [v0.24.6 release](https://github.com/bve/OpenOSC/releases/tag/v0.24.6)
+Starting with [v0.24.7](https://github.com/bve/OpenOSC/releases/tag/v0.24.7), the ZT703S and ZT706S
+use the same `.OPL` files on STM32 and GD32H737. Build GD32H737 firmware from source.
+API 0.2 also runs packages made for 0.1. The [v0.24.6 release](https://github.com/bve/OpenOSC/releases/tag/v0.24.6)
 supports plugins only on STM32 and only with API 0.1.
 
 * [Use a plugin](#use-a-plugin)
