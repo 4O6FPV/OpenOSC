@@ -843,8 +843,9 @@ private:
     void closeQcFiles(bool toPanel);
     void showQcFiles();
     void qcFilesKeys(const KeyEvents &events, uint32_t keys, uint32_t now);
-    void deleteQcFile(uint32_t now);
-    void clearQcFiles(uint32_t now);
+    void eraseQcFiles(uint32_t now, bool all);
+    void deleteQcFile(uint32_t now) { eraseQcFiles(now, false); }
+    void clearQcFiles(uint32_t now) { eraseQcFiles(now, true); }
     ui::SoftKeys qcFilesSoftKeys() const;
     ui::MeterVoltageWarningProperties warningEditor_;
     ui::MeterCurrentLoopProperties currentLoopEditor_;

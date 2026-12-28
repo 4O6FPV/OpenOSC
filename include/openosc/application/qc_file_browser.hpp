@@ -41,6 +41,7 @@ public:
     static bool record(char *line, Record &out);
 
 private:
+    bool beginErase();
     bool path(uint32_t number, char *output, size_t capacity) const;
     bool readPage(uint32_t first);
     void parse(unsigned slot, char *line);

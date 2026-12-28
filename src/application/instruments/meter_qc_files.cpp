@@ -67,23 +67,16 @@ void ApplicationController::qcFilesKeys(const KeyEvents &events, uint32_t keys, 
         showQcFiles();
     }
 }
-void ApplicationController::deleteQcFile(uint32_t now) {
-    confirmationHandler_ = nullptr;
-    confirmationQcFiles_ = false;
-    panel_ = Panel::QcFiles;
-    if (qcFiles_ && (!fs_.mounted() || fs_.readOnly() || !qcFiles_->eraseSelected())) view_.notify(Tooltip::Critical, tr(TextId::LogDeleteFailed), now);
-    showQcFiles();
-}
-void ApplicationController::clearQcFiles(uint32_t now) {
-    confirmationHandler_ = nullptr;
-    confirmationQcFiles_ = false;
-    panel_ = Panel::QcFiles;
+void ApplicationController::eraseQcFiles(uint32_t now, bool all) {
     if (qcFiles_) {
-        const unsigned erased = fs_.mounted() && !fs_.readOnly() ? qcFiles_->eraseAll() : 0;
-        if (qcFiles_->count() || qcFiles_->error()) view_.notify(Tooltip::Critical, tr(TextId::LogDeleteFailed), now);
-        else if (erased) view_.notify(Tooltip::Done, tr(TextId::MsgQcFilesCleared), now);
+        const bool writable = fs_.mounted() && !fs_.readOnly();
+        const bool erased = writable && (all ? qcFiles_->eraseAll() > 0 : qcFiles_->eraseSelected());
+        const char *error = writable ? qcFiles_->error() : nullptr;
+        if (error || (all ? qcFiles_->count() != 0 : !erased))
+            view_.notify(Tooltip::Critical, error ? error : tr(TextId::LogDeleteFailed), now);
+        else if (all && erased) view_.notify(Tooltip::Done, tr(TextId::MsgQcFilesCleared), now);
     }
-    showQcFiles();
+    leaveConfirmation(now);
 }
 ui::SoftKeys ApplicationController::qcFilesSoftKeys() const {
     ui::SoftKeys keys;

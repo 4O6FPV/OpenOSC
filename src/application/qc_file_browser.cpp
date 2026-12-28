@@ -75,8 +75,14 @@ const char *QcFileBrowser::selectedName() {
     std::snprintf(opened_, sizeof opened_, "QC%05lu.CSV", (unsigned long)numbers_[selected_]);
     return opened_;
 }
+bool QcFileBrowser::beginErase() {
+    error_ = nullptr;
+    if (!storage::openReaders) return true;
+    error_ = tr(TextId::MsgAFileIsOpenOverUsb);
+    return false;
+}
 bool QcFileBrowser::eraseSelected() {
-    if (storage::openReaders) return false;
+    if (!beginErase()) return false;
     char file[40];
     if (!count_ || !path(numbers_[selected_], file, sizeof file)) return false;
     const bool ok = f_unlink(file) == FR_OK;
@@ -86,7 +92,7 @@ bool QcFileBrowser::eraseSelected() {
     return ok;
 }
 unsigned QcFileBrowser::eraseAll() {
-    if (storage::openReaders) { error_ = tr(TextId::MsgAFileIsOpenOverUsb); return 0; }
+    if (!beginErase()) return 0;
     unsigned erased = 0;
     DIR directory;
     FRESULT result = f_opendir(&directory, storage::Layout::Logs);
