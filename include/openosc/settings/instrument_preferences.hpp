@@ -38,6 +38,10 @@ struct ScopePreferences {
     scope::ReadoutSelection measurements;
     uint32_t runMode = 0; // Index into RunModes.
     uint8_t rollAuto = 1, longerRecord = 1; // Flags of one byte: the holdoff took the room, Preferences keeps its size.
+    // Settings > Wireless Module > Beeper (GitHub #730, companion::Beeper), in the padding before `interleave`
+    // (the meter's bytes went to the dBm reference): the pitch of the meter's own tones in hundreds of hertz
+    // and the duty in percent, 0 for the defaults (older files).
+    uint8_t beeperPitch = 0, beeperDuty = 0;
     // InterleaveMode: Off/On/Auto. Defaults: ZT706S Auto (its factory rule), ZT703S Off (Auto: MKR's rule).
     uint32_t interleave = board::Current::Features.adcInterleave ? 2 : 0;
     // A service choice (FactoryRecordPolicy: 0 auto, 1 long, 2 compact, 3 mkr) for reading the factory record

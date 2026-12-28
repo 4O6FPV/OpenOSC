@@ -3006,6 +3006,11 @@
         "plot_filter_period": {
             "full": "CH{channel} sin filtrar: falta un periodo de red en pantalla",
             "short": "CH{channel} sin filtrar: aumente tiempo/div"
-        }
+        },
+        "companion_beeper_group": "Zumbador",
+        "companion_beeper_title": "ZUMBADOR",
+        "companion_beeper_pitch": "Tono",
+        "companion_beeper_duty": "Ciclo útil",
+        "companion_beeper_test": "Probar pitido"
     }
 }

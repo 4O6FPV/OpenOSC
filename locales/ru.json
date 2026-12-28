@@ -2164,6 +2164,11 @@
         "plot_filter_period": {
             "full": "CH{channel} без фильтра: нужен период сети на экране",
             "short": "CH{channel} без фильтра: увеличьте время/дел"
-        }
+        },
+        "companion_beeper_group": "Зуммер",
+        "companion_beeper_title": "ЗУММЕР",
+        "companion_beeper_pitch": "Высота тона",
+        "companion_beeper_duty": "Скважность",
+        "companion_beeper_test": "Пробный сигнал"
     }
 }

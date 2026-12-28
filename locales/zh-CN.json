@@ -1950,6 +1950,11 @@
         "plot_filter_period": {
             "full": "CH{channel} 未滤波：屏幕上需一个市电周期",
             "short": "CH{channel} 未滤波：请增大时基"
-        }
+        },
+        "companion_beeper_group": "蜂鸣器",
+        "companion_beeper_title": "蜂鸣器",
+        "companion_beeper_pitch": "音调",
+        "companion_beeper_duty": "占空比",
+        "companion_beeper_test": "测试鸣响"
     }
 }

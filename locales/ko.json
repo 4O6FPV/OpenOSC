@@ -1892,6 +1892,11 @@
         "plot_filter_period": {
             "full": "CH{channel} 필터 미적용: 화면에 전원 한 주기 필요",
             "short": "CH{channel} 필터 미적용: 시간/div 늘리기"
-        }
+        },
+        "companion_beeper_group": "부저",
+        "companion_beeper_title": "부저",
+        "companion_beeper_pitch": "음 높이",
+        "companion_beeper_duty": "듀티",
+        "companion_beeper_test": "테스트 비프"
     }
 }

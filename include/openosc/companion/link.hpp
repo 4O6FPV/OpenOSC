@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/companion/beeper.hpp"
 #include "openosc/companion/buzzer.hpp"
 #include "openosc/companion/capture_window.hpp"
 #include "openosc/companion/link_recovery.hpp"
@@ -44,6 +45,17 @@ public:
     // Automatic tones use replace = false to wait for any current melody.
     bool playBuzzer(const BuzzerNote *notes, size_t count, bool replace = true);
     bool holdBuzzer(const BuzzerNote *note);
+    // Settings > Wireless Module > Beeper (GitHub #730, Preferences): the pitch of the instrument's own
+    // tones (scaled() gives a DefaultHz note at it) and the module's duty, sent once the link is up
+    // (BuzzerSetup) and again on a change.
+    void beeper(uint16_t hz, uint8_t duty);
+    uint16_t beeperHz() const { return beeperHz_; }
+    uint8_t beeperDuty() const { return beeperDuty_; }
+    BuzzerNote scaled(BuzzerNote note) const { return Beeper::scaled(note, beeperHz_); }
+    // False once the module answered that it does not know BuzzerSetup (it needs an update).
+    bool beeperDutySupported() const { return dutySupport_ != DutySupport::No; }
+    // Beeper > Test beep: a pattern at the pitch, after any duty change has reached the module.
+    bool testBeeper();
     void activity() { touched_ = true; }
     void poll(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engine &engine);
     bool deferCapture(uint32_t now);
@@ -79,6 +91,8 @@ public:
     unsigned baud() const { return uart_.baud(); }
 private:
     enum class Speed : uint8_t { Untried, Fast, Refused };
+    enum class DutySupport : uint8_t { Unknown, Yes, No };
+    void queueBeeperDuty();
     static constexpr uint8_t NoWifiMode = 0xff;
     // The Speeds[] index Link asks for first (4 Mbaud: CLKP 64 MHz makes 4 ticks a sample); a module
     // that refuses it is asked for the next lower one.
@@ -151,6 +165,11 @@ private:
     bool loadingNetworks_ = false, queuedCommand_ = false, reject_ = false, touched_ = false;
     bool autoClockPending_ = false, powerOff_ = false;
     bool buzzerAwaitingStatus_ = false;
+    uint16_t beeperHz_ = Beeper::DefaultHz;
+    // The duty wanted, the one the module confirmed (0: none since the link started), the one asked for.
+    uint8_t beeperDuty_ = Beeper::DefaultDuty, dutySent_ = 0, dutyAsked_ = 0;
+    DutySupport dutySupport_ = DutySupport::Unknown;
+    bool beeperTest_ = false;
 };
 Link &link();
 }

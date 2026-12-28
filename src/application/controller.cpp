@@ -364,6 +364,7 @@ void ApplicationController::applyPreferences() {
     battery_.trim(prefs_.batteryGainPermille, prefs_.batteryOffsetMv);
     view_.tooltips(prefs_.tooltipsHidden); // Boot and Reload settings JSON (GitHub #108).
     companion::link().zone(prefs_.utcOffsetQuarters); // Boot and Reload settings JSON: the saved time zone.
+    companion::link().beeper(companion::Beeper::pitch(prefs_.scope.beeperPitch), companion::Beeper::duty(prefs_.scope.beeperDuty));
     dismissDisabledAdjustment();
     view_.menuContrast(prefs_.menuContrast); // GitHub #44: the menus drawn from now on.
     // Boot and Reload settings JSON: their buildView() draws in it. A language whose fonts are missing

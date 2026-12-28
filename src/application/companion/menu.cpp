@@ -39,13 +39,15 @@ void signalValue(int8_t dbm, char *out, size_t size) {
 // groups. Scan and Password are the network search's own pages.
 class CompanionRows final : public ui::PropertyList {
 public:
-    enum class Page { Main, WifiOptions, Bluetooth, Time, Development, Scan, Password };
+    enum class Page { Main, WifiOptions, Bluetooth, Time, Beeper, Development, Scan, Password };
     enum Row { Power, WirelessSwd, Wifi, TxPower, WifiSignal, Networks, Tcp, Ble, BleSignal, Idle, Sync, Zone, Utc, Local,
-               Network, Address, ApPassword, Pin, Development, GroupWifi, GroupBle, GroupTime, GroupDevelopment, RowCount };
+               Network, Address, ApPassword, Pin, Development, GroupWifi, GroupBle, GroupTime, GroupDevelopment,
+               GroupBeeper, BeeperPitch, BeeperDuty, BeeperTest, RowCount };
 
     const char *title() const override {
         static constexpr TextId titles[] = {TextId::MsgWirelessModule, TextId::CompanionWifiOptionsTitle, TextId::CompanionBluetoothTitle,
-                                            TextId::CompanionTimeTitle, TextId::CompanionDevelopmentTitle, TextId::MsgWiFiNetworks, TextId::MsgWiFiPassword};
+                                            TextId::CompanionTimeTitle, TextId::CompanionBeeperTitle, TextId::CompanionDevelopmentTitle,
+                                            TextId::MsgWiFiNetworks, TextId::MsgWiFiPassword};
         return tr(titles[unsigned(page)]);
     }
     const char *notice() const override {
@@ -74,23 +76,28 @@ public:
     // The page a group row opens (Main for any other row).
     static Page opens(Row row) {
         return row == GroupWifi ? Page::WifiOptions : row == GroupBle ? Page::Bluetooth : row == GroupTime ? Page::Time
-             : row == GroupDevelopment ? Page::Development : Page::Main;
+             : row == GroupBeeper ? Page::Beeper : row == GroupDevelopment ? Page::Development : Page::Main;
     }
     static Row group(Page page) {
-        return page == Page::WifiOptions ? GroupWifi : page == Page::Bluetooth ? GroupBle : page == Page::Time ? GroupTime : GroupDevelopment;
+        return page == Page::WifiOptions ? GroupWifi : page == Page::Bluetooth ? GroupBle : page == Page::Time ? GroupTime
+             : page == Page::Beeper ? GroupBeeper : GroupDevelopment;
     }
+    // Beeper (GitHub #730): the duty is the module's; one that does not know BuzzerSetup needs an update.
+    static bool dutyUnknown() { return link().state() == Link::State::On && !link().beeperDutySupported(); }
     PropertyKind kind(unsigned row) const override {
         if (page == Page::Scan) return PropertyKind::Action;
         const auto item = this->item(row);
         if (opens(item) != Page::Main) return PropertyKind::Page; // A group: open also with the module off.
         if (item == Power) return PropertyKind::Action;
+        if (item == BeeperPitch) return PropertyKind::Choice; // Settings of the instrument: also with the module off.
+        if (item == BeeperDuty) return dutyUnknown() ? PropertyKind::Info : PropertyKind::Choice;
         if (link().state() != Link::State::On && item != Utc && item != Zone && item != Local) return PropertyKind::Info;
         switch (item) {
         case Wifi: case Idle: case Zone: return PropertyKind::Choice;
         case TxPower: return link().status().wifiPower ? PropertyKind::Choice : PropertyKind::Info;
         case Development: return link().status().developmentAvailable ? PropertyKind::Toggle : PropertyKind::Info;
         case Tcp: case Ble: return PropertyKind::Toggle;
-        case WirelessSwd: case Networks: case Sync: return PropertyKind::Action;
+        case WirelessSwd: case Networks: case Sync: case BeeperTest: return PropertyKind::Action;
         default: return PropertyKind::Info;
         }
     }
@@ -100,7 +107,8 @@ public:
             T::CompanionWifiSignal, T::CompanionFindNetworks, T::CompanionWifiScpi, T::CompanionBluetooth,
             T::CompanionBleSignal, T::CompanionSleepIdle, T::CompanionSyncTime, T::CompanionTimeZone,
             T::CompanionUtc, T::CompanionLocalTime, T::CompanionNetwork, T::CompanionAddress, T::CompanionApPassword, T::CompanionBlePin,
-            T::CompanionDevelopment, T::CompanionWifiOptions, T::CompanionBluetoothGroup, T::CompanionTime, T::CompanionDevelopmentGroup};
+            T::CompanionDevelopment, T::CompanionWifiOptions, T::CompanionBluetoothGroup, T::CompanionTime, T::CompanionDevelopmentGroup,
+            T::CompanionBeeperGroup, T::CompanionBeeperPitch, T::CompanionBeeperDuty, T::CompanionBeeperTest};
         static_assert(sizeof names / sizeof *names == RowCount);
         if (listed()) {
             const auto item = this->item(row);
@@ -130,6 +138,9 @@ public:
             i18n::copy(out, size, link().waitingForCapture() ? TextId::CompanionWaitingCapture : states[unsigned(link().state()) % 6]);
         } else if (item == Zone) {
             companion::TimeZone::format(link().zone(), out, size);
+        } else if (item == BeeperPitch || item == BeeperDuty) {
+            if (item == BeeperDuty && dutyUnknown()) i18n::copy(out, size, TextId::CompanionUpdateEsp);
+            else PropertyList::value(row, out, size);
         } else if (item == Utc || item == Local) {
             const uint32_t seconds = item == Utc ? link().time(now) : link().localTime(now);
             if (seconds) std::snprintf(out, size, "%02lu:%02lu:%02lu", (unsigned long)(seconds / 3600 % 24),
@@ -166,6 +177,8 @@ public:
         if (!listed()) return 0;
         const auto item = this->item(row);
         if (item == Zone) return companion::TimeZone::Count; // A setting of the instrument: also with the module off.
+        if (item == BeeperPitch) return companion::Beeper::PitchCount;
+        if (item == BeeperDuty) return dutyUnknown() ? 0 : companion::Beeper::DutyCount;
         if (link().state() != Link::State::On) return 0;
         if (item == TxPower) return link().status().wifiPower ? companion::WifiPowerCount : 0;
         if (item == Development) return link().status().developmentAvailable ? 2 : 0;
@@ -175,6 +188,8 @@ public:
         const auto &status = link().status();
         const auto item = this->item(row);
         if (item == Zone) { const unsigned zone = companion::TimeZone::index(link().zone()); return zone < companion::TimeZone::Count ? zone : companion::TimeZone::Utc; }
+        if (item == BeeperPitch) return companion::Beeper::pitchIndex(link().beeperHz());
+        if (item == BeeperDuty) return companion::Beeper::dutyIndex(link().beeperDuty());
         if (item == Wifi) return unsigned(std::find(std::begin(WifiModes), std::end(WifiModes), status.mode) - std::begin(WifiModes));
         if (item == TxPower) return companion::wifiPowerIndex(status.wifiPower);
         if (item == Ble) return bool(status.flags & Flag::Ble);
@@ -188,6 +203,10 @@ public:
         if (item == Zone) {
             if (index < companion::TimeZone::Count) companion::TimeZone::format(companion::TimeZone::Offsets[index], out, size);
             else if (size) out[0] = '\0';
+        } else if (item == BeeperPitch) {
+            std::snprintf(out, size, "%u Hz", unsigned(companion::Beeper::pitchAt(index)));
+        } else if (item == BeeperDuty && index < companion::Beeper::DutyCount) {
+            std::snprintf(out, size, "%u %%", unsigned(companion::Beeper::Duties[index]));
         } else if (item == Wifi) {
             static constexpr TextId modes[] = {TextId::Off, TextId::CompanionStation, TextId::CompanionAccessPoint};
             i18n::copy(out, size, index < std::size(WifiModes) ? modes[unsigned(WifiModes[index]) % 3] : TextId::Count);
@@ -202,6 +221,8 @@ public:
         if (index >= options(row)) return false;
         switch (item(row)) {
         case Zone: link().zone(companion::TimeZone::Offsets[index]); return true; // Saved by companionKeys().
+        case BeeperPitch: link().beeper(companion::Beeper::pitchAt(index), link().beeperDuty()); return true; // Also saved there.
+        case BeeperDuty: link().beeper(link().beeperHz(), companion::Beeper::Duties[index]); return true;
         case Wifi: return link().set(Command::Mode, uint8_t(WifiModes[index]));
         case Idle: return link().set(Command::Idle, companion::IdleMinutes[index]);
         case TxPower: return link().set(Command::WifiPower, companion::WifiPowerLevels[index].quarters);
@@ -222,16 +243,23 @@ public:
 private:
     // Each page's rows in order; Development and its group only where the firmware allows them.
     const Row *rows(Page shown, unsigned &n) const {
-        static constexpr Row main[] = {Power, Wifi, Address, Networks, Network, GroupWifi, GroupBle, GroupTime, Idle, GroupDevelopment};
+        static constexpr Row main[] = {Power, Wifi, Address, Networks, Network, GroupWifi, GroupBle, GroupTime, GroupBeeper, Idle, GroupDevelopment};
         static constexpr Row wifi[] = {WifiSignal, TxPower, Tcp, ApPassword};
         static constexpr Row ble[] = {Ble, BleSignal, Pin};
         static constexpr Row time[] = {Sync, Zone, Local, Utc};
         static constexpr Row development[] = {Development, WirelessSwd};
+        // The pitch is that of the meter's own tones (diode tones, DMM QC check): the ZT703S's.
+#if OPENOSC_BOARD == 703
+        static constexpr Row beeper[] = {BeeperPitch, BeeperDuty, BeeperTest};
+#else
+        static constexpr Row beeper[] = {BeeperDuty, BeeperTest};
+#endif
         switch (shown) {
         case Page::Main: n = std::size(main) - (showDevelopment_ ? 0U : 1U); return main;
         case Page::WifiOptions: n = std::size(wifi); return wifi;
         case Page::Bluetooth: n = std::size(ble); return ble;
         case Page::Time: n = std::size(time); return time;
+        case Page::Beeper: n = std::size(beeper); return beeper;
         case Page::Development: n = showDevelopment_ ? std::size(development) : 0U; return development;
         default: n = 0; return nullptr;
         }
@@ -296,6 +324,14 @@ void ApplicationController::companionKeys(uint32_t keys, uint32_t now) {
         prefs_.utcOffsetQuarters = link.zone();
         changed(now);
     }
+    if (result == Outcome::Changed) { // Beeper (GitHub #730): kept with the settings too.
+        const uint8_t pitch = companion::Beeper::storedPitch(link.beeperHz()), duty = companion::Beeper::storedDuty(link.beeperDuty());
+        if (pitch != prefs_.scope.beeperPitch || duty != prefs_.scope.beeperDuty) {
+            prefs_.scope.beeperPitch = pitch;
+            prefs_.scope.beeperDuty = duty;
+            changed(now);
+        }
+    }
     if (result == Outcome::Changed && menu.item(navigator_.row()) == Menu::Wifi)
         companionRestoreMode_ = 0xFF;
     if (result == Outcome::Back) {
@@ -327,6 +363,7 @@ void ApplicationController::companionKeys(uint32_t keys, uint32_t now) {
                 }
             }
             if (item == Menu::WirelessSwd) accepted = link.request(Command::PrepareSwd);
+            if (item == Menu::BeeperTest) accepted = link.testBeeper(); // Once a changed duty has reached the module.
             if (item == Menu::Networks) {
                 accepted = link.request(Command::Scan);
                 if (accepted) { menu.page = Page::Scan; navigator_.reset(); }

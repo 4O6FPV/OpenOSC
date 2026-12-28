@@ -2076,6 +2076,11 @@
         "plot_filter_period": {
             "full": "CH{channel} ungefiltert: Kerbfilter braucht eine Netzperiode",
             "short": "CH{channel} ungefiltert: Zeit/Div vergrößern"
-        }
+        },
+        "companion_beeper_group": "Summer",
+        "companion_beeper_title": "SUMMER",
+        "companion_beeper_pitch": "Tonhöhe",
+        "companion_beeper_duty": "Tastgrad",
+        "companion_beeper_test": "Testton"
     }
 }

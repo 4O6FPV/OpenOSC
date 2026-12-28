@@ -16,8 +16,12 @@ inline constexpr unsigned NetworkNameOffset = LegacyApPasswordOffset + LegacyApP
 inline constexpr uint8_t Version = 0xC2;
 enum class Command : uint8_t {
     Hello = 1, Sleep, Status, Mode, Scan, Network, Join, Bluetooth, Tcp, Idle, Clock, Exchange, PrepareSwd, EnterSwd,
-    FetchReply, WifiPower, FileExchange, DevelopmentMode, ReleaseLink, Link, Stream, Buzzer, BuzzerHold
+    FetchReply, WifiPower, FileExchange, DevelopmentMode, ReleaseLink, Link, Stream, Buzzer, BuzzerHold, BuzzerSetup
 };
+// BuzzerSetup (GitHub #730): request {duty percent, Beeper::Duties}, reply {result}. The module plays every
+// later tone (and the one playing) with it until it restarts (Beeper::DefaultDuty); the instrument sends it
+// each time the link starts. A module that does not know it answers Failed: the instrument shows the
+// setting as needing a module update, and the tones keep the module's own duty.
 // Link: request {LinkVersion, speed index}, reply {result, LinkVersion, speed index}, at the speed the
 // link runs at. A module that does not know it, or the index, answers Failed (the instrument then asks
 // for a lower one). After its Ok reply the module runs at the agreed speed. It returns to Baud by

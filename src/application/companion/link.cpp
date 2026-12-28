@@ -7,6 +7,7 @@
 #include "openosc/scpi/engine.hpp"
 #include "lvgl.h"
 #include <algorithm>
+#include <iterator>
 #include <new>
 
 namespace openosc::companion {
@@ -165,6 +166,33 @@ bool Link::holdBuzzer(const BuzzerNote *note) {
     writeBuzzerNote(data, *note);
     return request(Command::BuzzerHold, data, sizeof data);
 }
+void Link::beeper(uint16_t hz, uint8_t duty) {
+    hz = Beeper::pitchValid(hz) ? hz : Beeper::DefaultHz;
+    duty = Beeper::duty(duty);
+    if (hz != beeperHz_ || duty != beeperDuty_) ++revision_;
+    beeperHz_ = hz;
+    beeperDuty_ = duty;
+}
+// The duty to the module when it differs from the one it has (a new link: always once, as the module
+// starts at its default), never while another command waits or after the module said it does not know it.
+void Link::queueBeeperDuty() {
+    if (state_ != State::On || queuedCommand_ || !status_.buzzer.available) return;
+    const bool dutyDue = dutySupport_ != DutySupport::No && dutySent_ != beeperDuty_;
+    if (dutyDue) {
+        if (dutyAsked_ != beeperDuty_ && set(Command::BuzzerSetup, beeperDuty_)) dutyAsked_ = beeperDuty_;
+        return; // The test waits for it.
+    }
+    if (!beeperTest_) return;
+    static constexpr BuzzerNote Test[] = {{Beeper::DefaultHz, 300}, {0, 150}, {Beeper::DefaultHz, 90}, {0, 90}, {Beeper::DefaultHz, 90}};
+    BuzzerNote notes[std::size(Test)];
+    for (size_t i = 0; i < std::size(Test); ++i) notes[i] = scaled(Test[i]);
+    if (playBuzzer(notes, std::size(notes))) beeperTest_ = false;
+}
+bool Link::testBeeper() {
+    if (!buzzerStatus().available) return false;
+    beeperTest_ = true;
+    return true;
+}
 uint32_t Link::time(uint32_t now) const { return utc_ ? utc_ + uint32_t(now - utcAt_) / 1000 : 0; }
 
 void Link::launch(Command command, const uint8_t *data, unsigned size, uint32_t now, bool autoClock) {
@@ -278,6 +306,14 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
         speed_ = uart_.baud() != Baud ? Speed::Fast : Speed::Refused;
         return;
     }
+    if (frame.command == Command::BuzzerSetup) { // Failed from a module before it: no notice, the setting says so.
+        const bool ok = frame.data[0] == uint8_t(Result::Ok);
+        if (ok) dutySent_ = dutyAsked_;
+        if (dutySupport_ != (ok ? DutySupport::Yes : DutySupport::No)) ++revision_;
+        dutySupport_ = ok ? DutySupport::Yes : DutySupport::No;
+        dutyAsked_ = 0;
+        return;
+    }
     if (frame.data[0] != uint8_t(Result::Ok)) {
         if (autoClock) return;
         if (frame.command == Command::Network || frame.command == Command::Scan) loadingNetworks_ = false;
@@ -334,6 +370,7 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
         if (frame.command == Command::Status) buzzerAwaitingStatus_ = false;
         if (frame.command == Command::Hello && state_ == State::Starting) {
             state_ = State::On; notice_ = TextId::Count; ++revision_;
+            dutySent_ = dutyAsked_ = 0; dutySupport_ = DutySupport::Unknown; // Maybe another module, or updated.
         }
         if (loadingNetworks_ && !(status_.flags & Flag::Scanning) && networkCount_ >= status_.networks) {
             loadingNetworks_ = false; ++revision_;
@@ -579,6 +616,7 @@ void Link::retime(uint32_t timerHz) {
 #endif
 
 void Link::poll(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engine &engine) {
+    queueBeeperDuty();
     pollWire(now, busWindow, usb, engine);
     // The parser can start a capture and revoke a transfer just armed. Keep it after the UART.
     if (state_ == State::On) serviceStream(now, usb, engine);

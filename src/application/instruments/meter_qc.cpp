@@ -24,8 +24,14 @@ constexpr const char *WorkPath = "/openosc/LOGS/QCWORK.TMP";
 constexpr uint32_t SaveDelayMs = 1000, MaximumLogRows = QcFileBrowser::MaxViewRows - 1; // Saved before a file gets too long to browse.
 #if defined(__arm__) && OPENOSC_BOARD == 703
 using Note = companion::BuzzerNote;
+// Written for Beeper::DefaultHz, played at Settings > Wireless Module > Beeper's pitch (FAIL as far below).
 constexpr Note PassNotes[] = {{2700, 120}};
 constexpr Note FailNotes[] = {{1400, 300}, {0, 80}, {1400, 300}};
+template <size_t N> void beep(companion::Link &link, const Note (&notes)[N]) {
+    Note out[N];
+    for (size_t i = 0; i < N; ++i) out[i] = link.scaled(notes[i]);
+    link.playBuzzer(out, N, true);
+}
 #endif
 } // namespace
 
@@ -328,8 +334,8 @@ void ApplicationController::serviceMeterQc(uint32_t now) {
 #if defined(__arm__) && OPENOSC_BOARD == 703
             auto &link = companion::link();
             if (qc_.beep && link.buzzerStatus().available) {
-                if (pass) link.playBuzzer(PassNotes, std::size(PassNotes), true);
-                else link.playBuzzer(FailNotes, std::size(FailNotes), true);
+                if (pass) beep(link, PassNotes);
+                else beep(link, FailNotes);
             }
 #endif
             dataRefresh_ = true;

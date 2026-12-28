@@ -185,7 +185,7 @@ public:
                 }
                 if (frame.command == Command::Hello && (frame.size != 4 || std::memcmp(frame.data, "OSC1", 4))) continue;
                 if (!linked) {
-                    if (frame.command == Command::Buzzer || frame.command == Command::BuzzerHold) continue;
+                    if (frame.command == Command::Buzzer || frame.command == Command::BuzzerHold || frame.command == Command::BuzzerSetup) continue;
                     if ((!initialized || developmentBoot) && frame.command != Command::Hello) continue;
                     if ((!initialized && !network_.initialize()) ||
                         uart_set_pin(Uart, Transmit, Receive, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) != ESP_OK)
@@ -492,6 +492,7 @@ private:
         case Command::WifiPower: ok = r.size == 1 && network_.setWifiPower(r.data[0]); break;
         case Command::Buzzer: ok = !portal_.updating() && buzzer_.play(r.data, r.size, now); break;
         case Command::BuzzerHold: ok = !portal_.updating() && buzzer_.hold(r.data, r.size, now); break;
+        case Command::BuzzerSetup: ok = buzzer_.setup(r.data, r.size); break;
         case Command::Clock:
             put32(reply_.data + 1, Network::utc()); reply_.size = 5; break;
         case Command::FileExchange: files_.exchange(r, reply_); break;

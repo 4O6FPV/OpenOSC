@@ -9,13 +9,19 @@ namespace openosc {
 namespace {
 using Tone = dmm::DiodeTones::Tone;
 using Note = companion::BuzzerNote;
-constexpr uint16_t Pitch = 2700;
+constexpr uint16_t Pitch = companion::Beeper::DefaultHz; // Played at Settings > Wireless Module > Beeper's pitch (Link::scaled).
 constexpr Note ShortHold{Pitch, 1200};
 constexpr uint32_t HoldRefreshMs = 300;
 static_assert(HoldRefreshMs < ShortHold.durationMs);
 constexpr Note ShortNotes[] = {{Pitch, 400}};
 constexpr Note JunctionNotes[] = {{Pitch, 120}};
 constexpr Note SchottkyNotes[] = {{Pitch, 90}, {0, 90}, {Pitch, 90}};
+// `notes` at the chosen pitch (Settings > Wireless Module > Beeper).
+template <size_t N> bool play(companion::Link &link, const Note (&notes)[N]) {
+    Note out[N];
+    for (size_t i = 0; i < N; ++i) out[i] = link.scaled(notes[i]);
+    return link.playBuzzer(out, N, false);
+}
 } // namespace
 #endif
 bool ApplicationController::diodeTonesSilent() const {
@@ -42,7 +48,8 @@ void ApplicationController::serviceDiodeTones(uint32_t now) {
         tone = diodeTones_.update(meter.live(), applicable);
     }
     if (buzzer.holdAvailable && diodeTones_.shorting()) {
-        if ((!diodeHoldQueued_ || uint32_t(now - diodeHoldAt_) >= HoldRefreshMs) && link.holdBuzzer(&ShortHold)) {
+        const Note hold = link.scaled(ShortHold);
+        if ((!diodeHoldQueued_ || uint32_t(now - diodeHoldAt_) >= HoldRefreshMs) && link.holdBuzzer(&hold)) {
             diodeHoldQueued_ = true;
             diodeHoldAt_ = now;
             diodeTones_.played();
@@ -55,9 +62,9 @@ void ApplicationController::serviceDiodeTones(uint32_t now) {
     }
     bool queued;
     switch (tone) {
-    case Tone::Short: queued = link.playBuzzer(ShortNotes, std::size(ShortNotes), false); break;
-    case Tone::Junction: queued = link.playBuzzer(JunctionNotes, std::size(JunctionNotes), false); break;
-    case Tone::Schottky: queued = link.playBuzzer(SchottkyNotes, std::size(SchottkyNotes), false); break;
+    case Tone::Short: queued = play(link, ShortNotes); break;
+    case Tone::Junction: queued = play(link, JunctionNotes); break;
+    case Tone::Schottky: queued = play(link, SchottkyNotes); break;
     default: return;
     }
     if (queued) diodeTones_.played();

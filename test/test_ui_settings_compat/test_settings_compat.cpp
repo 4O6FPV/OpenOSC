@@ -261,8 +261,33 @@ void test_math_settings_round_trip() {
     }
 }
 
+// Settings > Wireless Module > Beeper (GitHub #730): written under companion only away from the defaults,
+// read back, and a value not offered keeps the default.
+void test_beeper_round_trip() {
+    Preferences prefs = changed();
+    const auto plain = encode(prefs);
+    TEST_ASSERT_TRUE(plain.find("beeper_") == std::string::npos);
+    prefs.scope.beeperPitch = 24;
+    prefs.scope.beeperDuty = 40;
+    const auto json = encode(prefs);
+    const auto at = json.find("\"companion\"");
+    TEST_ASSERT_TRUE(at != std::string::npos);
+    TEST_ASSERT_TRUE(json.find("\"beeper_hz\"", at) != std::string::npos);
+    TEST_ASSERT_TRUE(json.find("\"beeper_duty\"", at) != std::string::npos);
+    const auto read = parse(json);
+    assertKept(read);
+    TEST_ASSERT_EQUAL_UINT8(24, read.scope.beeperPitch);
+    TEST_ASSERT_EQUAL_UINT8(40, read.scope.beeperDuty);
+    const auto sep = json.find("\"beeper_hz\": ") != std::string::npos ? std::string(": ") : std::string(":");
+    const auto odd = parse(replaced(replaced(json, "\"beeper_hz\"" + sep + "2400", "\"beeper_hz\"" + sep + "2450"),
+                                    "\"beeper_duty\"" + sep + "40", "\"beeper_duty\"" + sep + "99"));
+    TEST_ASSERT_EQUAL_UINT8(0, odd.scope.beeperPitch);
+    TEST_ASSERT_EQUAL_UINT8(0, odd.scope.beeperDuty);
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_beeper_round_trip);
     RUN_TEST(test_unknown_base_function_is_rejected);
     RUN_TEST(test_stale_extension_cannot_override_the_base_function);
     RUN_TEST(test_current_loop_is_written_for_older_builds);

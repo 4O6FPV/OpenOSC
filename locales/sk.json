@@ -2170,6 +2170,11 @@
         "plot_filter_period": {
             "full": "CH{channel} bez filtra: zádržný filter vyžaduje jednu periódu siete",
             "short": "CH{channel} bez filtra: predĺžte čas/dielik"
-        }
+        },
+        "companion_beeper_group": "Bzučiak",
+        "companion_beeper_title": "BZUČIAK",
+        "companion_beeper_pitch": "Výška tónu",
+        "companion_beeper_duty": "Strieda",
+        "companion_beeper_test": "Skúšobný tón"
     }
 }

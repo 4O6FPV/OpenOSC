@@ -2731,6 +2731,26 @@
             "full": "CH{channel} unfiltered: notch needs one mains period",
             "short": "CH{channel} unfiltered: lengthen the time/div",
             "note": "On the plot: channel {channel}'s trace is unfiltered, as its notch needs one mains period on screen"
+        },
+        "companion_beeper_group": {
+            "full": "Beeper",
+            "note": "Wireless Module group row: the buzzer the module drives (pitch, duty, test), GitHub #730"
+        },
+        "companion_beeper_title": {
+            "full": "BEEPER",
+            "note": "Wireless Module page title: the buzzer settings (upper case like the other titles)"
+        },
+        "companion_beeper_pitch": {
+            "full": "Tone pitch",
+            "note": "Beeper row: the frequency of the meter's own tones (diode tones, DMM QC check beeps), in Hz"
+        },
+        "companion_beeper_duty": {
+            "full": "Duty",
+            "note": "Beeper row: the share of each period the module drives the buzzer (duty cycle, percent); more is often louder"
+        },
+        "companion_beeper_test": {
+            "full": "Test beep",
+            "note": "Beeper row (action): plays a test pattern with the pitch and duty shown, to find the loudest by ear"
         }
     }
 }

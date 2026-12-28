@@ -29,7 +29,7 @@ BAT stays connected when the instrument is off. OpenOSC 0.24.7 or later asks the
 
 Use 3.3 V logic. Connect the SuperMini's 3V3 pin directly to the instrument's VDD pad and connect their grounds. Switching off the instrument cuts power to the SuperMini.
 
-On both SuperMini targets, **GPIO1** provides an active-high 3.3 V PWM signal for an optional buzzer driver. Connect it to a suitable driver input, such as the optocoupler input used for the ZT706S bench. The instrument sends notes and rests over the same GPIO link. [Wireless buzzer commands](../../docs/SCPI_DESKTOP.md#wireless-module-commands)
+On both SuperMini targets, **GPIO1** provides an active-high 3.3 V PWM signal for an optional buzzer driver. Connect it to a suitable driver input, such as the optocoupler input used for the ZT706S bench. The instrument sends notes and rests over the same GPIO link. The PWM runs at 25 % duty by default; **Settings → Wireless Module → Beeper → Duty** sets 10 to 50 % (the instrument sends it each time the link starts), and **Tone pitch** sets the frequency of the instrument's own tones (diode tones, DMM QC check). A higher duty is often louder through an optocoupler; **Test beep** plays a pattern to compare by ear. Duty needs this module firmware or later: an older module shows *Update ESP*. [Wireless buzzer commands](../../docs/SCPI_DESKTOP.md#wireless-module-commands)
 
 On ZT703S, **Measurement → Alerts → Diode tones** signals a short with a steady tone up to 0.100 V. It gives two beeps from 0.101 to 0.449 V and one from 0.450 to 0.900 V. These forward-voltage bands are approximate. The steady tone requires module firmware that supports holding it, and the module stops it if the instrument stops renewing it.
 

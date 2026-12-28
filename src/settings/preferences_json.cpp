@@ -4,6 +4,7 @@
 #include "openosc/settings/json_workspace.hpp"
 #include "openosc/settings/instrument_json.hpp"
 #include "openosc/acquisition/timebases.hpp"
+#include "openosc/companion/beeper.hpp"
 #include "openosc/generator/awg_filename.hpp"
 #include <ArduinoJson.h>
 #include <cstring>
@@ -31,6 +32,7 @@ static_assert(sizeof usbControllers / sizeof *usbControllers == Preferences::Usb
 // companion.wifi_mode (Preferences::companionWifiMode()): the protocol::Mode index {Off, Station,
 // AccessPoint}; absent in older files: off.
 constexpr const char *companionWifiModes[] = {"off","station","access_point"};
+using BeeperSettings = companion::Beeper; // Not `companion::`: the JSON object of that name hides it.
 template<class T> bool number(JsonObjectConst object, const char *key, T &value) {
     if (!object.containsKey(key))
         return true;
@@ -208,6 +210,9 @@ bool PreferencesJson::parse(const char *input, size_t bytes, Preferences &output
             while (index < 3 && std::strcmp(name, companionWifiModes[index])) ++index;
             if (index < 3) candidate.setCompanionWifiMode(uint8_t(index)); // Unknown: off.
         }
+        // Settings > Wireless Module > Beeper (GitHub #730): a value this firmware does not offer keeps the default.
+        if (companion["beeper_hz"].is<unsigned>()) candidate.scope.beeperPitch = BeeperSettings::storedPitch(uint16_t(companion["beeper_hz"].as<unsigned>()));
+        if (companion["beeper_duty"].is<unsigned>()) candidate.scope.beeperDuty = BeeperSettings::storedDuty(uint8_t(companion["beeper_duty"].as<unsigned>()));
     }
     const auto timing = root["scope"].as<JsonObjectConst>();
     if (timing.containsKey("timebase_ns")) {
@@ -370,11 +375,15 @@ size_t PreferencesJson::encode(const Preferences &values, char *output, size_t c
     if (!values.legacyIdentity) document["usb"]["legacy_identity"] = false;
     // companion: Wireless Module retention. Written only when it differs from the defaults (power off,
     // mode off, none fitted), so default settings and older files stay unchanged.
-    if (values.companionState) {
+    const uint8_t beeperPitch = BeeperSettings::storedPitch(BeeperSettings::pitch(values.scope.beeperPitch));
+    const uint8_t beeperDuty = BeeperSettings::storedDuty(BeeperSettings::duty(values.scope.beeperDuty));
+    if (values.companionState || beeperPitch || beeperDuty) {
         auto companion = document.createNestedObject("companion");
         if (values.companionPower()) companion["power"] = true;
         if (values.companionWifiMode()) companion["wifi_mode"] = companionWifiModes[values.companionWifiMode()];
         if (values.companionInstalled()) companion["installed"] = true;
+        if (beeperPitch) companion["beeper_hz"] = BeeperSettings::pitch(beeperPitch);
+        if (beeperDuty) companion["beeper_duty"] = beeperDuty;
     }
     document["scope"]["timebase_ns"] = values.timebaseNs;
     auto channels = document["scope"].createNestedArray("millivolts_per_division");

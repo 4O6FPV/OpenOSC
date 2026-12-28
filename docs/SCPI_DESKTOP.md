@@ -383,7 +383,7 @@ retries, aborted SCPI sessions, requests missing from the module's reply cache,
 streams saved for retry after a rate change, and confirmations requested at 500 kbaud before replay.
 Counters accumulate since the instrument started.
 
-`SYST:WIRE:BUZZ <frequency_hz>,<duration_ms>[,<frequency_hz>,<duration_ms>...]` queues a melody on GPIO1 of a supported Wireless Module. An active link is required. Each melody contains up to 16 notes or rests. Frequencies are integers from 100 to 8000 Hz, with `0` for a rest. Durations are integers from 10 to 5000 ms. A new melody replaces the current one, and `SYST:WIRE:BUZZ:STOP` stops it.
+`SYST:WIRE:BUZZ <frequency_hz>,<duration_ms>[,<frequency_hz>,<duration_ms>...]` queues a melody on GPIO1 of a supported Wireless Module. An active link is required. Each melody contains up to 16 notes or rests. Frequencies are integers from 100 to 8000 Hz, with `0` for a rest. Durations are integers from 10 to 5000 ms. A new melody replaces the current one, and `SYST:WIRE:BUZZ:STOP` stops it. The module plays it with the duty of **Settings → Wireless Module → Beeper → Duty** (25 % by default); the frequencies are played as given (Tone pitch applies only to the instrument's own tones).
 
 `SYST:WIRE:BUZZ?` returns `available,playing` as two `0` or `1` values from the latest link status. A rest and a held diode-test tone both count as playback. Automatic playback can resume after `SYST:WIRE:BUZZ:STOP` while the probes stay shorted. The instrument returns `0,0` when the link is off or the module firmware lacks buzzer support.
 

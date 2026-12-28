@@ -2009,6 +2009,11 @@
         "plot_filter_period": {
             "full": "CH{channel} ongefilterd: notch vraagt één netperiode",
             "short": "CH{channel} ongefilterd: verhoog tijd/div"
-        }
+        },
+        "companion_beeper_group": "Zoemer",
+        "companion_beeper_title": "ZOEMER",
+        "companion_beeper_pitch": "Toonhoogte",
+        "companion_beeper_duty": "Duty cycle",
+        "companion_beeper_test": "Testpiep"
     }
 }
