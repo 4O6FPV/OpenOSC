@@ -21,14 +21,11 @@ struct BarReading {
     // Position within the scale. Temperature counts are measured from its signed lower bound.
     float fraction() const { return float(std::abs(counts)) / float(scale.fullScale); }
     // The decimals the dial numbers this scale with (AnalogDial::scale; 255: unknown): fixed for the
-    // temperature and the diode, else the reading's layout; an OL, which may omit it (ZT703S, 25 MOhm),
-    // takes its range's (a current clamp's reading has its own already).
+    // temperature and the diode, else the reading's layout.
     unsigned decimals(const Result &result) const {
         if (temperature) return TemperatureAxis::Decimals;
         if (loopPercent) return CurrentLoopDecimals;
         if (scale == DiodeScale) return DiodeDecimals;
-        if (result.primary.status == DataStatus::Overload && !result.clamp.active())
-            if (const auto *range = Ranges::current(result)) return range->decimals;
         return result.primary.valid() ? Resolution::decimals(result) : result.decimals;
     }
     // The unit of those numbers: the diode's are volts, also before a packet carries its unit.
@@ -39,10 +36,11 @@ struct BarReading {
 
     // The scale of a reading in its range (GitHub #141): scaleFor's counts, or, where the reading's range
     // ends before them (Ranges' manual full scale: 1000 V DC, 750 V AC and 10 A on both boards, the
-    // ZT703S's 250 MOhm), that range's own end in five labelled divisions, a minor tick every fifth of
-    // one where whole. The dial's numbers and needle and the bar's numbers and fill all use it, so the
-    // full deflection is the selected range's maximum. Capacitance keeps its nominal 10000 counts: its
-    // ranges end at 9999 (9.999 nF), the largest reading, 0.9999 of the nominal full scale (10 nF).
+    // ZT703S's 25 and 250 MOhm, 2500 counts), that range's own end in five labelled divisions, a minor
+    // tick every fifth of one where whole. The dial's numbers and needle and the bar's numbers and fill
+    // all use it, so the full deflection is the selected range's maximum. Capacitance keeps its nominal
+    // 10000 counts: its ranges end at 9999 (9.999 nF), the largest reading, 0.9999 of the nominal full
+    // scale (10 nF).
     static CountScale rangeScale(const Result &result) {
         const auto scale = scaleFor(result);
         const auto *range = scale == BoardScale ? Ranges::current(result) : nullptr;

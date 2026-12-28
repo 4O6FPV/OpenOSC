@@ -9,7 +9,7 @@ using namespace openosc;
 using namespace openosc::dmm;
 
 namespace {
-// A ZT703S overload packet in the 25.000 MOhm range, captured on the instrument (src/measurement/dmm/ranges.cpp).
+// A ZT703S overload packet in the 25 MOhm range, captured on the instrument (src/measurement/dmm/ranges.cpp).
 constexpr uint8_t Overload25MOhm[Packet::Bytes] = {0xff, 0x00, 0x10, 0x61, 0xeb, 0x00, 0x00, 0x00, 0x00,
                                                    0x00, 0x00, 0x00, 0xfe, 0xff, 0xff, 0x0e, 0x50, 0xba};
 
@@ -103,7 +103,7 @@ void test_decode_captured_overload() {
     unsigned index = 99;
     if constexpr (board::Current::Features.dmmCounts == board::DmmCounts::Counts25000) {
         TEST_ASSERT_NOT_NULL(Ranges::current(r, &index));
-        TEST_ASSERT_EQUAL_UINT(5, index); // 25 MOhm, by the ZT703S overload alias.
+        TEST_ASSERT_EQUAL_UINT(5, index); // 25 MOhm: two decimals on the ZT703S.
     } else {
         TEST_ASSERT_NULL(Ranges::current(r, &index));
     }

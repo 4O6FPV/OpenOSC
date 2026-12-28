@@ -5,7 +5,7 @@
 namespace openosc::dmm {
 struct RangeInfo {
     const char *unit;
-    unsigned decimals;
+    unsigned decimals; // Of the packets in this range, OL too: with the unit, what names it.
     double maximumSi;
 };
 class Ranges {

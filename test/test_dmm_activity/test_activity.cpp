@@ -65,7 +65,7 @@ Result rangeless(Kind kind, bool overload) {
 // Probes open in Ohm (OL), then on a resistor: the issue's report.
 void test_resistor_after_ol_counts() {
     ActivityDetector detector;
-    const unsigned top = rangeCount(Function::Resistance) - 2; // ZT703S: not its 25 MOhm OL alias range.
+    const unsigned top = rangeCount(Function::Resistance) - 2; // ZT703S: 25 MOhm.
     TEST_ASSERT_FALSE(detector.observe(ohmsOverload(top), true)); // The baseline.
     TEST_ASSERT_TRUE(detector.armed());
     TEST_ASSERT_FALSE(detector.observe(ohmsOverload(top), true));

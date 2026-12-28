@@ -8,6 +8,9 @@ namespace {
 // (25000 counts), ZT-706S pp. 32-34 (66000 counts; its 6.6000 V row belongs to AC V, the row that
 // AC V's accuracy is centred on, as DC V's). They describe the reported range; they are not
 // calibration gains. Neither manual lists a uA range, nor ranges for diode and continuity.
+// The decimals are those of the controller's packets, which tell the ranges apart. They are the manual's
+// but in the ZT703S's 25 MOhm range: the manual prints 25.000, the packets have two decimals, in a value
+// ("1.00" on 1 MOhm, GitHub #773) as in OL (ff001061eb00000000000000feffff0e50ba, captured).
 struct Table { const RangeInfo *values; unsigned count; };
 template<size_t N> constexpr Table table(const RangeInfo (&values)[N]) { return {values, N}; }
 constexpr RangeInfo capacitance[] = {{"nF",3,9.999e-9},{"nF",2,99.99e-9},{"nF",1,999.9e-9}, // Both manuals.
@@ -19,7 +22,7 @@ constexpr RangeInfo millivolts[] = {{"mV",3,.025},{"mV",2,.25}};
 constexpr RangeInfo amps[] = {{"A",4,2.5},{"A",3,10}};
 constexpr RangeInfo milliamps[] = {{"mA",3,.025},{"mA",2,.25}};
 constexpr RangeInfo resistance[] = {{"Ohm",2,250},{"kOhm",4,2500},{"kOhm",3,25000},{"kOhm",2,250000},
-    {"MOhm",4,2500000},{"MOhm",3,25000000},{"MOhm",1,250000000}};
+    {"MOhm",4,2500000},{"MOhm",2,25000000},{"MOhm",1,250000000}};
 }
 namespace zt706s {
 constexpr RangeInfo voltsDc[] = {{"V",4,6.6},{"V",3,66},{"V",2,660},{"V",1,1000}};
@@ -30,23 +33,11 @@ constexpr RangeInfo milliamps[] = {{"mA",3,.066},{"mA",2,.66}};
 constexpr RangeInfo resistance[] = {{"Ohm",2,660},{"kOhm",4,6600},{"kOhm",3,66000},{"kOhm",2,660000},
     {"MOhm",4,6600000},{"MOhm",3,66000000}};
 }
-// An overload display that does not carry its range's decimals: the controller's own OL packet,
-// captured on the instrument, recognised as that range only while it is an overload.
-struct OverloadAlias { Function function; const char *unit; unsigned decimals, index; };
-// ZT703S: in the 25.000 MOhm range (index 5) the OL packet places the point as two decimals
-// (ff001061eb00000000000000feffff0e50ba; HIL 2026-11-15, build/reviews/quality-completion/
-// dmm-range-keys-entry.json). The other six resistance ranges' OL packets carry their own decimals.
-// No numeric reading in that range has been captured, so a non-OL MOhm/2 stays unrecognised.
-constexpr OverloadAlias zt703sOverload[] = {{Function::Resistance, "MOhm", 2, 5}};
-struct Model {
-    Table voltsDc, voltsAc, millivolts, amps, milliamps, resistance;
-    const OverloadAlias *overload; unsigned overloads;
-};
+struct Model { Table voltsDc, voltsAc, millivolts, amps, milliamps, resistance; };
 constexpr Model Zt703s{table(zt703s::voltsDc), table(zt703s::voltsAc), table(zt703s::millivolts),
-                       table(zt703s::amps), table(zt703s::milliamps), table(zt703s::resistance),
-                       zt703sOverload, sizeof zt703sOverload / sizeof *zt703sOverload};
+                       table(zt703s::amps), table(zt703s::milliamps), table(zt703s::resistance)};
 constexpr Model Zt706s{table(zt706s::voltsDc), table(zt706s::voltsAc), table(zt706s::millivolts),
-                       table(zt706s::amps), table(zt706s::milliamps), table(zt706s::resistance), nullptr, 0};
+                       table(zt706s::amps), table(zt706s::milliamps), table(zt706s::resistance)};
 const Model &model(board::DmmCounts counts) { return counts == board::DmmCounts::Counts66000 ? Zt706s : Zt703s; }
 Table of(const Model &m, Function f) {
     switch (f) {
@@ -83,16 +74,6 @@ const RangeInfo *Ranges::current(const Result &result, unsigned *index) {
             if (index) *index = i;
             return ranges + i;
         }
-    if (result.primary.status != DataStatus::Overload) return nullptr;
-    const auto &m = model(board::Current::Features.dmmCounts);
-    for (unsigned i = 0; i < m.overloads; ++i) {
-        const auto &alias = m.overload[i];
-        if (alias.function == Functions::identify(result) && alias.decimals == decimals && alias.index < count &&
-            !std::strcmp(result.unit, alias.unit)) {
-            if (index) *index = alias.index;
-            return ranges + alias.index;
-        }
-    }
     return nullptr;
 }
 double Ranges::fullScale(const Result &result, unsigned *index) {
