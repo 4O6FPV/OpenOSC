@@ -10,6 +10,7 @@
 #include "openosc/decode/protocols/crsf.hpp"
 #include "openosc/decode/protocols/dcf77.hpp"
 #include "openosc/decode/protocols/sdi12.hpp"
+#include "openosc/decode/protocols/midi.hpp"
 #include "openosc/decode/protocols/dshot.hpp"
 #include "openosc/decode/protocols/ws2812.hpp"
 #include "openosc/decode/protocols/ir.hpp"
@@ -101,6 +102,10 @@ const char *kindName(uint8_t kind) {
     case Sdi12Response: return "sdi12_response";
     case Sdi12Break: return "sdi12_break";
     case Sdi12Fragment: return "sdi12_fragment";
+    case MidiMessage: return "midi_message";
+    case MidiRealtime: return "midi_realtime";
+    case MidiSysex: return "midi_sysex";
+    case MidiFragment: return "midi_fragment";
     case SwdFrame: return "swd_frame";
     case SwdFragment: return "swd_fragment";
     case CjtagScan: return "cjtag_scan";
@@ -474,6 +479,7 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
         else if (e.kind == MavlinkFrame) hex(MavlinkDecoder::messageId(e), MavlinkDecoder::v2(e) ? 6 : 2); // The message ID.
         else if (e.kind == CrsfFrame) hex(CrsfDecoder::type(e), 2); // The frame type.
         else if (sdi12Message(e)) hex(uint8_t(Sdi12Decoder::address(e)), 2); // The address character.
+        else if (e.kind == MidiMessage || e.kind == MidiRealtime || e.kind == MidiSysex) hex(MidiDecoder::status(e), 2); // The status.
         else if (e.kind == DshotFrame) hex(DshotDecoder::throttle(e), 3); // The throttle value.
         else if (e.kind == DshotTelemetry) hex(DshotDecoder::value12(e), 3); // The 12-bit reply value.
         else if (e.kind == Ws2812Pixel) hex(Ws2812Decoder::led(e), 4); // The LED number.
@@ -496,6 +502,7 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
         else if (e.kind == MavlinkFrame) integer(MavlinkDecoder::v2(e) ? 24 : 8);
         else if (e.kind == CrsfFrame) integer(8);
         else if (sdi12Message(e)) integer(7);
+        else if (e.kind == MidiMessage || e.kind == MidiRealtime || e.kind == MidiSysex) integer(8);
         else if (e.kind == DshotFrame) integer(11);
         else if (e.kind == DshotTelemetry) integer(12);
         else if (e.kind == Ws2812Pixel) integer(16);

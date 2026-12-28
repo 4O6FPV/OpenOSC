@@ -12,6 +12,7 @@
 #include "openosc/ui/components/recorder_view.hpp"
 #include "openosc/ui/editors/meter_qc_properties.hpp"
 #include "openosc/ui/format/qc_statistics_view.hpp"
+#include "openosc/decode/protocols/midi.hpp"
 #include "openosc/decode/protocols/types.hpp"
 #include "openosc/decode/result.hpp"
 #include "openosc/decode/table_history.hpp"
@@ -1759,6 +1760,10 @@ int main(int argc, char **argv) {
         panel("decoder-i3c", ui::DecoderProperties(i3cPanel));
         panel("decoder-i3c-options", ui::DecoderProperties(i3cPanel, DecoderPage::Protocol));
         panel("decoder-i3c-thresholds", ui::DecoderProperties(i3cPanel, DecoderPage::Thresholds));
+        auto midiPanel = uartPanel;
+        midiPanel.protocol = decoding::Protocol::Midi;
+        panel("decoder-midi", ui::DecoderProperties(midiPanel));
+        panel("decoder-midi-options", ui::DecoderProperties(midiPanel, DecoderPage::Protocol));
         panel("decoder-uart", ui::DecoderProperties(uartPanel));
         panel("decoder-uart-options", ui::DecoderProperties(uartPanel, DecoderPage::Protocol));
         panel("decoder-thresholds", ui::DecoderProperties(uartPanel, DecoderPage::Thresholds));
@@ -1777,6 +1782,43 @@ int main(int argc, char **argv) {
         view.decoderResults(table, "DONE 8 ev", nullptr);
         shot(display);
         view.decoder(false, decoding::View::Table);
+        { // MIDI in the Table: a synthetic 31250 Bd line at 1 MS/s decoded by MidiDecoder.
+            std::vector<uint8_t> line(640, 1);
+            const auto put = [&](uint8_t v) {
+                line.insert(line.end(), 32, 0);
+                for (unsigned b = 0; b < 8; ++b) line.insert(line.end(), 32, uint8_t(v >> b & 1));
+                line.insert(line.end(), 32 + 64, 1);
+            };
+            for (uint8_t v : {0xB0, 7, 100, 0xC0, 5, 0x90, 60, 100, 0xF8, 64, 90, 67, 80, 0xE0, 0, 0x48,
+                              0x80, 60, 64, 0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7, 0xFA})
+                put(uint8_t(v));
+            line.insert(line.end(), 640, 1);
+            auto midiSets = std::make_unique<decoding::ResultSets>();
+            auto &set = midiSets->building();
+            set.reset({}, 1, decoding::Protocol::Midi);
+            set.samplesPerSecond = {1000000, 1}; set.samples = set.processed = uint32_t(line.size());
+            set.status = decoding::DecodeStatus::Done;
+            decoding::protocols::MidiDecoder midi;
+            midi.configure({}, set.samplesPerSecond);
+            midi.start(set, 1);
+            std::vector<decoding::Transition> edges;
+            for (uint32_t i = 1; i < line.size(); ++i) if (line[i] != line[i - 1]) edges.push_back({i, line[i], 0});
+            midi.feed(edges.data(), unsigned(edges.size()), set);
+            midi.finish(uint32_t(line.size()), set);
+            midiSets->publish();
+            fresh();
+            begin("decoder-midi-table");
+            view.measurement(state);
+            view.decoder(true, decoding::View::Table);
+            ui::DecodeTable::Content midiTable;
+            midiTable.set = midiSets->published(); midiTable.sets = midiSets.get(); midiTable.revision = midiSets->revision();
+            midiTable.selected = 2;
+            char status[24];
+            std::snprintf(status, sizeof status, "DONE %u ev", midiTable.set->count());
+            view.decoderResults(midiTable, status, nullptr);
+            shot(display);
+            view.decoder(false, decoding::View::Table);
+        }
         // The DMM: digital, then the analog dial.
         fresh();
         begin("dmm");

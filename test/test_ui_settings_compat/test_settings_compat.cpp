@@ -232,6 +232,23 @@ void test_two_line_decoder_round_trip() {
     }
 }
 
+// MIDI keeps its key, channel and Idle level (the shared UART polarity) after a restart.
+void test_midi_decoder_round_trip() {
+    Preferences prefs = changed();
+    auto &decoder = prefs.scope.decoder;
+    decoder.protocol = decoding::Protocol::Midi;
+    decoder.enabled = 1;
+    decoder.channel = 1;
+    decoder.uart.inverted = 1;
+    const std::string json = encode(prefs);
+    TEST_ASSERT_TRUE_MESSAGE(json.find("\"midi\"") != std::string::npos, json.c_str());
+    const Preferences read = parse(json);
+    TEST_ASSERT_EQUAL_UINT(unsigned(decoding::Protocol::Midi), unsigned(read.scope.decoder.protocol));
+    TEST_ASSERT_EQUAL_UINT(1, read.scope.decoder.channel);
+    TEST_ASSERT_EQUAL_UINT(1, read.scope.decoder.uart.inverted); // The shared UART polarity.
+    assertKept(read);
+}
+
 void test_math_settings_round_trip() {
     StaticJsonDocument<16384> doc;
     for (unsigned op = 0; op < unsigned(plot::Math::Count); ++op) {
@@ -302,6 +319,7 @@ int main() {
     RUN_TEST(test_long_backlight_timeout_through_setting_paths);
     RUN_TEST(test_wrong_type_still_refuses_the_file);
     RUN_TEST(test_two_line_decoder_round_trip);
+    RUN_TEST(test_midi_decoder_round_trip);
     RUN_TEST(test_math_settings_round_trip);
     return UNITY_END();
 }

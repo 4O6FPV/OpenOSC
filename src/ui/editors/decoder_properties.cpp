@@ -84,6 +84,7 @@ const char *lineRole(Protocol p, bool first, const decoding::Settings &s) { // T
     case Protocol::Dshot: return "SIG";
     case Protocol::Dcf77: return "DCF";
     case Protocol::Sdi12: return "DATA";
+    case Protocol::Midi: return "MIDI";
     case Protocol::Swd: return (s.channel == 0) == first ? "SWCLK" : "SWDIO";
     case Protocol::Cjtag: return (s.channel == 0) == first ? "TCKC" : "TMSC";
     case Protocol::Mdio: return (s.channel == 0) == first ? "MDC" : "MDIO";
@@ -144,6 +145,7 @@ void DecoderProperties::protocolRows() {
         for (R r : {R::Line, R::Dcf77Mode, R::IdleLevel}) add(r);
         break; // Baseband or 77.5 kHz AM envelope; idle high (active-low) or idle low (active-high).
     case Protocol::Sdi12: for (R r : {R::Line, R::IdleLevel}) add(r); break; // 1200 Bd 7E1; idle low by default.
+    case Protocol::Midi: for (R r : {R::Line, R::IdleLevel}) add(r); break; // 31250 Bd 8N1; idle high by default.
     case Protocol::Can: for (R r : {R::CanSource, R::CanBitrate, R::SamplePoint, R::DataBitrate, R::DataSamplePoint}) add(r); break;
     case Protocol::Rs485: case Protocol::Dmx512: case Protocol::Modbus:
         add(R::Rs485Source);

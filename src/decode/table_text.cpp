@@ -8,6 +8,7 @@
 #include "openosc/decode/protocols/modbus.hpp"
 #include "openosc/decode/protocols/sbus.hpp"
 #include "openosc/decode/protocols/sdi12.hpp"
+#include "openosc/decode/protocols/midi.hpp"
 #include "openosc/decode/protocols/crsf.hpp"
 #include "openosc/decode/protocols/dcf77.hpp"
 #include "openosc/decode/protocols/dshot.hpp"
@@ -147,6 +148,117 @@ void sdi12Text(const ResultSet &set, const DecodeEvent &e, Writer &w) {
         const unsigned c = element(set, e, i);
         if (w.used + 1 + (i + 1 < end ? 1 : 0) > w.width) { w.add("~"); return; }
         w.add("%c", c >= 32 && c < 127 ? char(c) : '.');
+    }
+}
+bool midi(uint8_t kind) { return kind >= MidiMessage && kind <= MidiFragment; }
+// A MIDI message's DATA: "On C4 100", "CC7 64", "PB +512", "Clock", "SysEx 7E 7F ~" (bytes after F0).
+void midiDescribe(const ResultSet &set, const DecodeEvent &e, char *id, unsigned idSize, Writer &w) {
+    using M = MidiDecoder;
+    const uint8_t s = M::status(e);
+    if (e.kind == MidiSysex) {
+        if (!(e.flags & DecodeEvent::Continued)) { w.add(e.count > 1 ? "SysEx " : "SysEx"); elements(set, e, w, 1); }
+        else elements(set, e, w);
+        return;
+    }
+    if (e.kind == MidiRealtime || s >= 0xF0) {
+        w.add("%s", M::shortName(s));
+        if (s == 0xF4 || s == 0xF5 || s == 0xF9 || s == 0xFD) w.add(" %02X", unsigned(s));
+        const int a = M::data(set, e, 0), b = M::data(set, e, 1);
+        if (s == 0xF1 && a >= 0) w.add(" %u:%X", unsigned(a) >> 4 & 7u, unsigned(a) & 15u);
+        else if (s == 0xF2 && b >= 0) w.add(" %u", unsigned(a) | unsigned(b) << 7);
+        else if (s == 0xF3 && a >= 0) w.add(" %u", unsigned(a));
+        return;
+    }
+    std::snprintf(id, idSize, "%u", M::channel(e));
+    const int a = M::data(set, e, 0), b = M::data(set, e, 1);
+    char note[8];
+    switch (s & 0xF0u) {
+    case 0x80: case 0x90: case 0xA0:
+        w.add("%s", M::shortName(s));
+        if (a >= 0) { M::noteName(unsigned(a), note, sizeof note); w.add(" %s", note); }
+        if (b >= 0) w.add(" %u", unsigned(b));
+        return;
+    case 0xB0: w.add("CC"); if (a >= 0) w.add("%u", unsigned(a)); if (b >= 0) w.add(" %u", unsigned(b)); return;
+    case 0xE0:
+        w.add("PB");
+        if (b >= 0) w.add(" %+d", int(unsigned(a) | unsigned(b) << 7) - 8192);
+        return;
+    default: w.add("%s", M::shortName(s)); if (a >= 0) w.add(" %u", unsigned(a)); return; // PC, CAT.
+    }
+}
+// A MIDI event's label on the trace: "On C4", "CC7", "PC5", "Clock", "SysEx".
+void midiLabel(const ResultSet &set, const DecodeEvent &e, char *out, unsigned capacity) {
+    using M = MidiDecoder;
+    const uint8_t s = M::status(e);
+    if (e.kind == MidiFragment) { std::snprintf(out, capacity, ".."); return; }
+    if (e.kind == MidiSysex) { std::snprintf(out, capacity, (e.flags & DecodeEvent::Continued) ? "+SysEx" : "SysEx"); return; }
+    const int a = M::data(set, e, 0);
+    char note[8] = "";
+    switch (s & 0xF0u) {
+    case 0x80: case 0x90: case 0xA0:
+        if (a >= 0) M::noteName(unsigned(a), note, sizeof note);
+        std::snprintf(out, capacity, "%s %s", M::shortName(s), note);
+        return;
+    case 0xB0: case 0xC0:
+        if (a >= 0) std::snprintf(out, capacity, "%s%u", M::shortName(s), unsigned(a));
+        else std::snprintf(out, capacity, "%s", M::shortName(s));
+        return;
+    default: std::snprintf(out, capacity, "%s", M::shortName(s)); return;
+    }
+}
+// MIDI Detail: what the message says in full, then the line settings.
+void midiLine(const ResultSet &set, unsigned index, const Settings &s, unsigned n, Writer &w) {
+    using M = MidiDecoder;
+    const auto &e = set.event(index);
+    if (n) {
+        w.add("31250 bd 8N1%s MIDI CH%u", s.uart.inverted ? " inv" : "", set.channel + 1u);
+        if (e.kind == MidiMessage && M::runningStatus(e)) w.add("  running status");
+        return;
+    }
+    if (e.kind == MidiFragment) { w.add("data bytes with no status known"); return; }
+    const uint8_t st = M::status(e);
+    if (e.kind == MidiSysex) {
+        const int id = e.count > 1 && !(e.flags & DecodeEvent::Continued) ? int(element(set, e, 1)) : -1;
+        w.add("SysEx");
+        if (id == 0x7E) w.add(" universal non-real-time");
+        else if (id == 0x7F) w.add(" universal real-time");
+        else if (id == 0x7D) w.add(" non-commercial");
+        else if (id == 0) w.add(" ID 00 %02X %02X", e.count > 2 ? element(set, e, 2) : 0u, e.count > 3 ? element(set, e, 3) : 0u);
+        else if (id > 0) w.add(" ID %02X", unsigned(id));
+        unsigned last = index, bytes = e.count;
+        while (last + 1 < set.count() && continuesGroup(set.event(last), set.event(last + 1))) bytes += set.event(++last).count;
+        w.add("  %u bytes%s", bytes, M::eox(set.event(last)) ? "" : (set.event(last).flags & DecodeEvent::Cut) ? "  cut" : "  no EOX");
+        return;
+    }
+    const char *name = M::statusName(st);
+    const int a = M::data(set, e, 0), b = M::data(set, e, 1);
+    if (!M::channelMessage(e)) {
+        w.add("%s", name ? name : "?");
+        if (st == 0xF4 || st == 0xF5 || st == 0xF9 || st == 0xFD) w.add(" %02X", unsigned(st));
+        if (st == 0xF1 && a >= 0) w.add("  piece %u value %X", unsigned(a) >> 4 & 7u, unsigned(a) & 15u);
+        else if (st == 0xF2 && b >= 0) w.add("  %u sixteenths", unsigned(a) | unsigned(b) << 7);
+        else if (st == 0xF3 && a >= 0) w.add("  song %u", unsigned(a));
+        return;
+    }
+    w.add("ch%u ", M::channel(e));
+    char note[8];
+    switch (st & 0xF0u) {
+    case 0x80: case 0x90: case 0xA0:
+        if (a >= 0) { M::noteName(unsigned(a), note, sizeof note); w.add("%s %s (%u)", (st & 0xF0u) == 0x90 && b == 0 ? "Note Off (On 0)" : name, note, unsigned(a)); }
+        else w.add("%s", name);
+        if (b >= 0) w.add(" %s %u", (st & 0xF0u) == 0xA0 ? "pressure" : "vel", unsigned(b));
+        return;
+    case 0xB0:
+        w.add("CC %d", a);
+        if (a >= 0) { if (const char *c = M::controllerName(unsigned(a))) w.add(" %s", c); }
+        if (b >= 0) w.add(" = %u", unsigned(b));
+        return;
+    case 0xC0: w.add("Program %d (%d)", a, a >= 0 ? a + 1 : 0); return;
+    case 0xD0: w.add("Channel Pressure %d", a); return;
+    default:
+        if (b >= 0) w.add("Pitch Bend %+d", int(unsigned(a) | unsigned(b) << 7) - 8192);
+        else w.add("Pitch Bend");
+        return;
     }
 }
 // An ISO CAN FD frame's mark before its data: FD (no BRS) / FB (BRS), 'e' when ESI is recessive.
@@ -329,9 +441,10 @@ void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, c
     Writer w(data, dataWidth);
     if (e.flags & DecodeEvent::Continued) w.add("+");
     if (cjtag(e.kind)) { cjtagDescribe(set, e, id, idSize, w); return; }
+    if (midi(e.kind) && e.kind != MidiFragment) { midiDescribe(set, e, id, idSize, w); return; }
     switch (e.kind) {
     case UartBreak: case DmxBreak: case Sdi12Break: w.add("BREAK"); return;
-    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: case OneWireFragment: case ModbusFragment: case Ws2812Fragment: case IrFragment: case MdioFragment: case MavlinkFragment: case SbusFragment: case CrsfFragment: case DshotFragment: case Sdi12Fragment: case I3cFragment:
+    case UartFragment: case I2cFragment: case LinFragment: case CanFragment: case DmxFragment: case OneWireFragment: case ModbusFragment: case Ws2812Fragment: case IrFragment: case MdioFragment: case MavlinkFragment: case SbusFragment: case CrsfFragment: case DshotFragment: case Sdi12Fragment: case I3cFragment: case MidiFragment:
         w.add("fragment");
         return;
     case Dcf77Fragment:
@@ -502,6 +615,10 @@ const char *kindName(uint8_t kind) {
     case Sdi12Response: return "SDI-12 response";
     case Sdi12Break: return "SDI-12 break";
     case Sdi12Fragment: return "SDI-12 fragment";
+    case MidiMessage: return "MIDI message";
+    case MidiRealtime: return "MIDI real-time";
+    case MidiSysex: return "MIDI SysEx";
+    case MidiFragment: return "MIDI fragment";
     case SwdFrame: return "SWD frame";
     case CjtagScan: return "cJTAG scan";
     case CjtagLink: return "cJTAG link";
@@ -877,6 +994,7 @@ void protocolLine(const ResultSet &set, unsigned index, const DetailSpan &span, 
     }
     if (e.kind == CanFrame) { canLine(set, index, s, n, w); return; }
     if (sdi12(e.kind)) { sdi12Line(set, index, s, n, w); return; }
+    if (midi(e.kind)) { midiLine(set, index, s, n, w); return; }
     if (n == 2 && smbus(set, e)) { smbusLine(set, index, span, w); return; }
     if (n == 0) {
         switch (protocolOf(e.kind)) {
@@ -1211,6 +1329,8 @@ const char *TableText::code(const DecodeEvent &e) {
     if (e.kind == ModbusFrame && (e.flags & Note)) return "EXC"; // An exception response: no error of the line.
     if (e.kind == SbusFrame && (e.flags & Note)) return "FS";    // Failsafe: not an error of the line.
     if (e.kind == MavlinkFrame && (e.flags & Note)) return "INC"; // An unsupported incompatibility flag.
+    if (e.kind == MidiSysex && (e.flags & Note)) return "EOX?"; // Ended by another status.
+    if (midi(e.kind) && (e.flags & Note)) return "UND";       // An undefined status, a stray EOX.
     return "ok";
 }
 const char *TableText::code(const ResultSet &set, unsigned index) {
@@ -1250,6 +1370,7 @@ void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned 
         }
         return;
     }
+    if (midi(e.kind)) { midiLabel(set, e, out, capacity); return; }
     char id[16], data[16];
     describe(set, index, id, sizeof id, data, 7);
     const bool hasId = std::strcmp(id, "--") != 0;

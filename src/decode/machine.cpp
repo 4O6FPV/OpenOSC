@@ -109,6 +109,11 @@ bool ProtocolMachine::configure(const Settings &s, const scope::FrameMetadata &m
         o.inverted = s.dcf77Inverted;
         return emplace<Dcf77Decoder>().configure(o, fs);
     }
+    case Protocol::Midi: { // 31250 Bd 8N1, idle high; the shared UART polarity (IdleLevel row) inverts it.
+        MidiOptions o;
+        o.inverted = s.uart.inverted;
+        return emplace<MidiDecoder>().configure(o, fs);
+    }
     case Protocol::Sdi12: { // 1200 Bd 7E1; the data line idles low (inverted), the IdleLevel row flips it.
         Sdi12Options o;
         o.inverted = !s.sdi12Normal;
@@ -143,6 +148,7 @@ uint32_t ProtocolMachine::dropped() const {
     case Protocol::Dshot: return as<DshotDecoder>().dropped();
     case Protocol::Dcf77: return as<Dcf77Decoder>().dropped();
     case Protocol::Sdi12: return as<Sdi12Decoder>().dropped();
+    case Protocol::Midi: return as<MidiDecoder>().dropped();
     case Protocol::I2c: case Protocol::Smbus: return as<I2cDecoder>().dropped();
     case Protocol::Spi: return as<SpiDecoder>().dropped();
     case Protocol::Lin: return as<LinDecoder>().dropped();

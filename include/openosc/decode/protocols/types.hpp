@@ -16,6 +16,11 @@ enum Kind : uint8_t {
     Sdi12Response = 0x14, // a<values> to CR LF: address, the command it answers, the CRC verdict (field).
     Sdi12Break = 0x15,    // The line held at spacing for at least a whole character (the recorder's wake-up).
     Sdi12Fragment = 0x16, // Characters before the line was idle a whole character (Cut).
+    // MIDI 1.0 (MidiDecoder) shares family 1 too, with kinds of its own:
+    MidiMessage = 0x17,  // A channel or System Common message: its status (field), the bytes as received.
+    MidiRealtime = 0x18, // One System Real-Time byte (0xF8..0xFF), stored after a message it interrupted.
+    MidiSysex = 0x19,    // 0xF0 .. EOX: the bytes (CONT segments past 255).
+    MidiFragment = 0x1A, // Data bytes with no status known, or before the line was idle a character (Cut).
     I2cTransaction = 0x20, // START/Sr .. Sr/STOP: address (field), data bytes, ACK summary (aux).
     I2cFragment = 0x21,  // Clocked bits before the record's first START (Cut).
     // MIPI I3C (I3cDecoder) shares family 2 with I2C, with kinds of its own:
