@@ -388,9 +388,6 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     void serviceZero(uint32_t now);
     bool configureScopeCore(const ScopeRequest &request,bool force=false,bool preserveRecord=false);
     void describeChannels(scope::FrameMetadata &metadata);
-    // The DMM control word follows what the generator's output needs (generator::controlBits).
-    void followMeterGenerator();
-    bool meterStarting() const; // Powered on (or about to be), no function reported yet.
     // The capture's share of the bus with the ZT703S DAC stream (bus_load.cpp, Q-14).
     bool dacStreamStarting() override;
     void followBusLoad();
@@ -554,7 +551,6 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     board::GeneratorOutput generator_;
     board::DmmSerialOutput serial_;
     bool clockSuspended_ = false, generatorRetime_ = false, serialRetime_ = false;
-    uint16_t meterGeneratorBits_ = 0; // generator::controlBits in the DMM word now.
     // busLoad_: the bus load the plans follow; busAnnounced_: a DAC stream starts right now.
     bool busLoad_ = false, busAnnounced_ = false;
     dmm::PacketFramer framer_;

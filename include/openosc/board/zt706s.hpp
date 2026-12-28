@@ -16,8 +16,9 @@ struct Zt706s : Zt706sIdentity {
     static constexpr Capabilities Features{GeneratorDriver::SerialModule, false, true, DmmCounts::Counts66000, false, false};
     // Match the factory bootloader's power hold and leave the generator module control bit clear.
     static constexpr uint16_t BootPowerControlWord = 0x1000;
-    // Control-word bit the module's output needs: the factory GEN sets it (init 0x1400), the factory
-    // DMM word clears it (0x32xx; zt_fw docs/hardware/control_word.md). Electrical role not established.
+    // Control-word bit that supplies the module, in every word after the boot. The factory DMM word clears
+    // it (0x32xx; zt_fw docs/hardware/control_word.md), but each return of the supply makes the module play
+    // its own 1 kHz square of about 5 V until it takes a frame (GitHub #763, #572).
     static constexpr uint16_t GeneratorControlBits = 1u << 10;
 };
 } // namespace openosc::board

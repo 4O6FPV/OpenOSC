@@ -1,7 +1,6 @@
 #include "openosc/instrument/data_access.hpp"
 #include "openosc/calibration/record.hpp"
 #include "openosc/acquisition/sample_plan.hpp"
-#include "openosc/generator/control_bits.hpp"
 #include "openosc/platform/board.hpp"
 #include "openosc/platform/usb_trace.hpp"
 #include "openosc/platform/interrupts.hpp"
@@ -131,11 +130,8 @@ void DataAccess::applyMeterPower(bool enabled) {
     if (parallel_) {
         frontend_.scopeMeterPower(enabled);
     } else if (enabled) {
-        // Keep the ZT706S module enabled until it acknowledges the zero frame on leaving Scope.
-        generator_.reference(false);
-        meterGeneratorBits_ = generator::controlBits(generator_.offConfirmed());
-        frontend_.multimeter(meterGeneratorBits_);
-        if (!meterGeneratorBits_) generator_.unpowered();
+        generator_.reference(false); // The Scope's reference ends: the ZT706S module gets its zero frame.
+        frontend_.multimeter();
     } else {
         frontend_.multimeterOff();
     }

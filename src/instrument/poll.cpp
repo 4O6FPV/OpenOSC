@@ -1,24 +1,9 @@
 #include "openosc/gd32h737/hot_code.h"
 #include "openosc/instrument/data_access.hpp"
-#include "openosc/generator/control_bits.hpp"
-#include "openosc/platform/control_latch.hpp"
 #include <algorithm>
 #include <utility>
 
 namespace openosc {
-bool DataAccess::meterStarting() const {
-    const auto &latest = meter_.latest();
-    return !latest.sequence || latest.timestampUs < dmmActivatedAtUs_ || dmm::Functions::starting(latest);
-}
-void DataAccess::followMeterGenerator() {
-    if (!active_ || stopping_ || parallel_ || watchdog_.off() || !meterEnabled()) return;
-    const uint16_t bits = generator::controlBits(generator_.offConfirmed());
-    if (bits == meterGeneratorBits_) return;
-    if (!bits && meterStarting()) return; // No supply change while the DMM chip starts (#737).
-    meterGeneratorBits_ = bits;
-    frontend_.multimeter(bits);
-    if (!bits) generator_.unpowered();
-}
 // The UART stopped and started again in the foreground (dmm::LinkWatchdog's bounded retries).
 void DataAccess::restartDmmUart() {
     dmm_.abandon();
@@ -64,9 +49,6 @@ OPENOSC_GD32_HOT_CODE("service") void DataAccess::serviceStreams(uint32_t now) {
 #else
     generator_.reference(referenceAllowed()); // Let the Scope reference replace a queued boot OFF before transmission.
 #endif
-    if (active_ && !stopping_ && scopeEnabled() && (ControlLatch::applied() & board::Current::GeneratorControlBits))
-        generator_.powered(now); // The Scope word is latched (a DMM chip power-off word has the bits too).
-    followMeterGenerator(); // Before the frame starts: an ON asked under the DMM has its bits first.
     generator_.service();
     followBusLoad(); // After a generator fault too: the plans follow the bus load it leaves.
     if (active_ && !stopping_ && scopeEnabled()) counters_.service(now);

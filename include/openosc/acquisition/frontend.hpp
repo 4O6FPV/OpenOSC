@@ -48,7 +48,7 @@ public:
     explicit AnalogFrontend(const calibration::ScopeCalibration &calibration) : calibration_(calibration) {}
     bool scope(const FrontendSettings &settings,int16_t triggerLevel);
     void scopeMeterPower(bool enabled); // Change only the meter's supply while using the scope path.
-    void multimeter(uint16_t generatorBits = 0); // generator::controlBits kept in the DMM word.
+    void multimeter();
     void multimeterOff(); // The DMM chip unpowered, as on MODE to the scope.
     static bool rangeForMillivolts(uint32_t value, unsigned &index) { return VoltageRanges::index(value, index); }
     static uint32_t millivoltsForRange(unsigned index) { return VoltageRanges::millivolts(index); }

@@ -31,8 +31,6 @@ public:
     // While the instrument is active, hold an otherwise unused STM32 jack low. Explicit
     // handoff, clock changes and shutdown release the pin before another owner takes PA6.
     void reference(bool allowed, bool parkIdle = false);
-    void unpowered() {} // ZT706S module only (ModuleOutput).
-    void powered(uint32_t) {}
     bool referenceActive() const { return referenceOn_; }
     // After a core clock change, with the output disabled: the timer plan is computed again from
     // the new APB1 timer clock for the same settings, and the output enabled again if `enable`.

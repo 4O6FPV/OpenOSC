@@ -1,6 +1,7 @@
 #include "openosc/acquisition/frontend.hpp"
 #include "openosc/acquisition/ranges.hpp"
 #include "openosc/acquisition/trigger_reference.hpp"
+#include "openosc/board/current.hpp"
 #include "openosc/platform/board.hpp"
 #include "openosc/platform/control_latch.hpp"
 #include "openosc/platform/usb_trace.hpp"
@@ -142,9 +143,9 @@ void AnalogFrontend::multimeterOff() {
     scopeActive_ = false;
     scopeMeterPowered_ = false;
 }
-void AnalogFrontend::multimeter(uint16_t generatorBits) {
+void AnalogFrontend::multimeter() {
     initialize();
-    ControlLatch::write(0x1200 | MeterPower | generatorBits);
+    ControlLatch::write(0x1200 | MeterPower | board::Current::GeneratorControlBits);
     GPIOE->BSRR = uint32_t(GPIO_PIN_8) << 16;
     scopeActive_ = false;
     scopeMeterPowered_ = false;
