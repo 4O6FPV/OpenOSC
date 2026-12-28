@@ -232,6 +232,7 @@ bool DataAccess::acquireScope(scope::FrameLease &lease, bool consume) {
     if (zeroBusy() || zeroBlocked_) return false;
     if (!store_.acquireLatest(lease, consume))
         return false;
+    lease.followSensitivity(configuration_);
     if (lease.view().metadata().rolling) { lease.annotateTrigger(false,0); return true; }
     if (!scopeHeld_ && beforeArm(lease.view().metadata().sequence)) { // Normal too: a retained record is display only.
         lease.release(); return false;
@@ -256,6 +257,7 @@ bool DataAccess::acquireScope(scope::FrameLease &lease, bool consume) {
 }
 bool DataAccess::acquireShownScope(scope::FrameLease &lease, const scope::FrameMetadata &shown) {
     if (zeroBusy() || zeroBlocked_ || shown.rolling || !store_.acquireLatest(lease, false)) return false;
+    lease.followSensitivity(configuration_);
     if (lease.view().metadata().sequence == shown.sequence &&
         lease.view().metadata().timestampUs == shown.timestampUs &&
         lease.annotateTrigger(shown.triggered, shown.triggerIndex, shown.triggerEdge)) return true;
@@ -263,7 +265,10 @@ bool DataAccess::acquireShownScope(scope::FrameLease &lease, const scope::FrameM
     return false;
 }
 const scope::FrameView *DataAccess::readoutFrame(uint32_t sequence) {
-    if (readout_.valid() && readout_.view().metadata().sequence == sequence) return &readout_.view();
+    if (readout_.valid() && readout_.view().metadata().sequence == sequence) {
+        readout_.followSensitivity(configuration_); // A scan of the record under the former one starts again.
+        return &readout_.view();
+    }
     releaseReadout();
     scope::FrameLease lease;
     if (!acquireScope(lease) || lease.view().metadata().sequence != sequence) return nullptr;

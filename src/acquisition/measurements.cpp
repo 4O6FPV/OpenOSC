@@ -3,9 +3,12 @@
 #include <cmath>
 
 namespace openosc::scope {
+namespace {
+float probeRatio(const ChannelMetadata &c) { return c.probeDenominator ? float(double(c.probeNumerator) / c.probeDenominator) : 0; }
+} // namespace
 Measurements Measurements::calculate(const SignalSummary &s, const ChannelMetadata &c,const CounterReading *counter) {
     Measurements result;
-    result.probe_ = c.probeKind;
+    result.probe_ = c.probeKind; result.ratio_ = probeRatio(c);
     if (c.enabled && counter && counter->valid && std::isfinite(counter->hertz) && counter->hertz>=0) {
         result.values_[unsigned(Measurement::CounterFrequency)]=counter->hertz;
         result.valid_|=1U<<unsigned(Measurement::CounterFrequency);
@@ -51,6 +54,14 @@ Measurements Measurements::calculate(const SignalSummary &s, const ChannelMetada
         if (i != unsigned(Measurement::Frequency) && i != unsigned(Measurement::Period) && std::isfinite(result.values_[i]))
             result.valid_ |= 1U << i;
     return result;
+}
+bool Measurements::followSensitivity(const ChannelMetadata &channel) {
+    const float ratio = probeRatio(channel);
+    if (probe_ != ProbeKind::Current || channel.probeKind != ProbeKind::Current || ratio == ratio_ || !(ratio > 0) || !(ratio_ > 0)) return false;
+    const double factor = double(ratio) / ratio_;
+    for (unsigned i = 0; i < Count; ++i) if (level(i)) values_[i] *= factor;
+    ratio_ = ratio;
+    return true;
 }
 void Measurements::bound(Measurement kind, double uncertainty) {
     const auto i = unsigned(kind);

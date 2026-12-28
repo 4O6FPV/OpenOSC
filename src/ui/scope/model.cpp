@@ -6,9 +6,15 @@
 #include <cstring>
 
 namespace openosc::plot {
+namespace {
+// The record point a trigger position asks for, as TriggerRecord::select places it.
+uint32_t pretriggerPoint(const scope::FrameMetadata &m, const scope::TriggerSettings &trigger) {
+    return (m.samples - 1) * trigger.position / 1000;
+}
+} // namespace
 void Model::reset() {
     triggerFocus_ = false;
-    valid_ = false;
+    valid_ = triggerAwaited_ = false;
     previewPositions(nullptr);
     dirty_ = true;
     reference_ = false;
@@ -33,7 +39,7 @@ void Model::clearHistory() {
 }
 void Model::clear() {
     spectrum_.result={};
-    valid_ = false;
+    valid_ = triggerAwaited_ = false;
     previewPositions(nullptr);
     dirty_ = true;
     xyCount_ = 0;
@@ -279,6 +285,14 @@ void Model::trigger(scope::Channel channel, double codes) {
         triggerLevel_ = codes;
     }
 }
+bool Model::followSensitivity(const scope::FrameMetadata &next) {
+    if (!valid_ || !metadata_.followSensitivity(next)) return false;
+    if (options_.showsMath()) {
+        clearHistory();
+        dirty_ = true;
+    }
+    return true;
+}
 bool Model::previewWindow() {
     if (!dirty_ || !windowFollows()) return false;
     // The crossing found in the samples stays the trigger's place in every window of this record. An
@@ -308,7 +322,7 @@ bool Model::previewPositions(const scope::FrameMetadata *next, const scope::Trig
     // marker and guide until a matching record supplies their actual position.
     int x = projectedTriggerX_;
     if (windowFollows() && next && trigger && !held_ && metadata_.pretriggerKnown) {
-        const uint32_t point = (metadata_.samples - 1) * trigger->position / 1000;
+        const uint32_t point = pretriggerPoint(metadata_, *trigger);
         if (point != metadata_.pretrigger) x = viewport_.pretriggerX(metadata_, options_, point);
     }
     bool changed = x != triggerX_;
@@ -331,11 +345,24 @@ bool Model::previewPositions(const scope::FrameMetadata *next, const scope::Trig
     }
     return changed;
 }
-bool Model::triggerMarkersVisible() const {
+bool Model::previewTrigger(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger, unsigned width, unsigned height) {
+    if (valid_) return false;
+    const bool before = triggerAwaited_;
+    const int x = triggerX_, y = triggerY();
     const unsigned source = unsigned(triggerChannel_);
-    return valid_ && options_.showTrigger && !metadata_.rolling && options_.mode != Mode::XY && options_.mode != Mode::Eye && !options_.spectrumOnly() &&
-           metadata_.channels[source].enabled && options_.channels[source].visible;
+    Viewport window;
+    triggerAwaited_ = next && trigger && showsTrigger(*next) && window.calculate(*next, options_, width, height) &&
+                      axes_[source].configure(next->channels[source], options_.channels[source], height,
+                                              PlotFrame::verticalDivisions(options_.usesSquareGrid()));
+    if (!triggerAwaited_) return before;
+    triggerX_ = int16_t(window.pretriggerX(*next, options_, pretriggerPoint(*next, *trigger)));
+    return !before || triggerX_ != x || triggerY() != y;
 }
+bool Model::showsTrigger(const scope::FrameMetadata &m) const {
+    const unsigned source = unsigned(triggerChannel_);
+    return options_.showTrigger && options_.timeView() && !m.rolling && m.channels[source].enabled && options_.channels[source].visible;
+}
+bool Model::triggerMarkersVisible() const { return valid_ ? showsTrigger(metadata_) : triggerAwaited_; }
 bool Model::triggerFocus(bool focused) {
     if (triggerFocus_ == focused) return false;
     triggerFocus_ = focused;

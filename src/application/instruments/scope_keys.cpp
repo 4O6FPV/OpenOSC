@@ -182,11 +182,14 @@ int ApplicationController::triggerStep(int direction, bool fine) {
 // V/div (Normal or Single waiting, a slow Auto). Until then a finite record on show follows both too, with
 // the zoom kept. `record`: the one the view shows, or a new one just before its projection, which then
 // needs no second one.
+// Issue #780: a current clamp's sensitivity converts the shown record itself. Its scale, readings, cursors
+// and MATH change together, and the trace stays in place.
 void ApplicationController::followNextCapture(const scope::FrameMetadata &record) {
     const auto &model = view_.waveform().model();
     const auto &request = data_.scopeRequest();
     const auto &next = data_.scopeMetadata();
     const auto &current = view_.waveform().options();
+    if (!data_.zeroBusy() && view_.waveform().followSensitivity(next)) dataRefresh_ = true; // `record` may be the model's own.
     const bool held = data_.scopeHeld() && model.hasFrame() && !current.spectrumOnly();
     const bool live = !data_.scopeHeld() && !autoBusy() && !data_.zeroBusy() && !request.rolling() && !record.rolling && current.timeView();
     const uint64_t timebase = (held || live) && record.timebaseNs && request.timebaseNs != record.timebaseNs ? request.timebaseNs : 0;

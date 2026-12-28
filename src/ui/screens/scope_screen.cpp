@@ -33,6 +33,9 @@ void ScopeScreen::settings(const scope::FrameMetadata &next, unsigned channel) {
     next_ = next;
     select(channel);
     cards();
+    // The footer's scales and cursors too: no record may come to bring them (Normal or Single waiting).
+    const auto &model = host_.waveform().model();
+    if (model.hasFrame() && !host_.overlayActive()) host_.scopeFooter().frame(model);
 }
 void ScopeScreen::context(unsigned channel, plot::Focus focus, bool panReverse, bool math) {
     if (channel_ != channel) valid_ = false;
@@ -238,7 +241,8 @@ void ScopeScreen::nextFooterPage() {
 }
 // Values computed beside the waveform (ReadoutScheduler): never recomputed while painting a frame.
 bool ScopeScreen::readouts(const scope::ReadoutResult &result, const ReadoutState &state) {
-    if (!valid_ || host_.overlayActive()) return false;
+    // Closing a menu while Normal or Single waits: the record on show keeps its readings (GitHub #780).
+    if (!host_.waveform().model().hasFrame() || host_.overlayActive()) return false;
     host_.scopeFooter().readouts(result, state);
     return readoutsPainted_ = true;
 }

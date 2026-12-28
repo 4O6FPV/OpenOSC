@@ -177,13 +177,23 @@ void WaveformWidget::counter(const char *text, uint32_t color) {
     // Math and eye labels move with the counter, including on a held trace.
     if (wasVisible != bool(*text) && (options().math != plot::Math::Off || options().mode == plot::Mode::Eye)) lv_obj_invalidate(object_);
 }
+bool WaveformWidget::followSensitivity(const scope::FrameMetadata &next) {
+    if (!model_.followSensitivity(next)) return false;
+    if (object_) lv_obj_invalidate(object_);
+    return true;
+}
 bool WaveformWidget::previewWindow() {
     if (!model_.previewWindow()) return false;
     if (object_) lv_obj_invalidate(object_);
     return true;
 }
 bool WaveformWidget::previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger) {
-    if (!model_.previewPositions(next, trigger)) return false;
+    if (model_.hasFrame()) {
+        if (!model_.previewPositions(next, trigger)) return false;
+    } else {
+        const auto plot = plotArea();
+        if (!model_.previewTrigger(next, trigger, lv_area_get_width(&plot), lv_area_get_height(&plot))) return false;
+    }
     if (object_) lv_obj_invalidate(object_);
     return true;
 }

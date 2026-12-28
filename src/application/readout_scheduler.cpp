@@ -36,6 +36,9 @@ void ReadoutScheduler::service(DataAccess &data, ApplicationView &view, const sc
     const bool changed = !configured_ || !selection.same(selection_);
     if (changed) { suspend(data); selection_ = selection; configured_ = true; shown_ = {}; }
     displayed_ = model.metadata().sequence;
+    // The clamp's sensitivity changed (GitHub #780): the finished readings follow, their record may be gone.
+    for (unsigned c = 0; c < 2; ++c)
+        if (shown_.values[c].followSensitivity(model.metadata().channels[c])) painted_ = false;
     if (!view.scopeReadoutsPainted()) painted_ = false; // A panel closed and the screen cleared them.
     const bool due = changed || owed_ || uint32_t(now - computedAt_) >= PeriodMs;
     owed_ = false;

@@ -4,6 +4,7 @@
 
 namespace openosc::plot {
 namespace {
+constexpr int SmallestSpan = 20; // Pixels less one: a smaller plot has no markers.
 // The triangle rasterizer centers a tip between columns. This alpha mask centers it on the guide's pixel.
 constexpr int PositionHalfWidth = 4;
 constexpr int PositionWidth = 2 * PositionHalfWidth + 1;
@@ -35,7 +36,7 @@ constexpr auto PositionImage = [] {
 void Painter::markers() {
     const auto &o = model_.options();
     const int w = model_.viewport().width - 1, h = model_.viewport().height - 1;
-    if (w < 20 || h < 20)
+    if (w < SmallestSpan || h < SmallestSpan)
         return;
     if (o.mode == Mode::XY) {
         text("XY", w - 20, 3, palette_.readout, 20);
@@ -83,8 +84,13 @@ void Painter::markers() {
         if (traces[math].clippedTop) text("^", w - 36, 0, palette_.math, 12);
         if (traces[math].clippedBottom) text("v", w - 36, h - 13 - bottomInset_, palette_.math, 12);
     }
-    const unsigned source = unsigned(model_.triggerChannel());
+    triggerMarkers();
+}
+void Painter::triggerMarkers() {
     if (!model_.triggerMarkersVisible()) return;
+    const int w = lv_area_get_width(&area_) - 1, h = lv_area_get_height(&area_) - 1;
+    if (w < SmallestSpan || h < SmallestSpan) return;
+    const unsigned source = unsigned(model_.triggerChannel());
     const bool guides = model_.triggerLinesEnabled();
     const auto color = palette_.triggerColor(source); // The Trigger role, else the source channel's colour.
     // Trigger level: right margin, pointing at the plot edge.
@@ -124,7 +130,7 @@ void Painter::markers() {
 // TagText role on the trigger colour, as on the zero tags.
 void Painter::limitBadge(int y, int limit, int h, uint32_t color) {
     constexpr int Height = 10, Gap = 8; // Gap: clear of the marker, also while it pulses (7).
-    const int right = model_.viewport().width, outer = right + PlotFrame::Right - 1, middle = (right + outer) / 2;
+    const int right = lv_area_get_width(&area_), outer = right + PlotFrame::Right - 1, middle = (right + outer) / 2;
     const int below = y + Gap, above = y - Gap - Height + 1;
     const int top = limit > 0 ? (below + Height - 1 <= h ? below : above) : (above >= 0 ? above : below);
     const int base = top + Height - 1;

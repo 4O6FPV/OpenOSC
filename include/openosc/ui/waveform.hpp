@@ -34,6 +34,7 @@ public:
     void held(bool value);
     void prepareSingle() { model_.prepareSingle(); }
     void trigger(scope::Channel channel, double codes);
+    bool followSensitivity(const scope::FrameMetadata &next); // plot::Model's, repainted.
     bool previewWindow(); // Before previewPositions, once no record can redraw a changed view (plot::Model).
     bool previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger = nullptr); // True when something moved.
     bool cursorLines(const plot::CursorOptions &cursors);

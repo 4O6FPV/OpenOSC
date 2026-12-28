@@ -59,6 +59,9 @@ void Painter::draw() {
             if (mode == Mode::SpectrumOverlay) spectrum();
             if (thdOverlay) cursors();
         }
+    } else if (!model_.hasFrame()) { // Normal and Single wait for the first trigger with its markers shown (GitHub #777).
+        layer_->_clip_area = margins;
+        triggerMarkers();
     }
     if (plot) harmonicMarkers();
     layer_->_clip_area = saved;

@@ -28,6 +28,9 @@ public:
         view_ = next;
         return true;
     }
+    // This lease's view reads in the clamp sensitivity of the next capture (ChannelMetadata::followSensitivity).
+    // The published record keeps its own.
+    void followSensitivity(const FrameMetadata &next) { view_.followSensitivity(next); }
 
 private:
     friend class FrameMailbox;

@@ -425,6 +425,10 @@ A number without a unit is in amperes. Replies keep their field names: on such a
 `WAV:MEAS?` fields named `_V` are in amperes, `voltsPerCode` in `WAV:SPEC?` and the gain in
 `WAV:PRE?` are amperes per code.
 
+A new `CHAN<n>:PROB` on such a channel also converts the record on show in HOLD, after a completed
+Single and while Normal or Single waits for a trigger. The next `WAV:` queries of a held record and
+the files saved from it use the new ratio. The samples stay as they were captured.
+
 > [!NOTE]
 > OpenOSC Panel v0.57.0 does not request `CHAN<n>:UNIT`. It labels a channel set to `AMP` with `V` and `mV`
 > while the numbers are in amperes: `2 V` in the Panel is 2 A. Check **Type** on the instrument.

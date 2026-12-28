@@ -45,6 +45,14 @@ struct ChannelMetadata {
     // A signed code at the probe tip: (code - zero) * volts per code * probe; false uncalibrated.
     bool volts(int16_t code, double &output) const;
     const char *unit() const { return ProbeAttenuation::unit(probeKind); } // Of the readings: V or A.
+    // A current clamp's sensitivity only converts the volts at the input to amperes, so a record already
+    // taken follows the one chosen for the next (GitHub #780). True when the ratio changed.
+    bool followSensitivity(const ChannelMetadata &next) {
+        if (probeKind != ProbeKind::Current || next.probeKind != ProbeKind::Current ||
+            (probeNumerator == next.probeNumerator && probeDenominator == next.probeDenominator)) return false;
+        probeNumerator = next.probeNumerator; probeDenominator = next.probeDenominator;
+        return true;
+    }
 };
 // The edge a record's triggerIndex was found for: its source, slope and level code (GitHub #34: a view
 // places the crossing between triggerIndex - 1 and triggerIndex on the curve it draws, TriggerPhase).
@@ -95,6 +103,10 @@ struct FrameMetadata {
     ChannelMetadata channels[2];
     bool hasRollPhase() const { return rolling && rollPhase != NoRollPhase; }
     bool valid() const;
+    bool followSensitivity(const FrameMetadata &next) { // Of either channel.
+        const bool first = channels[0].followSensitivity(next.channels[0]);
+        return channels[1].followSensitivity(next.channels[1]) || first;
+    }
     // No trigger: not triggered, index and shift zero (the one reset of all three).
     void clearTrigger() { triggered = false; triggerIndex = 0; triggerShift = 0; eventOffset = 0; eventKnown = false; triggerEdge = {}; }
 };
@@ -170,6 +182,7 @@ public:
     // The record's configured pretrigger point (FrameMetadata::pretrigger), in its own points.
     FrameView withPretrigger(uint32_t point) const;
     FrameView withEvent(int32_t offset) const { FrameView view = *this; view.metadata_.eventOffset = offset; view.metadata_.eventKnown = true; return view; }
+    bool followSensitivity(const FrameMetadata &next) { return metadata_.followSensitivity(next); }
     // Calibration compares the same captured words with and without new coefficients.
     FrameView withInterleaveMatch(const InterleaveMatch *match) const;
     FrameView slice(uint32_t first,uint32_t count) const;

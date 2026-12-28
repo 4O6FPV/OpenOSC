@@ -70,6 +70,14 @@ public:
     // Preview pending channel positions and pretrigger edits on the cached trace.
     // A null next record restores the captured positions.
     bool previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger = nullptr);
+    // GitHub #777: while no record is shown, the trigger's level and position come from the next capture's
+    // settings on a plot of this size. Its first record then puts them in the same place. A null next
+    // record, or one that shows no trigger, removes them. True when something changed.
+    bool previewTrigger(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger, unsigned width, unsigned height);
+    // GitHub #780: the record on show takes the clamp sensitivity of the next capture, also once its samples
+    // are gone. The traces, the FFT (dBFS) and their history keep their places, only MATH is computed
+    // again. True when it changed: every reading in amperes is another.
+    bool followSensitivity(const scope::FrameMetadata &next);
     int positionOffset(unsigned channel) const { return positionOffsets_[channel]; }
     // Issue #725: a new time/div, pan or zoom whose record's samples are gone (a one-slot capture waiting
     // for its trigger, or Auto before its next record). The window moves at once and the drawn columns
@@ -148,7 +156,8 @@ public:
     void prepareSingle();
     // Whether the record has a trigger position to mark: its trigger, or (untriggered: Auto's newest
     // points, an edge Noise reject refused, a forced record) its configured pretrigger point (#65).
-    bool triggerPlaced() const { return metadata_.triggered || metadata_.pretriggerKnown; }
+    // Before the first record, previewTrigger places it.
+    bool triggerPlaced() const { return valid_ ? metadata_.triggered || metadata_.pretriggerKnown : triggerAwaited_; }
     // The trigger's place: the crossing the window is placed by (Viewport::phaseQ16), else its index;
     // untriggered, the record's pretrigger point. A live edit can preview the next position (#687).
     int triggerX() const { return triggerX_; }
@@ -188,6 +197,7 @@ public:
     EyeResult eyeResult() const { return options_.mode == Mode::Eye ? eye().result() : EyeResult{}; }
 
 private:
+    bool showsTrigger(const scope::FrameMetadata &metadata) const; // In this record, with the options in force.
     int64_t triggerPosition() const { // The Q16 record position triggerX marks.
         if (!metadata_.triggered && metadata_.pretriggerKnown) return int64_t(metadata_.pretrigger) * 65536;
         return int64_t(metadata_.triggerIndex) * 65536 - viewport_.phaseQ16;
@@ -235,6 +245,7 @@ private:
     double mathPerDivision_ = 0, mathAtUnity_ = 0;
     scope::Channel triggerChannel_ = scope::Channel::Ch1;
     int16_t triggerX_ = 0; // In the padding before triggerLevel_: Model keeps its size (the stack budget).
+    bool triggerAwaited_ = false; // previewTrigger placed the markers. Read only while there is no record.
     double triggerLevel_ = 0;
     CursorLine cursorFocus_ = CursorLine::None;
     bool triggerFocus_ = false;

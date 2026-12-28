@@ -24,7 +24,7 @@ public:
                   sizeof Units / sizeof *Units == unsigned(Measurement::Count));
     // A channel's readout: a quantity in volts reads in the probe's unit, Vpp as Ipp (GitHub #324).
     static const char *unit(unsigned kind, ProbeKind probe) {
-        return Units[kind][0] == 'V' && !Units[kind][1] ? ProbeAttenuation::unit(probe) : Units[kind];
+        return level(kind) ? ProbeAttenuation::unit(probe) : Units[kind];
     }
     static const char *tag(unsigned kind, ProbeKind probe) {
         return probe == ProbeKind::Current && kind == unsigned(Measurement::PeakToPeak) ? "Ipp" : Tags[kind];
@@ -40,6 +40,9 @@ public:
     FrequencySource frequencySource() const { return source_; }
     // The probe type of the channel they were computed on (GitHub #324): their unit, V or A.
     ProbeKind probe() const { return probe_; }
+    // A current clamp's readings under the sensitivity `channel` has now (ChannelMetadata::followSensitivity):
+    // converted without the record. True when they changed.
+    bool followSensitivity(const ChannelMetadata &channel);
     double frequencySpan() const { return span_; }
     // GitHub #171 (CounterFallback): Frequency and Period from a hardware count, only where the
     // record has no frequency of its own (an edge or spectrum f stays); duty and pulses stay unknown.
@@ -60,9 +63,11 @@ public:
     static constexpr int16_t ClipLow = -128, ClipHigh = 127;
     const char *clipMark(Measurement kind) const;
 private:
+    static constexpr bool level(unsigned kind) { return Units[kind][0] == 'V' && !Units[kind][1]; }
     int supported(Measurement kind) const; // Significant digits the bound allows (MaximumDigits without one).
     double values_[Count]{};
     float bounds_[Count]{};
+    float ratio_ = 0; // The probe ratio of the levels.
     double span_ = 0;
     unsigned valid_ = 0;
     bool clipLow_ = false, clipHigh_ = false;

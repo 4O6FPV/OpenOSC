@@ -71,6 +71,7 @@ private:
     int spectrumCaption(const char *prefix, char *label, size_t capacity, int room, unsigned &size) const;
     void persistence();
     void markers();
+    void triggerMarkers(); // The level and position markers with their guides, before the first record too.
     void cursors();
     void scales();
     // `at`, `rows`: the columns' places on show (Model::columnMap, Model::rowMap); the FFT's trace has axes of its own.

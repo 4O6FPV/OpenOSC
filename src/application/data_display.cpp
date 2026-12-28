@@ -380,11 +380,13 @@ void ApplicationController::displayData(uint32_t now) {
             lastScopeStatus_ = data_.status();
         }
         // An edit can discard the raw record. Move its cached traces, and keep that
-        // position if HOLD is waiting for the replacement. Staged settings are for the next RUN.
+        // position if HOLD is waiting for the replacement. Staged settings are for the next RUN; without
+        // a record HOLD has only them to show (GitHub #777).
         view_.previewScopeWindow();
-        if (!data_.scopeHoldPending() || frame.valid())
-            view_.previewScopePositions(data_.scopeHeld() || autoBusy() || data_.zeroBusy() ? nullptr : &data_.scopeMetadata(),
-                                        &data_.scopeRequest().trigger);
+        if (!data_.scopeHoldPending() || frame.valid()) {
+            const bool own = (data_.scopeHeld() && shown.hasFrame()) || autoBusy() || data_.zeroBusy();
+            view_.previewScopePositions(own ? nullptr : &data_.scopeMetadata(), &data_.scopeRequest().trigger);
+        }
         // The delay and zoom factor depend on the record actually displayed, including the first frame.
         view_.scopeGenerator(data_.generator().snapshot(), captureHalved);
         showDecoder(now); // After the trace took its record: the annotations and the table are of it.
