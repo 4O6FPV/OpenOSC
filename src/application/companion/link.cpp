@@ -16,6 +16,9 @@ constexpr TextId SleepUnconfirmed = TextId::MsgCompanionSleepUnconfirmed;
 constexpr unsigned TimeoutMs = 2000, HelloTimeoutMs = 3000, LinkTimeoutMs = 500;
 constexpr uint32_t SpeedBackMs = 30000; // Without a missed reply this long, a fallback asks for the next speed again.
 constexpr uint32_t CaptureWaitMs = 250, WakePulseMs = 8, WakeSettleMs = 85;
+// A power off's wait for the module: enough for one left at another speed to return to Baud and be asked there.
+// Before its first answer it may be absent, and one just woken sleeps again by itself without Hello.
+constexpr uint32_t PowerOffMs = SpeedRevertMs + Retry::RevertMarginMs + 250, PowerOffUnansweredMs = 300;
 unsigned speedIndex(unsigned baud) {
     for (unsigned i = 0; i < SpeedCount; ++i) if (Speeds[i] == baud) return i;
     return 0;
@@ -99,6 +102,17 @@ bool Link::stop(bool releaseForRestart) {
     queuedCommand_ = false;
     ++revision_;
     return true;
+}
+void Link::powerOff(uint32_t now) {
+    const bool unanswered = state_ == State::Starting && !recovery_.restarting();
+    stop(true);
+    if (state_ != State::Stopping || powerOff_) return;
+    powerOff_ = true;
+    powerOffBy_ = now + (unanswered ? PowerOffUnansweredMs : PowerOffMs);
+}
+// Link ends soon by itself, at a speed both sides know. EnterSwd hands the lines over.
+bool Link::overtaken() const {
+    return powerOff_ && pending_ != stopCommand_ && pending_ != Command::Link && pending_ != Command::EnterSwd;
 }
 bool Link::request(Command command, const uint8_t *data, size_t size) {
     const bool replacesBuzzer = (queued_.command == Command::Buzzer && command == Command::Buzzer) ||
@@ -197,7 +211,7 @@ void Link::finish(InstrumentUsb &usb, State next, TextId notice) {
     state_ = next;
     if (next != State::Debug) status_ = {};
     queuedCommand_ = pulsing_ = wakePending_ = waitingForCapture_ = loadingNetworks_ = false;
-    busBlocked_ = transferActive_ = false;
+    busBlocked_ = transferActive_ = powerOff_ = false;
     session_ = credit_ = inputAt_ = inputSize_ = networkCount_ = 0;
     reject_ = false;
     notice_ = notice;
@@ -244,6 +258,7 @@ void Link::accept(const Frame &frame, uint32_t now, InstrumentUsb &usb) {
     }
     if (frame.command == Command::ReleaseLink) {
         const bool released = frame.data[0] == uint8_t(Result::Ok);
+        if (!released && powerOff_) { stopCommand_ = Command::Sleep; return; } // Development Mode is off by now.
         finish(usb, released ? State::Off : State::Unavailable, released ? TextId::Count : TextId::MsgCompanionLinkReleaseUnconfirmed);
         return;
     }
@@ -442,6 +457,12 @@ void Link::serviceTransfer(uint32_t now, InstrumentUsb &usb) {
             }
         }
     }
+    if (overtaken()) {
+        // With the agreed speed in doubt Sleep starts at it, and its own retries alternate it with Baud.
+        if (retry_.alternate()) uart_.speed(Speeds[retry_.alternate()]);
+        pending_ = {};
+        return;
+    }
     if (revertAfterSilence(now)) {
         if (pending_ == Command::Link) {
             // A cached Link acknowledgement will not switch the module again. Use a new sequence.
@@ -581,6 +602,7 @@ void Link::pollWire(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engi
         return;
     }
     if (!engaged()) return;
+    if (powerOff_ && int32_t(now - powerOffBy_) >= 0) { finish(usb, State::Unavailable, SleepUnconfirmed); return; }
     if (busBlocked_ == busWindow) {
         busBlocked_ = !busWindow;
         if (busBlocked_) blockedAt_ = now;
@@ -605,11 +627,12 @@ void Link::pollWire(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engi
             captureWindow_.release();
         }
         pulsing_ = false;
-        if (state_ == State::Stopping) { finish(usb, State::Off, TextId::MsgCompanionOff); return; }
+        // A power off still sends Sleep: the module may have been awake before the pulse.
+        if (state_ == State::Stopping && !powerOff_) { finish(usb, State::Off, TextId::MsgCompanionOff); return; }
     }
     if (wakePending_) {
         wakePending_ = false;
-        if (state_ == State::Stopping) { finish(usb, State::Off); return; }
+        if (state_ == State::Stopping && !powerOff_) { finish(usb, State::Off); return; }
         if (!uart_.open()) { finish(usb, State::Unavailable, TextId::MsgCompanionPinsOrClockUnavailable); return; }
         uart_.wake(true);
         pulsing_ = true;

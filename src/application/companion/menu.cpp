@@ -378,8 +378,9 @@ void ApplicationController::serviceCompanion(uint32_t now, scpi::Engine &engine)
         !data_.scopeRecording() && !data_.meterLogger().active() && !data_.meterSession().active() &&
         !imageReader_.busy() && panel_ != Panel::Images && !capturesBrowsing() && !recorder_ && !sessionsBrowsing() && !awgFiles_ && !pluginsBrowsing() &&
         !upload_.open()); // An SCPI firmware upload owns its .TMP and the name it replaces in /openosc/UPDATE.
-    if (shutdown_ != Shutdown::None || recoveryPending_) link.stop(true);
     now = Board::milliseconds(); // Storage work can precede the first wire poll of a reserved window.
+    if (shutdown_ == Shutdown::PowerOff) link.powerOff(now);
+    else if (shutdown_ != Shutdown::None || recoveryPending_) link.stop(true);
     auto &menu = rows();
     const auto previous = link.time(menu.now);
     link.poll(now, link.engaged() && data_.companionWindow(link.state() == companion::Link::State::Stopping,

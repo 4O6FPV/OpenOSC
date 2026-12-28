@@ -28,11 +28,16 @@ public:
         requestedAt_ = now;
     }
     bool pending() const { return reason_ != Reason::None; }
-    bool due(uint32_t now) const { return pending() && now - requestedAt_ >= ReplyGraceMs; }
+    // Only the instrument can renew the link. A connected client, even with idle sleep
+    // disabled, must not keep the radios on if power was cut before Sleep arrived.
+    bool due(uint32_t now, uint32_t lastContact, bool confirmed) const {
+        return now - lastContact >= ReconnectGraceMs ||
+               (pending() && (confirmed || now - requestedAt_ >= ReplyGraceMs));
+    }
 
 private:
     enum class Reason : uint8_t { None, Idle, Manual };
-    static constexpr uint32_t ReplyGraceMs = 1250;
+    static constexpr uint32_t ReplyGraceMs = 1250, ReconnectGraceMs = 120000;
     uint32_t lastUse_, requestedAt_ = 0;
     Reason reason_ = Reason::None;
 };

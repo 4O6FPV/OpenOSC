@@ -95,6 +95,8 @@ Use **Save AP password** in the web admin to choose an 8–63 character WPA2 pas
 
 ### Startup and status bar
 
+When you turn off the instrument, it asks the ESP32-C3 or ESP32-S3 to disconnect clients and enter deep sleep. If the module has a separate power supply and misses that request, it sleeps after two minutes without a valid frame from the instrument. This also applies with **Sleep when idle → Never** or a connected Bluetooth LE or Wi-Fi client. An update in progress can finish first. **Development Mode** keeps the module awake.
+
 The instrument remembers a successful **Power** on and a selected **Power** off in **Wireless Module**. It also remembers the last **Wi-Fi mode** confirmed by the module after a selection or a network join from the instrument. If the module was left on, the instrument wakes it at startup and re-applies that Wi-Fi mode once the link is up. A module that has already brought up Wi-Fi, such as after wireless SWD, keeps its active network. Idle sleep and web-admin changes leave the instrument's startup settings in place. The ESP keeps Bluetooth LE and the other module settings and restores Bluetooth LE when the link is up. The instrument keeps this state in `settings.json` as `companion.power`, `companion.wifi_mode` (`off`, `station` or `access_point`) and `companion.installed`. It writes only the fields that differ from their defaults (off, off, no module).
 
 The status bar shows a Wi-Fi indicator after a module has connected. The indicator sits left of the battery, or left of the profile icon when that is shown:

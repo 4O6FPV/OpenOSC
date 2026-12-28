@@ -31,6 +31,12 @@ public:
 #endif
     bool start();
     bool stop(bool releaseForRestart = false);
+    // The instrument powers off, and the module may keep a supply of its own (GitHub #779). Sleep, or ReleaseLink
+    // in Development Mode, goes ahead of a request still without its reply and is repeated until its own, for a
+    // bounded time. Called on every pass until stopped().
+    void powerOff(uint32_t now);
+    // The module is owed no Sleep or ReleaseLink: it has answered, its time is up, or there is no link.
+    bool stopped() const { return !active() && state_ != State::Stopping; }
     bool request(Command command, const uint8_t *data = nullptr, size_t size = 0);
     bool set(Command command, uint8_t value) { return request(command, &value, 1); }
     bool join(unsigned network, const char *password);
@@ -96,6 +102,7 @@ private:
     void releaseStream();
     void serviceStream(uint32_t now, InstrumentUsb &usb, scpi::Engine &engine);
     void serviceTransfer(uint32_t now, InstrumentUsb &usb);
+    bool overtaken() const; // By a power off's Sleep: the request in flight is given up.
     void missed(uint32_t now);
     bool revertAfterSilence(uint32_t now);
     void expire(uint32_t now, InstrumentUsb &usb);
@@ -126,6 +133,7 @@ private:
     uint8_t ceiling_ = PreferredSpeed; // The Speeds[] index the next Link asks for at most.
     uint8_t best_ = 0;                 // The fastest the module agreed to since the start.
     uint32_t speedStableSince_ = 0, sentAt_ = 0;
+    uint32_t powerOffBy_ = 0; // While powerOff_: the link ends then, answered or not.
     Retry retry_;
     uint16_t credit_ = 0;
     // A Stream request until its reply: head and output, from the GUI heap while a session streams.
@@ -141,7 +149,7 @@ private:
     bool busBlocked_ = false, transferActive_ = false;
     bool peerMayBeFast_ = false;
     bool loadingNetworks_ = false, queuedCommand_ = false, reject_ = false, touched_ = false;
-    bool autoClockPending_ = false;
+    bool autoClockPending_ = false, powerOff_ = false;
     bool buzzerAwaitingStatus_ = false;
 };
 Link &link();

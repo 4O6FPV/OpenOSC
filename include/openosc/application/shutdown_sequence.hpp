@@ -36,7 +36,7 @@ public:
         virtual bool saveTheme() = 0;            // True when nothing was pending or it is saved.
         virtual bool savePreferences() = 0;
         virtual void stopInstruments() = 0;      // USB, capture, DMM, GEN; recorders finish their files.
-        virtual bool instrumentsStopped() = 0;
+        virtual bool instrumentsStopped() = 0;   // And the Wireless Module told to sleep.
         virtual void cancelRecorders() = 0;
         virtual bool unmount() = 0;
         virtual bool restoreAddressing() = 0;

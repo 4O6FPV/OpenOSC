@@ -28,8 +28,6 @@ constexpr gpio_num_t Receive = gpio_num_t(COMPANION_SWCLK), Transmit = gpio_num_
 constexpr gpio_num_t Recovery = gpio_num_t(COMPANION_RECOVERY);
 constexpr InstrumentWake Wake{Receive};
 constexpr uart_port_t Uart = UART_NUM_1;
-// Keep the web admin reachable after a handoff while the instrument reconnects.
-constexpr uint32_t ReconnectGraceMs = 120000;
 constexpr uint32_t DevelopmentAccessMs = 12000;
 constexpr uint32_t WebSwdQuietMs = 1000;
 uint32_t milliseconds() { return esp_timer_get_time() / 1000; }
@@ -107,6 +105,7 @@ public:
         remote_.initialize();
         const auto boot = milliseconds();
         uint32_t reconnectAt = boot;
+        uint32_t lastFrame = boot;
         uint32_t lastInputAt = boot;
         uint32_t bridgeActivity = bridge_.activity();
         SleepTimer sleepTimer(boot);
@@ -144,13 +143,13 @@ public:
             }
             // The agreed speed with no valid frame for a while: back to Baud, where the instrument
             // returns after a failed transfer.
-            if (speed_ && now - lastFrame_ >= SpeedRevertMs) setSpeed(0, now);
+            if (speed_ && now - lastFrame >= SpeedRevertMs) setSpeed(0);
             bool sleepConfirmed = false;
             for (int i = 0; i < count; ++i) {
                 Frame frame;
                 const auto kind = wire_.feed(input[i], frame, long_);
                 if (kind == Receiver::Kind::None) continue;
-                lastFrame_ = now;
+                lastFrame = now;
                 if (kind == Receiver::Kind::Long) {
                     if (linked) stream(sleepTimer);
                     continue;
@@ -165,7 +164,7 @@ public:
                     repeatedFetch(frame.sequence, now);
                     if (reply_.command == Command::Link && switchTo_ < SpeedCount) { // After its Ok has gone out.
                         uart_wait_tx_done(Uart, pdMS_TO_TICKS(10) + 1);
-                        setSpeed(switchTo_, now);
+                        setSpeed(switchTo_);
                         switchTo_ = SpeedCount;
                     }
                     if (reply_.command == Command::ReleaseLink && reply_.data[0] == uint8_t(Result::Ok)) {
@@ -176,7 +175,7 @@ public:
                         buzzer_.stop();
                         linked = haveReply_ = false;
                         reconnectAt = now;
-                        if (speed_) setSpeed(0, now); // The instrument comes back at Baud.
+                        if (speed_) setSpeed(0); // The instrument comes back at Baud.
                     }
                     if (sleepTimer.pending() && reply_.data[0] == uint8_t(Result::Sleeping)) {
                         sleepConfirmed = true;
@@ -221,10 +220,10 @@ public:
                 if (uint32_t(now - boot) >= 2500) break;
                 continue;
             }
-            if (!linked && now - reconnectAt >= ReconnectGraceMs && !network_.developmentEnabled() && !portal_.updating()) break;
-            // Give the instrument time to fetch the sleep status. A continuous capture can defer
-            // replies indefinitely, so the ESP still sleeps when the grace period expires.
-            if (sleepConfirmed || sleepTimer.due(now)) break;
+            // After a handoff the instrument gets the same grace period to reconnect.
+            // Once linked, only a valid GPIO frame renews it, even with an active BLE session.
+            if (sleepTimer.due(now, linked ? lastFrame : reconnectAt, sleepConfirmed) &&
+                !network_.developmentEnabled() && !portal_.updating()) break;
             const auto swdReady = [&] {
                 // A connected instrument may hold SWCLK as a UART output while waiting for a trigger.
                 return network_.developmentEnabled() && !linked && now - reconnectAt >= WebSwdQuietMs &&
@@ -376,11 +375,10 @@ private:
         uart_write_bytes(Uart, encoded, size);
     }
     // Baud when the agreed speed cannot be set.
-    void setSpeed(unsigned index, uint32_t now) {
+    void setSpeed(unsigned index) {
         if (uart_set_baudrate(Uart, Speeds[index]) != ESP_OK) index = 0;
         if (!index) uart_set_baudrate(Uart, Baud);
         speed_ = index;
-        lastFrame_ = now;
         fetches_ = 0;
     }
     // The same reply asked for again and again at an agreed speed (not one backlog read at once):
@@ -391,7 +389,7 @@ private:
         fetchAt_ = now;
         if (++fetches_ >= RepeatedFetches) {
             uart_wait_tx_done(Uart, pdMS_TO_TICKS(10) + 1);
-            setSpeed(0, now);
+            setSpeed(0);
         }
     }
     void apply(const PortalRequest &request, uint32_t now) {
@@ -524,7 +522,7 @@ private:
     LongFrame long_{};
     Frame reply_{};
     unsigned speed_ = 0, switchTo_ = SpeedCount, fetches_ = 0; // Speeds[] indices (SpeedCount: none); repeated fetches.
-    uint32_t lastFrame_ = 0, fetchAt_ = 0;
+    uint32_t fetchAt_ = 0;
     uint8_t fetched_ = 0;
     bool haveReply_ = false;
     uint32_t prepared_ = 0, developmentStatusAt_ = 0;

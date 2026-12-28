@@ -72,10 +72,9 @@ public:
     void stopInstruments() override { if (a_.usb_) a_.usb_->stop(); a_.stopBootGuard(); a_.data_.beginShutdown(); }
     bool instrumentsStopped() override {
 #if defined(__arm__)
-        // The module keeps its supply through a restart or entry to Recovery.
-        const auto &link = companion::link();
-        if (a_.shutdownSequence_.action() != ShutdownAction::PowerOff &&
-            (link.active() || link.state() == companion::Link::State::Stopping)) return false;
+        // The module keeps its supply through a restart or entry to Recovery, and through a power off when it
+        // has one of its own (GitHub #779). serviceCompanion() tells it; Link::powerOff bounds that wait.
+        if (!companion::link().stopped()) return false;
 #endif
         return !a_.recorder_ && a_.data_.shutdownReady();
     }
