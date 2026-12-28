@@ -2,10 +2,15 @@
 #include "openosc/acquisition/spectrum_level.hpp"
 #include "openosc/data/decimal.hpp"
 #include "openosc/i18n/text.hpp"
+#include "openosc/i18n/utf8.hpp"
+#include "openosc/ui/components/plugin_value.hpp"
 #include "openosc/ui/scope/counter_estimate.hpp"
 #include "openosc/ui/scope/cursor_control.hpp"
 #include "openosc/ui/scope/display_scale.hpp"
 #include "openosc/ui/scope/format.hpp"
+#include "openosc/ui/scope/plugin_choice.hpp"
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -99,7 +104,7 @@ bool ScopeFooter::replan() {
         if (plot::CursorControl::available(model_->options()))
             cursors = (lines.time ? FooterPages::TimeCursors : 0) | (lines.voltage ? FooterPages::LevelCursors : 0);
     } else if (countersValid_) for (unsigned c = 0; c < 2; ++c) enabled[c] = counters_.enabled & (1U << c);
-    return pages_.plan(selection_, enabled, spectrum, scales, eye, cursors);
+    return pages_.plan(selection_, enabled, spectrum, scales, eye, cursors, plot::PluginChoice::numbersShown());
 }
 bool ScopeFooter::enabled(unsigned channel) const {
     return model_ ? model_->metadata().channels[channel].enabled : !countersValid_ || (counters_.enabled & (1U << channel));
@@ -134,6 +139,11 @@ void ScopeFooter::paint() {
     case FooterPages::Kind::Scales: scalesPage(); break;
     case FooterPages::Kind::Spectrum: spectrumPage(); break;
     case FooterPages::Kind::Eye: eyePage(); break;
+    case FooterPages::Kind::Plugin:
+#if OPENOSC_PLUGINS
+        pluginPage();
+#endif
+        break;
     }
     for (auto &panel : panels_) panel.commit(count != 0);
     // A dot per page, the one on show bright; none when there is only one.
@@ -144,6 +154,51 @@ void ScopeFooter::paint() {
         lv_obj_set_style_bg_color(dots_[i], lv_color_hex(i == pages_.page() ? theme_->foreground : theme_->grid), 0);
     }
 }
+#if OPENOSC_PLUGINS
+void ScopeFooter::pluginChanged() {
+    if (replan() || (pages_.count() && pages_.kind() == FooterPages::Kind::Plugin)) paint();
+}
+// "PLG" and a number in each panel, in MATH's colour, while they are of the record on show or, in RUN, of one just
+// before it (PluginLayer::recent); else "--" in grey. A panel without a number has the plugin's name or its own line.
+void ScopeFooter::pluginPage() {
+    const auto *layer = plot::PluginLayer::running();
+    if (!layer || !model_) return;
+    const bool fresh = layer->matches(model_->metadata()) || layer->recent();
+    const uint32_t color = fresh ? theme_->math : theme_->muted, tags = tagColor(color, theme_->background);
+    const unsigned numbers = std::min(layer->readouts(), Panels);
+    for (unsigned p = 0; p < Panels; ++p) {
+        look(p, &color);
+        int x = 0;
+        if (!p) {
+            panels_[p].add(x, "PLG", tags, 11);
+            x = Elements::textWidth("PLG", 11) + ReadoutText::TagGap;
+        }
+        char text[24];
+        unsigned size = 12;
+        if (p >= numbers) { // Printable ASCII, as the package and the session check it.
+            const bool line = fresh && *layer->status() && (p || numbers);
+            utf8::copy(text, sizeof text, line ? layer->status() : !p || numbers ? layer->name() : "");
+            if (Elements::textWidth(text) > Layout::TextWidth - x) size = 11;
+            for (size_t n = std::strlen(text); n && Elements::textWidth(text, size) > Layout::TextWidth - x;) text[--n] = 0;
+        } else {
+            const auto readout = layer->readout(p);
+            panels_[p].add(x, readout.label, tags);
+            x += Elements::textWidth(readout.label) + ReadoutText::TagGap;
+            const int room = Layout::TextWidth - x;
+            const char *unit = PluginValue::unit(readout.unit);
+            char number[16];
+            if (!fresh || !std::isfinite(readout.value)) utf8::copy(text, sizeof text, "--");
+            else {
+                const bool whole = Decimal::fixed(readout.value, readout.decimals, number, sizeof number);
+                if (whole) std::snprintf(text, sizeof text, "%s%s", number, unit);
+                if (!whole || Elements::textWidth(text, 11) > room) plot::Format::quantity(readout.value, unit, text, sizeof text, 4);
+            }
+            if (Elements::textWidth(text) > room) size = 11;
+        }
+        panels_[p].add(x, text, color, size);
+    }
+}
+#endif
 void ScopeFooter::readoutPage() {
     for (unsigned c = 0; c < Panels; ++c) readoutPanel(c);
 }

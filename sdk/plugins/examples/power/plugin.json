@@ -1,0 +1,9 @@
+{
+    "id": "example.power",
+    "name": "Power",
+    "abi": "0.3",
+    "requires": ["record", "dual", "stats", "trace"],
+    "optional": ["cursors", "marker"],
+    "params": [{"label": "Limit W", "default": 1, "min": 0, "max": 1000}],
+    "files": ["power.c"]
+}

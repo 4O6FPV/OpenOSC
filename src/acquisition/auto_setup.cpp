@@ -69,7 +69,18 @@ bool AutoSetup::observe(const FrameView &frame,uint32_t now,const CounterSnapsho
     }
     sequence_=metadata.sequence; hasSequence_=true;
     SignalSummary summaries[2]; uint8_t usable=0;
-    if (vertical(frame,summaries,usable)) { timing_=false; return changed(now); }
+    if (vertical(frame,summaries,usable)) {
+        // Successive short surveys can see different parts of a slow wave. In that case the
+        // range or offset may change on every trial, starving timing() of a settled record.
+        // After the initial gain adjustment, give a partial cycle a longer survey as well.
+        const auto &s=summaries[channel_];
+        if (attempts_>=3 && !provisional_ && trial_.timebaseNs==SurveyTimebaseNs &&
+            (usable&(1U<<channel_)) && s.maximum-s.minimum>=4 &&
+            periodicity(frame,Channel(channel_),{s.minimum,s.maximum,true}).edges<2)
+            trial_.timebaseNs*=10;
+        timing_=false;
+        return changed(now);
+    }
     if (!active()) return false;
     if (!usable) { state_=State::NoSignal; return false; }
     // The level and the edge bands come from the bulk of the codes: one spike must not lift the

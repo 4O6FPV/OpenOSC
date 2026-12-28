@@ -3,6 +3,7 @@
 #include "lvgl.h"
 #include <cstdint>
 
+namespace openosc::plugin { class Extension; }
 namespace openosc::ui {
 // What a Scope plugin's picture shows now. The texts are the owner's and outlive the view.
 struct PluginFrame {
@@ -14,6 +15,7 @@ struct PluginFrame {
     const char *allowed = nullptr; // Its actions are let through, and what they made so far. nullptr: they are not.
     Readout readouts[Readouts];
     unsigned count = 0;
+    const plugin::Extension *(*extension)() = nullptr;
     bool whole = false; // The picture on the whole screen, its numbers in a line over it.
 };
 // The picture of a Scope plugin (docs/PLUGINS.md) over the instrument screen: 240 x 180 with the plugin's

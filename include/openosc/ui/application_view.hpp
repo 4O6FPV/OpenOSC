@@ -41,6 +41,10 @@ public:
     // The cursor lines and the active one: the plot and the values in the footer take them at once.
     void cursorLines(const plot::CursorOptions &cursors);
     void cursorFocus(plot::CursorLine line);
+#if OPENOSC_PLUGINS
+    // A plugin's part of the Scope (plot::PluginLayer): its numbers, and with `plot` its curve or marks.
+    void pluginChanged(bool plot);
+#endif
     const ui::ScopeFooter &scopeFooter() const { return host_.scopeFooter(); } // Its pages and basis indicator.
     void scopeAutoSetup(bool active) { scope_.autoSetup(active); refreshIndicators(); }
     void scopeCalibrating(bool active) { scope_.calibrating(active); refreshIndicators(); }

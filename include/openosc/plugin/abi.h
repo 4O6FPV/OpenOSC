@@ -1,18 +1,18 @@
 #ifndef OPENOSC_PLUGIN_ABI_H
 #define OPENOSC_PLUGIN_ABI_H
 /*
- * OpenOSC plugin ABI 0.2: the one definition of what the instrument, a plugin and the packager agree on.
+ * OpenOSC plugin ABI 0.3: the one definition of what the instrument, a plugin and the packager agree on.
  * Included by the firmware (C++17), by a plugin (C11, wasm32) and by host tools, so it is plain C with
  * fixed layouts. The guide for authors is docs/PLUGINS.md.
  *
- * All integers and IEEE 754 binary64 fields are little endian. The 0.2 host also runs 0.1 packages
+ * All integers and IEEE 754 binary64 fields are little endian. The 0.3 host also runs 0.1 and 0.2 packages
  * with their original layouts and limits. All extensions use previously unused space in the same page.
  */
 #include <stddef.h>
 #include <stdint.h>
 
 #define OSC_ABI_MAJOR 0
-#define OSC_ABI_MINOR 2
+#define OSC_ABI_MINOR 3
 
 #ifdef __cplusplus
 #define OSC_STATIC_ASSERT(condition, message) static_assert(condition, message)
@@ -36,6 +36,7 @@ extern "C" {
 /* What a plugin computes on: the kind and the source together. */
 enum {
     OSC_KIND_SCALAR = 1, /* osc_eval_v1: one displayed DMM reading in, one number out. */
+    OSC_KIND_EXTENSION = 3, /* 0.3: stateful event processing and typed results. */
     OSC_KIND_BLOCK = 2   /* osc_step_v1: a Scope record in blocks, or a generator table. */
 };
 /* The sources of OSC_KIND_SCALAR. The reading arrives in the base unit given here. */
@@ -78,7 +79,7 @@ typedef struct OscPackageHeader {
     char unit[8];        /* Of a scalar result. A block plugin names its units in OscReadout: "-" here. */
     uint8_t param_count; /* 0..OSC_MAX_PARAMS, or up to OSC_BLOCK_PARAMS for a block in 0.2. */
     uint8_t decimals;    /* Decimal places of a scalar result, 0..OSC_MAX_DECIMALS. */
-    uint8_t reserved[10]; /* 0.2: reserved[0] is the profile's feature bits. All other bytes zero. */
+    uint8_t reserved[10]; /* 0.2: reserved[0] is the profile's feature bits. 0.3: required and optional port masks, two little-endian u32s. Unused bytes zero. */
     uint32_t crc32;      /* As in zlib, over bytes [0, 92) and then [96, end of file). */
 } OscPackageHeader;
 
@@ -208,7 +209,8 @@ enum {
     OSC_CONTEXT_ARMED = 1u << 1,
     OSC_CONTEXT_KEY = 1u << 2,
     OSC_CONTEXT_OTHER = 1u << 3,
-    OSC_CONTEXT_REFERENCE = 1u << 4
+    OSC_CONTEXT_REFERENCE = 1u << 4,
+    OSC_CONTEXT_OTHER_AMPERES = 1u << 5 /* 0.3: the second channel is current. */
 };
 
 typedef struct OscContext {
@@ -272,6 +274,131 @@ typedef struct OscOutput {
         uint16_t codes[OSC_AWG_MAX_POINTS];
     };
 } OscOutput;
+
+/* ---- 0.3 extensions: osc_step_v1 with a page, including the 0.2 input/context/readouts ---- */
+enum {
+    OSC_PORT_HOLD = 1u << 0,
+    OSC_PORT_LOG = 1u << 1,
+    OSC_PORT_SAVE = 1u << 2,
+    OSC_PORT_TIMER = 1u << 3,
+    OSC_PORT_RECORD = 1u << 4,
+    OSC_PORT_DUAL = 1u << 5,
+    OSC_PORT_KEY = 1u << 6,
+    OSC_PORT_REFERENCE = 1u << 7,
+    OSC_PORT_METER = 1u << 8,
+    OSC_PORT_LIVE = 1u << 9,
+    OSC_PORT_TRACE = 1u << 10,
+    OSC_PORT_MARKER = 1u << 11,
+    OSC_PORT_DECODER = 1u << 12,
+    OSC_PORT_EDGES = 1u << 13,
+    OSC_PORT_FFT = 1u << 14,
+    OSC_PORT_CURSORS = 1u << 15,
+    OSC_PORT_PANEL = 1u << 16,
+    OSC_PORT_STORE = 1u << 17,
+    OSC_PORT_COMMAND = 1u << 18,
+    OSC_PORT_CAPTURE = 1u << 19,
+    OSC_PORT_SINGLE = 1u << 20,
+    OSC_PORT_GENERATOR = 1u << 21,
+    OSC_PORT_RANGE = 1u << 22,
+    OSC_PORT_STATS = 1u << 23,
+};
+#define OSC_KNOWN_PORTS 0xffffffu
+#define OSC_EVENT_OFFSET 2048u
+#define OSC_STORE_OFFSET 3088u
+#define OSC_REPLY_OFFSET 6784u
+#define OSC_STORE_BYTES 256u
+#define OSC_MAX_EDGES 64u
+#define OSC_FFT_BANDS 64u
+#define OSC_TRACE_POINTS 640u
+#define OSC_MARKERS 16u
+#define OSC_PACKETS 192u
+#define OSC_WIDGETS 24u
+#define OSC_STEP_POINTS 48u
+#define OSC_STEP_PACKETS 6u
+#define OSC_STEP_WIDGETS 12u
+#define OSC_STEP_MARKERS 4u
+enum {
+    OSC_EVENT_START = 1, OSC_EVENT_RECORD = 2, OSC_EVENT_METER = 3, OSC_EVENT_KEY = 4,
+    OSC_EVENT_TIMER = 5, OSC_EVENT_SETTINGS = 6, OSC_EVENT_COMMAND = 7, OSC_EVENT_RESULT = 8,
+    OSC_EVENT_FFT = 9
+};
+enum {
+    OSC_METER_VALID = 1, OSC_METER_HELD = 2, OSC_METER_AUTO = 4, OSC_METER_RELATIVE = 8,
+    OSC_METER_GAP = 16, OSC_METER_AC = 32
+};
+enum {
+    OSC_CONTROL_TIMEBASE = 1, OSC_CONTROL_RANGE = 2, OSC_CONTROL_TRIGGER = 3, OSC_CONTROL_SINGLE = 4,
+    OSC_CONTROL_FREQUENCY = 5, OSC_CONTROL_RESTORE = 6, OSC_CONTROL_AUTO = 7
+};
+enum {
+    OSC_RESULT_OK = 1, OSC_RESULT_BUSY = 2, OSC_RESULT_DENIED = 3, OSC_RESULT_INVALID = 4,
+    OSC_RESULT_UNSUPPORTED = 5, OSC_RESULT_STALE = 6
+};
+enum {
+    OSC_WIDGET_TEXT = 1, OSC_WIDGET_LINE = 2, OSC_WIDGET_BOX = 3
+};
+
+typedef struct OscEdge {
+    uint32_t index, level;
+} OscEdge;
+
+typedef struct OscEvent {
+    uint32_t kind, ports, key, result;
+    uint32_t cursor_a, cursor_b; /* Record indices or OSC_NO_TRIGGER. */
+    uint32_t meter_flags, meter_sequence, meter_ms, meter_source;
+    double meter_value, meter_secondary; /* Base units. Invalid values are NaN. */
+    char command[64]; /* A PLUG:EXEC message, copied verbatim. */
+    uint32_t edge_count, initial_level;
+    OscEdge edges[OSC_MAX_EDGES]; /* Rising (1) or falling (0) crossing of code 128. */
+    double minimum, maximum, mean, rms; /* Block statistics in unsigned code units. */
+    double fft_hz; /* Frequency span of one band. */
+    float bands[OSC_FFT_BANDS]; /* Peak amplitudes of consecutive FFT bands. */
+    uint32_t store_size, operation; /* Bytes at OSC_STORE_OFFSET. Operation completed for RESULT. */
+    /* STATS + DUAL: calibrated moments over this block inside both cursors (inclusive), or the whole
+     * block without a cursor pair. Zero count if the channels cannot be calibrated or no samples intersect. */
+    uint32_t pair_count, peak_index;
+    double sum_xx, sum_xy, sum_yy, peak_xy;
+} OscEvent;
+
+typedef struct OscControl {
+    uint32_t op, channel;
+    double value;
+} OscControl;
+typedef struct OscPoint {
+    uint32_t index;
+    float value;
+} OscPoint;
+typedef struct OscMarker {
+    uint32_t index;
+    char text[20];
+} OscMarker;
+typedef struct OscPacket {
+    uint32_t first, last, value, flags;
+    char text[32];
+} OscPacket;
+typedef struct OscWidget {
+    uint32_t kind;
+    int16_t x, y, x2, y2;
+    uint32_t rgb;
+    char text[24];
+} OscWidget;
+
+typedef struct OscReply {
+    OscControl control; /* One operation, on OSC_DONE only. */
+    uint32_t point_count, marker_count, packet_count, widget_count;
+    uint32_t store_size; /* Nonzero replaces the private data when the user saves settings. */
+    uint32_t clear_panel;
+    OscPoint points[OSC_STEP_POINTS];
+    OscMarker markers[OSC_STEP_MARKERS];
+    OscPacket packets[OSC_STEP_PACKETS];
+    OscWidget widgets[OSC_STEP_WIDGETS];
+} OscReply;
+
+OSC_STATIC_ASSERT(sizeof(OscEvent) == 984 && OSC_EVENT_OFFSET + sizeof(OscEvent) <= OSC_REQUEST_OFFSET, "event layout");
+OSC_STATIC_ASSERT(sizeof(OscReply) == 1288 && OSC_REPLY_OFFSET + sizeof(OscReply) <= OSC_GUEST_OFFSET, "reply layout");
+OSC_STATIC_ASSERT(OSC_CONTEXT_OFFSET + sizeof(OscContext) <= OSC_EVENT_OFFSET, "context precedes event");
+OSC_STATIC_ASSERT(OSC_OUTPUT_OFFSET + sizeof(OscOutput) <= OSC_REPLY_OFFSET, "output precedes reply");
+OSC_STATIC_ASSERT(OSC_REQUEST_OFFSET + sizeof(OscRequest) <= OSC_STORE_OFFSET && OSC_STORE_OFFSET + OSC_STORE_BYTES <= OSC_OUTPUT_OFFSET, "store layout");
 
 /* ---- The layouts, the same for every compiler ------------------------------------------------------ */
 

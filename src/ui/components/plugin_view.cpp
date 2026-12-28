@@ -1,5 +1,6 @@
 #if OPENOSC_PLUGINS
 #include "openosc/ui/components/plugin_view.hpp"
+#include "openosc/plugin/extension.hpp"
 #include "openosc/ui/components/elements.hpp"
 #include "openosc/ui/components/text_fit.hpp"
 #include "openosc/ui/screens/screen_layout.hpp"
@@ -84,6 +85,31 @@ void label(lv_layer_t *layer, TextRef text, int x, int y, int width, int height,
     if (lv_area_intersect(&layer->_clip_area, &saved, &area)) lv_draw_label(layer, &d, &area);
     layer->_clip_area = saved;
 }
+// Read only validated, committed host data. Never enter the interpreter in a draw callback.
+void drawPanel(lv_layer_t *layer, const plugin::Extension &ext, const lv_area_t &area, int width, int height) {
+    const auto px = [&](int x) { return area.x1 + x * width / PluginFrame::Width; };
+    const auto py = [&](int y) { return area.y1 + y * height / PluginFrame::Height; };
+    const auto saved = layer->_clip_area;
+    if (lv_area_intersect(&layer->_clip_area, &saved, &area)) {
+        for (unsigned i = 0; i < ext.widgetCount(); ++i) {
+            const auto &w = ext.widget(i);
+            const int x = px(w.x), y = py(w.y), x2 = px(w.x2), y2 = py(w.y2);
+            if (w.kind == OSC_WIDGET_TEXT)
+                label(layer, w.text, x, y, area.x2 - x + 1, 18, w.rgb, 14);
+            else if (w.kind == OSC_WIDGET_BOX)
+                fill(layer, {std::min(x, x2), std::min(y, y2), std::max(x, x2), std::max(y, y2)}, w.rgb);
+            else {
+                lv_draw_line_dsc_t line;
+                lv_draw_line_dsc_init(&line);
+                line.color = lv_color_hex(w.rgb);
+                line.p1 = {lv_value_precise_t(x), lv_value_precise_t(y)};
+                line.p2 = {lv_value_precise_t(x2), lv_value_precise_t(y2)};
+                lv_draw_line(layer, &line);
+            }
+        }
+    }
+    layer->_clip_area = saved;
+}
 } // namespace
 
 void PluginView::open(const Theme &theme) {
@@ -128,6 +154,15 @@ void PluginView::picture(lv_layer_t *layer, int x, int y, int width, int height)
         return;
     }
     fill(layer, area, theme_->panel);
+    if (frame_.extension) {
+        auto *ext = frame_.extension();
+        if (ext && ext->widgetCount()) drawPanel(layer, *ext, area, width, height);
+        else {
+            label(layer, frame_.name, x + 4, y + height / 2 - 24, width - 8, 18, theme_->foreground, 14, LV_TEXT_ALIGN_CENTER);
+            label(layer, frame_.status, x + 4, y + height / 2, width - 8, 40, theme_->muted, 14, LV_TEXT_ALIGN_CENTER);
+        }
+        return;
+    }
     label(layer, TextId::NoDataValue, x + 4, y + height / 2 - 9, width - 8, 18, theme_->muted, 14, LV_TEXT_ALIGN_CENTER);
 }
 // The name, the numbers with their names, then the plugin's own line on what is left.

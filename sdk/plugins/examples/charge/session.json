@@ -1,0 +1,9 @@
+{
+    "events": [
+        {"event": "meter", "source": "dc_current", "value": 1, "sequence": 1},
+        {"event": "meter", "source": "dc_current", "value": 1, "sequence": 1, "after": 0, "expect": {"readouts": [{"value": 0}, {"label": "Gaps", "value": 0}]}},
+        {"event": "meter", "source": "dc_current", "value": 1, "after": 1800, "expect": {"readouts": [{"label": "Charge", "value": 0.5}, {"value": 0}]}},
+        {"event": "meter", "source": "dc_current", "value": 1, "after": 3000, "expect": {"readouts": [{"value": 0.5}, {"label": "Gaps", "value": 1}]}},
+        {"event": "command", "command": "RESET", "expect": {"readouts": [{"value": 0}, {"value": 0}], "store": "0000000000000000"}}
+    ]
+}

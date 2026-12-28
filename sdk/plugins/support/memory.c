@@ -51,3 +51,10 @@ void *memset(void *to, int value, size_t size) {
     while (size--) *d++ = (uint8_t)value;
     return to;
 }
+
+int memcmp(const void *left, const void *right, size_t size) {
+    const uint8_t *a = left, *b = right;
+    for (size_t i = 0; i < size; ++i)
+        if (a[i] != b[i]) return (int)a[i] - (int)b[i];
+    return 0;
+}

@@ -1,0 +1,7 @@
+{
+    "id": "example.midi",
+    "name": "MIDI monitor",
+    "abi": "0.3",
+    "requires": ["record", "edges", "decoder"],
+    "files": ["midi.c"]
+}

@@ -1,5 +1,7 @@
 #pragma once
 #include "openosc/plugin/runtime.hpp"
+#include "openosc/plugin/extension.hpp"
+#include <new>
 #include "openosc/plugin/abi.h"
 
 namespace openosc::plugin {
@@ -19,9 +21,14 @@ public:
         char status[sizeof(OscOutput::status)];
     };
     union Output {
+        Extension extension;
+        Output() {}
         uint8_t pixels[OSC_CANVAS_HEIGHT][OSC_CANVAS_WIDTH];
         uint16_t codes[OSC_AWG_MAX_POINTS];
     };
+    static_assert(sizeof(Output) == OSC_CANVAS_HEIGHT * OSC_CANVAS_WIDTH, "Extensions share the canvas");
+    Extension &install(uint32_t ports) { return *new (&output_->extension) Extension(ports); }
+    void previous(uint8_t code) { previous_ = code; }
     enum class Step : uint8_t { More, Done, Failed };
     explicit BlockJob(Output &output) : output_(&output) {}
 #ifdef OPENOSC_GD32H737
@@ -79,7 +86,7 @@ private:
     const char *error_ = "";
     char message_[40]{};
     uint16_t codes_ = 0;
-    uint8_t minor_ = 1, features_ = 0;
+    uint8_t minor_ = 1, features_ = 0, previous_ = 0;
     bool running_ = false, touched_ = false, picture_ = false, changed_ = false;
 };
 } // namespace openosc::plugin

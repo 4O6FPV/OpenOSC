@@ -1,4 +1,5 @@
 #include "openosc/ui/scope/painter.hpp"
+#include "openosc/ui/scope/plugin_choice.hpp"
 #include "openosc/ui/scope/tag_digits.hpp"
 #include <algorithm>
 
@@ -77,10 +78,10 @@ void Painter::markers() {
         ZeroTags::place(zero, shown, h + 1, centre);
         for (unsigned c = 0; c < 2; ++c)
             if (shown[c]) zeroTag(c, zero[c], centre[c], h);
-        if (o.showsMath() && traces[math].enabled)
+        if (PluginChoice::builtInMath(o) && traces[math].enabled)
             zeroTag(math, traces[math].zero, ZeroTags::mathCentre(traces[math].zero, h + 1, shown, centre), h);
     }
-    if (o.showsMath() && traces[math].enabled) {
+    if (PluginChoice::builtInMath(o) && traces[math].enabled) {
         if (traces[math].clippedTop) text("^", w - 36, 0, palette_.math, 12);
         if (traces[math].clippedBottom) text("v", w - 36, h - 13 - bottomInset_, palette_.math, 12);
     }

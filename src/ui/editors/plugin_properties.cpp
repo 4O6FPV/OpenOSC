@@ -1,5 +1,6 @@
 #if OPENOSC_PLUGINS
 #include "openosc/ui/editors/plugin_properties.hpp"
+#include "openosc/application/plugin_display.hpp"
 #include "openosc/data/decimal.hpp"
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/plugin/abi.h"
@@ -22,6 +23,7 @@ void quantity(double value, unsigned decimals, const char *unit, char *output, s
 const char *input(const plugin::Manifest &m, unsigned source) { // OSC_SOURCE_*.
     static constexpr const char *meter[] = {"DC V", "AC V", "DC A", "AC A", "Ω", "F", "Hz", "°C", "Continuity"};
     static constexpr const char *block[] = {"CH1", "CH2", "AWG", "DMM digits"};
+    if (m.extension() && !m.scope()) return m.meter() ? "DMM" : "Events";
     --source;
     if (m.kind == OSC_KIND_SCALAR) return source < sizeof meter / sizeof *meter ? meter[source] : "";
     return source < sizeof block / sizeof *block ? block[source] : "";
@@ -34,7 +36,7 @@ bool PluginProperties::awg() const {
 }
 bool PluginProperties::features(unsigned any) const {
     const auto *m = session_.manifest();
-    return m && m->scope() && (m->features & any);
+    return m && (m->scope() || m->extension()) && (m->features & any);
 }
 bool PluginProperties::video() const { return features(OSC_FEATURE_VIDEO); }
 bool PluginProperties::selectable() const {
@@ -43,10 +45,19 @@ bool PluginProperties::selectable() const {
 }
 unsigned PluginProperties::rights() const {
     constexpr unsigned Rights = OSC_FEATURE_HOLD | OSC_FEATURE_LOG | OSC_FEATURE_SAVE;
-    return features(Rights) ? session_.manifest()->features & Rights : 0;
+    const auto *m = session_.manifest();
+    return (features(Rights) ? m->features & Rights : 0) |
+           (m ? m->ports & (OSC_PORT_CAPTURE | OSC_PORT_SINGLE | OSC_PORT_RANGE | OSC_PORT_GENERATOR) : 0);
 }
 void PluginProperties::rightsText(char *output, size_t capacity) const {
     const unsigned r = rights();
+    if (session_.manifest() && session_.manifest()->extension()) {
+        std::snprintf(output, capacity, "%s%s%s%s%s%s%s",
+                      r & OSC_PORT_HOLD ? "HOLD " : "", r & OSC_PORT_LOG ? "log " : "", r & OSC_PORT_SAVE ? "files " : "",
+                      r & OSC_PORT_CAPTURE ? "setup " : "", r & OSC_PORT_SINGLE ? "single " : "",
+                      r & OSC_PORT_RANGE ? "range " : "", r & OSC_PORT_GENERATOR ? "GEN freq" : "");
+        return;
+    }
     const bool hold = r & OSC_FEATURE_HOLD, log = r & OSC_FEATURE_LOG, save = r & OSC_FEATURE_SAVE;
     std::snprintf(output, capacity, "%s%s%s%s%s", hold ? "HOLD" : "", hold && (log || save) ? ", " : "", log ? "log" : "", log && save ? ", " : "",
                   save ? "files" : "");
@@ -79,7 +90,7 @@ const char *PluginProperties::notice() const {
 }
 unsigned PluginProperties::count() const {
     const auto *m = session_.manifest();
-    return m ? parameterRow(m->paramCount) + 2U + (m->abiMinor >= 2 && (selectable() || m->paramCount)) : 1;
+    return m ? parameterRow(m->paramCount) + 2U + PluginDisplay::instance().offersDigits() + (m->abiMinor >= 2 && (selectable() || m->paramCount || m->has(OSC_PORT_STORE))) : 1;
 }
 PluginProperties::Item PluginProperties::item(unsigned row) const {
     const auto *m = session_.manifest();
@@ -90,11 +101,12 @@ PluginProperties::Item PluginProperties::item(unsigned row) const {
     row = parameter(row);
     if (row < m->paramCount) return Item::Parameter;
     if (row == m->paramCount) return Item::Name;
+    if (row == m->paramCount + 2U && PluginDisplay::instance().offersDigits()) return Item::Digits;
     return row == m->paramCount + 1U ? Item::Input : Item::Save;
 }
 PropertyKind PluginProperties::kind(unsigned row) const {
     switch (item(row)) {
-    case Item::File: case Item::Capture: return PropertyKind::Choice;
+    case Item::File: case Item::Capture: case Item::Digits: return PropertyKind::Choice;
     case Item::Show: return generator::PwmOnly && awg() ? PropertyKind::Info : PropertyKind::Action;
     case Item::Enable: case Item::Allow: case Item::Save: return PropertyKind::Action;
     case Item::Input: return selectable() ? PropertyKind::Choice : PropertyKind::Info;
@@ -114,6 +126,7 @@ TextId PluginProperties::nameId(unsigned row) const {
 }
 void PluginProperties::name(unsigned row, char *output, size_t capacity) const {
     switch (item(row)) {
+    case Item::Digits: utf8::copy(output, capacity, "Large digits"); break;
     case Item::Parameter: utf8::copy(output, capacity, param(row).label); break;
     case Item::Name: utf8::copy(output, capacity, session_.manifest()->name); break;
     case Item::Allow: utf8::copy(output, capacity, "Allow actions"); break; // English, as the plugin's own labels.
@@ -131,6 +144,7 @@ void PluginProperties::value(unsigned row, char *output, size_t capacity) const 
         utf8::copy(output, capacity, *file ? file : session_.reading() ? "..." : "--");
         break;
     }
+    case Item::Digits: optionName(row, option(row), output, capacity); break;
     case Item::Allow: rightsText(output, capacity); break;
     case Item::Capture: utf8::copy(output, capacity, PluginCapture::name(capture_)); break;
     case Item::Parameter: setting(param(row), session_.param(parameter(row)), output, capacity); break;
@@ -151,6 +165,7 @@ void PluginProperties::value(unsigned row, char *output, size_t capacity) const 
 }
 unsigned PluginProperties::options(unsigned row) const {
     switch (item(row)) {
+    case Item::Digits: return 2;
     case Item::File: return session_.count();
     case Item::Capture: return unsigned(Preset::Count);
     case Item::Input: return selectable() ? 2 : 0;
@@ -159,6 +174,7 @@ unsigned PluginProperties::options(unsigned row) const {
 }
 unsigned PluginProperties::option(unsigned row) const {
     switch (item(row)) {
+    case Item::Digits: return PluginDisplay::instance().digits();
     case Item::Capture: return unsigned(capture_);
     case Item::Input: return session_.channel() - unsigned(OSC_SOURCE_SCOPE_CH1);
     default: return usable() ? session_.selected() : unsigned(plugin::Session::Files);
@@ -166,6 +182,7 @@ unsigned PluginProperties::option(unsigned row) const {
 }
 void PluginProperties::optionName(unsigned row, unsigned index, char *output, size_t capacity) const {
     switch (item(row)) {
+    case Item::Digits: utf8::copy(output, capacity, index ? "Plugin" : "Reading"); break;
     case Item::Capture: utf8::copy(output, capacity, PluginCapture::name(Preset(index))); break;
     case Item::Input: utf8::copy(output, capacity, input(*session_.manifest(), OSC_SOURCE_SCOPE_CH1 + index)); break;
     default: utf8::copy(output, capacity, session_.filename(index)); break;
@@ -173,6 +190,7 @@ void PluginProperties::optionName(unsigned row, unsigned index, char *output, si
 }
 bool PluginProperties::choose(unsigned row, unsigned index) {
     switch (item(row)) {
+    case Item::Digits: PluginDisplay::instance().digits(index != 0); break;
     case Item::Capture: capture_ = Preset(index); break;
     case Item::Input: session_.channel(uint8_t(OSC_SOURCE_SCOPE_CH1 + index)); break;
     default: wanted_ = index; break;

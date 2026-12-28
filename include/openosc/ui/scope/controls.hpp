@@ -107,6 +107,8 @@ public:
     unsigned choice(unsigned row) const;
     void choiceName(unsigned row, unsigned index, char *output, size_t capacity) const;
     bool chooseFftSource(unsigned index);
+    // An operation, or past the last one the running plugin's curve (PluginChoice): `options` keep their operation.
+    bool chooseMath(unsigned index);
     void adjust(unsigned row, int direction, bool fine = true);
     int32_t number(unsigned row) const;
     void setNumber(unsigned row, int32_t value);

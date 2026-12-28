@@ -20,9 +20,10 @@ public:
     // the capture's DMA runs, every EXTI/SYSCFG/RCC write (configureLines); begin() then arms the
     // prefill delay, cannot fail and touches only TIM14 and the NVIC. start() is both, for callers with no DMA to order.
     // `settleMs` lengthens the prefill: no trigger, Auto timeout or force before it has passed.
-    // `slack` points (TriggerRecord::slack) lengthen both the prefill and the post-trigger delay: the
-    // ring then holds them on each side of the event for the edge the record is cut at.
-    bool prepare(const TriggerSettings &settings,Rational rate,uint32_t samples,uint32_t settleMs=0,uint32_t slack=0);
+    // Leave space around the comparator event for the edge the record is cut at.
+    // A retry can extend the post-trigger history without delaying arming.
+    bool prepare(const TriggerSettings &settings,Rational rate,uint32_t samples,uint32_t settleMs=0,
+                 uint32_t preSlack=0,uint32_t postSlack=0);
     // `holdNs` from now is the earliest a comparator edge is taken (TriggerHoldoff). What outlasts the
     // prefill is waited for with the capture running, so the pre-trigger part is there at its end. A
     // timed video search starts at that end as well: its event comes a whole search later.

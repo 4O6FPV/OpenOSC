@@ -1,4 +1,5 @@
 #include "openosc/ui/scope/controls.hpp"
+#include "openosc/ui/scope/plugin_choice.hpp"
 #include <algorithm>
 
 namespace openosc::plot {
@@ -60,6 +61,13 @@ void Controls::adjustChannel(ChannelOptions &c, unsigned row, int direction) {
     case Position: step(c.positionPermille, direction, 25, -1000, 2000); break;
     default: break;
     }
+}
+bool Controls::chooseMath(unsigned index) {
+    if (index >= choices(MathTrace)) return false;
+    const bool plugin = index == unsigned(Math::Count);
+    PluginChoice::showCurve(plugin);
+    if (!plugin) options.math = Math(index);
+    return true;
 }
 void Controls::adjust(unsigned row, int direction, bool fine) {
     if (!direction)
@@ -193,8 +201,8 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
         step(cursor.yB, direction, fine ? 1 : 25, 0, 1000);
         break;
     case MathTrace: {
-        constexpr unsigned n = unsigned(Math::Count);
-        options.math = Math((unsigned(options.math) + n + (direction % int(n))) % n);
+        const unsigned n = choices(row);
+        chooseMath((choice(row) + n + (direction % int(n))) % n);
         break;
     }
     case MathInput: options.mathInput ^= 1U; break;

@@ -8,6 +8,8 @@
 #include "openosc/platform/input.hpp"
 #include "openosc/platform/input_service.hpp"
 #include "openosc/plugin/abi.h"
+#include "openosc/decode/plugin_source.hpp"
+#include "openosc/plugin/extension.hpp"
 #include "openosc/plugin/session.hpp"
 #include "openosc/settings/instrument_state.hpp"
 #include "openosc/ui/components/plugin_view.hpp"
@@ -104,7 +106,8 @@ void ApplicationController::pluginReading(ui::MeterContext &context) {
             context.pluginIndicator = uint8_t(value);
         return;
     }
-    PluginProperties::result(session, pluginValue_, sizeof pluginValue_);
+    if (session.extension() && session.readouts()) PluginProperties::readout(session, 0, pluginValue_, sizeof pluginValue_);
+    else PluginProperties::result(session, pluginValue_, sizeof pluginValue_);
     if (meterSelecting() != dmm::Function::Unknown) utf8::copy(pluginValue_, sizeof pluginValue_, "--"); // As the reading.
     context.plugin = session.manifest()->name;
     context.pluginValue = pluginValue_;
@@ -144,6 +147,7 @@ void ApplicationController::closePlugins() {
 void ApplicationController::stopPlugins() {
     closePlugins();
     plugin::Session::instance().disable(); // Its open file as well: the volume may go now.
+    stopPluginControl(Board::milliseconds());
     pluginRunning_ = false;
     // A host's change of the Scope had stored the capture chosen for the plugin too. The settings saved now are the
     // user's; the capture itself follows if the shutdown is given up (servicePluginCapture).
@@ -157,26 +161,37 @@ void ApplicationController::rebuiltPlugins() {
     plugins_->stale = true;
 }
 
-// A DMM plugin follows every reading shown. The others work for their panel alone: elsewhere the Scope has
-// the whole CPU. A calibration, Auto Setup, a sweep and the Recorder have it anywhere.
+// Extensions follow their inputs outside the plugin page. Leave the CPU to calibration, Auto Setup,
+// sweeps and the Recorder. The main loop always regains control between short slices.
 void ApplicationController::servicePlugins(uint32_t now) {
     if (shutdownSequence_.active() || recoveryPending_) return;
     releasePluginHold();
     auto &session = plugin::Session::instance();
     const bool busy = data_.zeroBusy() || autoBusy() || bodeOwns() || recorder_ || data_.interleaveMeasurement().active();
-    if (!busy) servicePluginCapture(now);
-    if (!busy && (plugins_ || session.reading() || (state_.mode == MeasurementMode::Multimeter && pluginOnMeter()))) {
+    if (busy) decoder_.pausePlugin(now);
+    if (!busy && !pluginControl_) servicePluginCapture(now);
+    if (!busy && session.extension() && session.extension()->has(OSC_PORT_FFT) && uiReady_ &&
+        state_.mode == MeasurementMode::Oscilloscope && !state_.settingsOpen) {
+        const auto &model = view_.waveform().model();
+        if (model.spectrumCurrent() && model.options().spectrum.channel + 1 == session.channel())
+            session.extension()->spectrum(model.spectrumMagnitudes(), model.spectrum().bins,
+                                          model.spectrum().binHz, model.spectrumRevision());
+    }
+    if (!busy && (plugins_ || session.extension() || session.reading() || (state_.mode == MeasurementMode::Multimeter && pluginOnMeter()))) {
         const uint32_t started = Board::milliseconds();
+        const uint32_t budget = pluginPicture() ? PumpMs : session.extension() ? 1U : 0U;
         do session.service(data_, now);
-        while (session.working() && pluginPicture() && Board::milliseconds() - started < PumpMs);
+        while (budget && session.working() && Board::milliseconds() - started < budget);
         applyPluginActions(now);
     }
+    servicePluginControl(now, true);
     const bool running = session.active();
     if (pluginRunning_ && !running && *session.error()) { // It stopped by itself.
         if (plugins_ && plugins_->page == PluginScreen::Page::Picture) showPluginCard(PluginProperties::EnableRow);
         if (uiReady_) view_.notify(Tooltip::Critical, session.error(), now);
     }
     pluginRunning_ = running;
+    if (decoder_.fromPlugin() && !decoding::PluginSource::name()) remoteDecoder(prefs_.scope.decoder, now);
     if (!plugins_ || panel_ != Panel::Plugins) return;
     const auto &p = *plugins_;
     if (!p.stale) {
@@ -303,6 +318,7 @@ void ApplicationController::showPlugins() {
     const auto &manifest = *session.manifest();
     auto &frame = p.frame;
     frame.pixels = session.pixels();
+    if (manifest.extension()) frame.extension = []() -> const plugin::Extension * { return plugin::Session::instance().extension(); };
     frame.name = manifest.name;
     frame.count = std::min(session.readouts(), ui::PluginFrame::Readouts);
     for (unsigned i = 0; i < frame.count; ++i) {
@@ -392,9 +408,10 @@ void ApplicationController::askPlugin(PluginQuestion question) {
     if (question == PluginQuestion::Replace) utf8::copy(p.text, sizeof p.text, session.filename(p.card.wanted()));
     else if (!m) return;
     else if (question == PluginQuestion::Allow) {
-        char rights[24];
+        char rights[48];
         p.card.rightsText(rights, sizeof rights);
-        std::snprintf(p.text, sizeof p.text, p.card.rights() & OSC_FEATURE_SAVE ? "%s: %s (up to %u), until you leave its picture" : "%s: %s, until you leave its picture",
+        if (m->extension()) std::snprintf(p.text, sizeof p.text, "%s: %s (until exit)", m->name, rights);
+        else std::snprintf(p.text, sizeof p.text, p.card.rights() & OSC_FEATURE_SAVE ? "%s: %s (up to %u), until you leave its picture" : "%s: %s, until you leave its picture",
                       m->name, rights, FileLimit);
     } else std::snprintf(p.text, sizeof p.text, "%s r%lu, %s", m->name, static_cast<unsigned long>(m->revision), m->id);
     p.page = PluginScreen::Page::Question;
@@ -448,13 +465,14 @@ void ApplicationController::showPluginResult(uint32_t now) {
     if (!session.active()) { askPlugin(PluginQuestion::Enable); return; }
     const auto &manifest = *session.manifest();
     if (manifest.kind == OSC_KIND_BLOCK && manifest.source == OSC_SOURCE_AWG) { sendPluginWaveform(now); return; }
-    const bool meter = manifest.meter();
+    const bool meter = manifest.meter() && !manifest.scope() && !manifest.controls();
+    const bool picture = !meter || manifest.has(OSC_PORT_PANEL | OSC_PORT_KEY | OSC_PORT_LOG);
     const auto mode = meter ? MeasurementMode::Multimeter : MeasurementMode::Oscilloscope;
     if (selectMode(mode, now) != ModeChange::Selected) {
         view_.notify(Tooltip::Critical, tr(TextId::MsgCannotSwitchMeasurementHardware), now);
         return;
     }
-    if (meter) {
+    if (!picture) {
         closePlugins();
         closePanel();
         return;
@@ -467,6 +485,11 @@ void ApplicationController::showPluginResult(uint32_t now) {
     showPlugins();
 }
 void ApplicationController::pluginPictureKeys(uint32_t keys, uint32_t now) {
+    if (autoBusy()) {
+        if (keys & (Keypad::F4 | Keypad::HoldSave)) cancelAuto(now, keys & Keypad::HoldSave);
+        else if (keys & Keypad::Menu) showPluginCard(PluginProperties::ShowRow);
+        return;
+    }
     auto &p = *plugins_;
     const unsigned settings = plugin::Session::instance().manifest()->paramCount;
     if (holdKeys(keys, now)) return;

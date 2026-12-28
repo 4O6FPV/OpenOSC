@@ -1,11 +1,12 @@
 // Runs a package on the computer as the instrument does: the same blocks, the same limits and the same
 // checks of what comes back. A plugin that breaks a rule here is stopped on the instrument.
 import {abi, named, namesOf, read, records, write} from "./abi.mjs";
+import {checkText, fail, PluginError} from "./checks.mjs";
+import {controlPorts, Extension} from "./extension.mjs";
 import {features, unpack} from "./package.mjs";
 import {Module} from "./wasm.mjs";
 
-export class PluginError extends Error {}
-const fail = message => { throw new PluginError(message); };
+export {PluginError};
 
 const field = (record, name) => records[record].fields[name];
 const samplesAt = field("OscInput", "samples").offset, rowsAt = field("OscOutput", "rows").offset;
@@ -19,10 +20,12 @@ const saves = ["raw", "csv", "png"]; // Ways to do what the feature "save" allow
 const Runaway = 1e7; // A call is let run past the limit up to here, to tell the author how much it needs.
 
 export class Plugin {
-    constructor(bytes) {
+    // For an extension: `absent` lists the ports this instrument lacks, `store` is the private data of an earlier run.
+    constructor(bytes, options) {
         const {manifest, module} = unpack(bytes);
         this.manifest = manifest;
-        this.block = manifest.kind === abi.OSC_KIND_BLOCK;
+        this.block = manifest.kind !== abi.OSC_KIND_SCALAR;
+        this.extension = manifest.kind === abi.OSC_KIND_EXTENSION ? new Extension(manifest, options) : null;
         this.limit = this.block ? abi.OSC_STEP_INSTRUCTIONS : abi.OSC_EVAL_INSTRUCTIONS;
         this.counts = []; // The instructions of every call so far.
         const {exports} = new WebAssembly.Instance(new WebAssembly.Module(module.metered(Runaway)));
@@ -33,11 +36,17 @@ export class Plugin {
         this.clock = 0;    // now_ms of the last job.
         this.recorded = 0; // record_ms of the last record.
         this.dropped = 0;  // Jobs since the last finished record.
-        this.shown = {pixels: new Uint8Array(Width * Height), readouts: [], status: ""}; // On the instrument's screen.
+        this.shown = {...this.extension ? {} : {pixels: new Uint8Array(Width * Height)}, readouts: [], status: ""}; // On the instrument's screen.
     }
 
-    has(feature) { return (this.manifest.features & features[feature]) !== 0; }
-    get acts() { return this.has("hold") || this.has("log") || this.has("save"); }
+    // A feature of 0.2, or a port of an extension.
+    has(name) { return this.extension ? this.extension.has(name) : (this.manifest.features & features[name]) !== 0; }
+    get #acting() { return ["hold", "log", "save", ...this.extension ? controlPorts : []]; }
+    get acts() { return this.#acting.some(name => this.has(name)); }
+    #lacks(name) {
+        if (!this.extension) return `plugin.json lacks the feature "${name}"`;
+        return `${this.extension.wanted(name) ? "this instrument" : "plugin.json"} lacks the port "${name}"`;
+    }
 
     get peak() { return this.counts.reduce((a, b) => Math.max(a, b), 0); }
 
@@ -69,13 +78,14 @@ export class Plugin {
 
     // The scalar result for one reading; NaN for "no value".
     evaluate(x, values) {
-        if (this.block) fail("This is a block plugin.");
+        if (this.block) fail(`This is ${this.extension ? "an extension" : "a block plugin"}.`);
         const result = this.#call(abi.OSC_EVAL_EXPORT, x, ...this.params(values).slice(0, abi.OSC_MAX_PARAMS));
         return Number.isFinite(result) ? result : NaN;
     }
 
-    // One call over a prepared input: what the output block says and what the plugin asks for, checked.
-    #step({params, ...input}, context, samples = none, other = none) {
+    // One call over a prepared input: what the output block says and what the plugin asks for, checked. `previous` is the code
+    // before the block.
+    #step({params, ...input}, context, samples = none, other = none, previous = 0) {
         const {OSC_INPUT_OFFSET: at, OSC_OUTPUT_OFFSET: out, OSC_CONTEXT_OFFSET: beside, OSC_REQUEST_OFFSET: asked} = abi;
         write("OscInput", this.memory, at, {...input, params: params.slice(0, abi.OSC_MAX_PARAMS), count: samples.length});
         this.memory.set(samples, at + samplesAt);
@@ -84,12 +94,14 @@ export class Plugin {
             write("OscContext", this.memory, beside, {...context, params, other});
             this.memory.fill(0, asked, asked + records.OscRequest.bytes);
         }
+        this.extension?.place(this.memory, samples, input.offset, previous, input, context, other);
         this.memory.fill(0, out, out + rowsAt);
         const status = this.#call(abi.OSC_STEP_EXPORT, samplesAt + samples.length) >>> 0;
         const request = this.extended ? read("OscRequest", this.memory, asked) : {actions: 0, awg_rate: 0};
         this.#checkStatus(status, input, request);
         const o = read("OscOutput", this.memory, out, outputHead);
-        const raw = (name, start, record) => this.#text(start + field(record, name).offset, field(record, name).count, name);
+        if (this.extension && (o.row_count || o.awg_count || request.awg_rate)) fail("An extension has no rows of a picture and no generator table: it draws with widgets.");
+        const raw = (name, start, record) => checkText(this.memory, start + field(record, name).offset, field(record, name).count, name);
         raw("status", out, "OscOutput");
         if (o.readout_count > abi.OSC_READOUTS) fail("readout_count is too high.");
         const readouts = o.readouts.slice(0, o.readout_count);
@@ -100,17 +112,18 @@ export class Plugin {
             if (r.decimals > abi.OSC_MAX_DECIMALS) fail(`Readout "${r.label}" asks for ${r.decimals} decimals.`);
             if (Math.abs(r.value) === Infinity) fail(`Readout "${r.label}" is infinite.`);
         });
-        return {status, output: o, readouts, request};
+        const armed = (context.flags & contextFlags.armed) !== 0, done = status === abi.OSC_DONE;
+        return {status, output: o, readouts, request, control: this.extension?.accept(this.memory, {total: input.total, done, armed}) ?? null};
     }
 
     #checkStatus(status, {flags, channel, total}, {next_offset: next, actions: bits}) {
         const tick = flags & abi.OSC_INPUT_TICK, scope = channel !== 0, done = status === abi.OSC_DONE;
         if (status === abi.OSC_AGAIN || status === abi.OSC_SEEK) {
             if (!this.extended) fail('OSC_AGAIN and OSC_SEEK need "abi": "0.2" in plugin.json.');
-            if (!scope || tick) fail(`OSC_AGAIN and OSC_SEEK are for the samples of a record. ${tick ? "A tick" : "A generator table"} has none.`);
+            if (!scope || tick) fail(`OSC_AGAIN and OSC_SEEK are for the samples of a record. ${!tick ? "A generator table" : this.extension ? "Another event" : "A tick"} has none.`);
             if (status === abi.OSC_SEEK && next >= total) fail(`OSC_SEEK to sample ${next} of a record with ${total}.`);
         } else if (status === abi.OSC_MORE) {
-            if (tick) fail("A tick is one call: return OSC_DONE.");
+            if (tick) fail(`${this.extension ? "An event" : "A tick"} is one call: return OSC_DONE.`);
             if (flags & abi.OSC_INPUT_LAST) fail("The plugin asks for more after the last block.");
         } else if (!done) fail(`The plugin stopped with error ${status}.`);
         if (!bits) return;
@@ -119,8 +132,8 @@ export class Plugin {
         if (!done) fail(`The plugin asks for ${names.join(", ")} before OSC_DONE.`);
         for (const name of names) {
             const feature = saves.includes(name) ? "save" : name;
-            if (!this.has(feature)) fail(`The plugin asks for "${name}", but plugin.json lacks the feature "${feature}".`);
-            if (tick && name !== "log") fail(`The plugin asks for "${name}" on a tick. Only "log" is possible there.`);
+            if (!this.has(feature)) fail(`The plugin asks for "${name}", but ${this.#lacks(feature)}.`);
+            if (tick && name !== "log") fail(`The plugin asks for "${name}" on ${this.extension ? "an event without a record" : "a tick"}. Only "log" is possible there.`);
         }
         if (names.filter(name => saves.includes(name)).length > 1) fail(`The plugin asks for ${names.join(", ")}: one file a record.`);
     }
@@ -128,8 +141,8 @@ export class Plugin {
     // The rows, the numbers and the line of one step, into `result`.
     #draw(result, {output, readouts}) {
         const {first_row: first, row_count: count} = output, from = abi.OSC_OUTPUT_OFFSET + rowsAt;
-        if (count > abi.OSC_OUTPUT_ROWS || first > Height || first + count > Height) fail(`Rows ${first}+${count} do not fit the picture.`);
-        result.pixels.set(this.memory.subarray(from, from + count * Width), first * Width);
+                if (count > abi.OSC_OUTPUT_ROWS || first > Height || first + count > Height) fail(`Rows ${first}+${count} do not fit the picture.`);
+        result.pixels?.set(this.memory.subarray(from, from + count * Width), first * Width);
         if (readouts.length) result.readouts = readouts.filter(r => r.label);
         if (output.status) result.status = output.status;
     }
@@ -140,8 +153,10 @@ export class Plugin {
      */
     #context({now_ms = this.clock + 100, record_ms, dropped = this.dropped, held, armed, key, reference}) {
         this.clock = now_ms;
-        for (const [name, value] of Object.entries({key, reference})) if (value && !this.has(name)) fail(`plugin.json lacks the feature "${name}".`);
-        if (armed && !this.acts) fail('plugin.json lacks a feature with an action to allow: "hold", "log" or "save".');
+        for (const [name, value] of Object.entries({key, reference})) if (value && !this.has(name)) fail(`The input "${name}": ${this.#lacks(name)}.`);
+        if (key && this.extension) fail('An extension gets its keys as events: event("key").');
+        if (armed && !this.acts) fail(this.extension ? `The plugin has no port with an action to allow: ${this.#acting.join(", ")}.`
+            : 'plugin.json lacks a feature with an action to allow: "hold", "log" or "save".');
         if (reference && ![reference.low, reference.high].every(codes => codes.length === Width)) fail(`A reference has ${Width} low and ${Width} high codes.`);
         const flags = (held && contextFlags.held) | (armed && contextFlags.armed) | (key && contextFlags.key) | (reference && contextFlags.reference);
         return {now_ms, record_ms, dropped, flags, ref_low: reference?.low ?? none, ref_high: reference?.high ?? none};
@@ -150,32 +165,33 @@ export class Plugin {
     // The channel a job is for: a 0.2 plugin can be switched to the other one.
     #channel(channel = this.manifest.source) {
         const {kind, source} = this.manifest;
-        if (kind !== abi.OSC_KIND_BLOCK || source === abi.OSC_SOURCE_AWG || source === abi.OSC_SOURCE_FACE) fail("This plugin does not work on a Scope record.");
+        if (kind === abi.OSC_KIND_SCALAR || (!this.extension && (source === abi.OSC_SOURCE_AWG || source === abi.OSC_SOURCE_FACE))) fail("This plugin does not work on a Scope record.");
         if (channel !== source && !this.extended) fail("The channel of a 0.1 plugin is fixed.");
         if (![abi.OSC_SOURCE_SCOPE_CH1, abi.OSC_SOURCE_SCOPE_CH2].includes(channel)) fail(`There is no channel ${channel}.`);
         return channel;
     }
 
-    #text(start, size, name) {
-        const bytes = this.memory.subarray(start, start + size), end = bytes.indexOf(0);
-        if (end < 0) fail(`The output field "${name}" has no NUL.`);
-        if (bytes.subarray(0, end).some(b => b < 0x20 || b > 0x7e)) fail(`The output field "${name}" is not printable ASCII.`);
-    }
-
     /*
      * One job over a Scope record {samples, rate, secondsPerDiv, trigger, voltsPerCode, voltsOffset, amperes, other}: {pixels, readouts,
-     * status, actions, steps}. `other` is the second channel, {samples, voltsPerCode, voltsOffset}, for the feature "dual". The options are
+     * status, actions, steps}. `other` is the second channel, {samples, voltsPerCode, voltsOffset, amperes}, for the feature "dual". The options are
      * `channel`, those of #context, `sequence` (the same number: the same record again) and `stopAfter`, which drops the job
      * after that many steps, as the instrument may.
+     * An extension gives {readouts, status, actions, steps, trace, markers, packets, lost, widgets, control}.
      */
     scope(record, values, {stopAfter = Infinity, sequence = ++this.sequence, channel, ...state} = {}) {
         channel = this.#channel(channel);
-        const total = record.samples.length, params = this.params(values), size = abi.OSC_BLOCK_SAMPLES, context = this.#context(state);
+        const {extension} = this;
+        let size = extension?.blockSamples ?? abi.OSC_BLOCK_SAMPLES;
+        if (extension?.has("trace")) size = Math.min(size, 32 * Math.ceil(record.samples.length / abi.OSC_TRACE_POINTS));
+        if (extension && !this.has("record")) fail(`No records: ${this.#lacks("record")}.`);
+        const total = record.samples.length, params = this.params(values), context = this.#context(state);
+        extension?.beginRecord();
         this.recorded = context.record_ms ??= context.now_ms;
         const other = this.has("dual") ? record.other : undefined;
         if (other && other.samples.length !== total) fail("Both channels of a record have the same length.");
         if (other) Object.assign(context, {flags: context.flags | contextFlags.other, other_per_code: other.voltsPerCode ?? 0, other_offset: other.voltsOffset ?? 0});
-        const result = {pixels: new Uint8Array(Width * Height), readouts: [], status: "", actions: [], steps: 0};
+        if (other?.amperes && extension) context.flags |= contextFlags.other_amperes;
+        const result = {...extension ? {...extension.found, control: null} : {pixels: new Uint8Array(Width * Height)}, readouts: [], status: "", actions: [], steps: 0};
         let drew = false;
         for (let offset = 0; offset < total && result.steps < stopAfter;) {
             const step = result.steps++, last = offset + size >= total;
@@ -185,12 +201,13 @@ export class Plugin {
                 sequence, step, offset, total, channel, trigger: record.trigger ?? abi.OSC_NO_TRIGGER, awg_min_points: 0, awg_max_points: 0,
                 sample_rate: record.rate, seconds_per_div: record.secondsPerDiv ?? 0,
                 volts_per_code: record.voltsPerCode ?? 0, volts_offset: record.voltsOffset ?? 0, params,
-            }, context, record.samples.subarray(offset, offset + size), other?.samples.subarray(offset, offset + size));
+            }, context, record.samples.subarray(offset, offset + size), other?.samples.subarray(offset, offset + size), record.samples[Math.max(offset - 1, 0)]);
             context.flags &= ~contextFlags.key; // One press, seen once.
             this.#draw(result, answer);
             drew ||= answer.output.row_count > 0;
             if (answer.status === abi.OSC_DONE) {
                 result.actions = namesOf(actions, answer.request.actions);
+                if (extension) Object.assign(result, {lost: extension.found.lost, widgets: extension.widgets, control: answer.control});
                 this.dropped = 0;
                 this.shown = {pixels: result.pixels, readouts: result.readouts, status: result.status};
                 return result;
@@ -199,15 +216,39 @@ export class Plugin {
             else if (answer.status === abi.OSC_SEEK) offset = answer.request.next_offset;
         }
         if (result.steps) ++this.dropped;
-        if (drew) this.shown.pixels = new Uint8Array(Width * Height); // The instrument keeps one picture, and this job drew over it.
+        if (drew && !extension) this.shown.pixels = new Uint8Array(Width * Height); // The instrument keeps one picture, and this job drew over it.
         return result;
     }
 
     // One call between two records, for the feature "ticks", with the options of scope(). What the plugin leaves alone stays on the screen.
-    tick(values, {channel, ...state} = {}) {
-        channel = this.#channel(channel);
+    tick(values, options) {
+        if (this.extension) fail('An extension gets events: event("timer").');
         if (!this.has("ticks")) fail('plugin.json lacks the feature "ticks".');
-        const result = {...this.shown, pixels: this.shown.pixels.slice(), actions: [], steps: 1}, context = this.#context(state);
+        return this.#idle({pixels: this.shown.pixels.slice()}, values, options).result;
+    }
+
+    /*
+     * One event of an extension, with the options of scope(): {readouts, status, actions, steps, widgets, control}. `detail` by kind:
+     *   start, timer   nothing. The instrument sends "start" before anything else.
+     *   settings       nothing for new values, or {cursors: {a, b}} in samples for cursors that moved; null: they are gone.
+     *   meter          {value, source: "dc_current", secondary, ms, sequence, held, auto, relative, ac, gap}. No value: an invalid reading.
+     *   key            {key: 1..4}, F3 by default.
+     *   command        {command: "text"}
+     *   result         {result: "ok"}, the answer to the last `control`. One the user did not allow is denied in any case.
+     *   fft            {hz, bands}: the width of a band and 64 amplitudes.
+     */
+    event(kind, detail = {}, values, {now_ms = this.clock + 100, ...options} = {}) {
+        if (!this.extension) fail('Events need "abi": "0.3" in plugin.json.');
+        this.extension.begin(kind, detail, now_ms);
+        if (kind === "settings") Object.assign(this, {dropped: 0, shown: {readouts: [], status: ""}}); // Nothing of the old ones stays.
+        const {result, control} = this.#idle({}, values, {...options, now_ms});
+        return {...result, widgets: this.extension.widgets, control};
+    }
+
+    // One call without samples, on top of what is shown.
+    #idle(own, values, {channel, ...state} = {}) {
+        channel = this.#channel(channel);
+        const result = {...this.shown, ...own, actions: [], steps: 1}, context = this.#context(state);
         context.record_ms ??= this.recorded;
         const answer = this.#step({
             flags: abi.OSC_INPUT_FIRST | abi.OSC_INPUT_LAST | abi.OSC_INPUT_TICK, sequence: 0, step: 0, offset: 0, total: 0, channel,
@@ -217,7 +258,7 @@ export class Plugin {
         this.#draw(result, answer);
         result.actions = namesOf(actions, answer.request.actions);
         this.shown = {pixels: result.pixels, readouts: result.readouts, status: result.status};
-        return result;
+        return {result, control: answer.control};
     }
 
     // One generator job for tables of `minimum` to `maximum` points: {codes, rate, readouts, status, steps}. rate 0: the present one.

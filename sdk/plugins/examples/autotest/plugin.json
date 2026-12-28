@@ -1,0 +1,11 @@
+{
+    "id": "example.autotest",
+    "name": "Amplitude check",
+    "abi": "0.3",
+    "requires": ["record", "stats", "timer", "key", "single", "generator"],
+    "params": [
+        {"label": "Frequency Hz", "default": 1000, "min": 100, "max": 100000},
+        {"label": "Minimum Vpp", "default": 0.1, "min": 0, "max": 10}
+    ],
+    "files": ["autotest.c"]
+}

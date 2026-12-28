@@ -66,7 +66,8 @@ bool DecodeStrip::Marks::event(unsigned index, Mark &out) {
     if (!place(e.first, e.last, 0, out)) return false;
     if (!out.text) return true; // A tick.
     const unsigned room = fits(out.x1, out.x2); // Inside its own frame only.
-    const unsigned capacity = e.kind == decoding::protocols::UartData ? sizeof out.label : 12;
+    const bool text = e.kind == decoding::protocols::UartData || e.kind == decoding::protocols::PluginPacket;
+    const unsigned capacity = text ? sizeof out.label : 12;
     decoding::TableText::label(set_, index, out.label, capacity, room, ascii_);
     if (std::strlen(out.label) > room) out.label[room] = 0;
     return true;

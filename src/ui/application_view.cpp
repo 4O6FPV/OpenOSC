@@ -137,6 +137,12 @@ void ApplicationView::cursorFocus(plot::CursorLine line) {
     host_.waveform().cursorFocus(line);
     host_.scopeFooter().refreshCursors();
 }
+#if OPENOSC_PLUGINS
+void ApplicationView::pluginChanged(bool plot) {
+    if (plot) host_.waveform().pluginChanged();
+    host_.scopeFooter().pluginChanged();
+}
+#endif
 void ApplicationView::refreshIndicators() {
     // A state wider than its column hides what it would cover instead of overlapping it. The
     // right side (overview, USB, GEN) lies past the widest state and never gives way.

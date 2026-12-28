@@ -49,6 +49,8 @@ struct State {
 #else
     BlockJob job{output};
 #endif
+    Extension *extension = nullptr;
+    Profile::Store saved{};
     Manifest manifest{};
     double params[OSC_BLOCK_PARAMS]{};
     char name[Catalog::NameBytes]{}; // The selected file ("": none).
@@ -76,8 +78,8 @@ struct State {
     uint32_t recordMs = 0, endedAt = 0; // The last record given to the module; the end of its last job.
 
     Runtime &runtime() const { return Runtime::instance(); }
-    bool block() const { return manifest.kind == OSC_KIND_BLOCK; }
-    bool has(unsigned features) const { return active && manifest.scope() && (manifest.features & features); }
+    bool block() const { return manifest.kind != OSC_KIND_SCALAR; }
+    bool has(unsigned features) const { return active && (manifest.scope() || extension) && (manifest.features & features); }
     bool refuse(const char *reason);
     void wait(const char *reason);
     void forgetResult();
@@ -90,6 +92,7 @@ struct State {
     void adopt();
     void readFile();
     void evaluate(DataAccess &data);
+    void serviceExtension(DataAccess &data, uint32_t now);
     void scope(DataAccess &data, uint32_t now);
     void tick(bool held, uint32_t now);
     void table(uint32_t now);
@@ -100,7 +103,7 @@ struct State {
     void dropReference();
     static float perCode(const scope::ChannelMetadata &c) { return float(c.voltsPerCode * c.probeNumerator / c.probeDenominator); }
     bool shows(const scope::FrameMetadata &m, uint32_t sequence) const {
-        return m.sequence == sequence && m.timestampUs == recordUs && perCode(m.channels[0]) == recordScale[0] && perCode(m.channels[1]) == recordScale[1];
+        return (!extension || extension->same(m)) && m.sequence == sequence && m.timestampUs == recordUs && perCode(m.channels[0]) == recordScale[0] && perCode(m.channels[1]) == recordScale[1];
     }
     void abandon(bool held, uint32_t now);
     void settle(uint32_t sequence, const char *reason);
@@ -123,6 +126,7 @@ void State::wait(const char *reason) {
     ++revision;
 }
 void State::forgetResult() {
+    if (extension) extension->cancelRecord();
     job.clear();
     settled = hasValue = ticked = false;
     actions = 0;
@@ -132,6 +136,7 @@ void State::forgetResult() {
 }
 void State::stop() {
     runtime().reset();
+    extension = nullptr;
     active = armed = keyed = false;
     recordMs = 0;
     dropReference();
@@ -145,6 +150,7 @@ void State::dropReference() {
 // What the job under way works with has changed: from the start of its record. The picture stays until the new one is drawn.
 void State::restart() {
     abandon(true, 0);
+    if (extension) extension->cancelRecord();
     settled = false;
     pause = 0;
     ++revision;
@@ -186,7 +192,9 @@ void State::adopt() {
     wasmBytes = package.wasmBytes; crc = package.crc;
     source = manifest.source;
     for (unsigned i = 0; i < OSC_BLOCK_PARAMS; ++i) params[i] = manifest.params[i].initial;
-    if (manifest.abiMinor >= 2) Profile(crc).restore(manifest, params, source);
+    saved.size = 0;
+    if (manifest.abiMinor >= 2)
+        Profile(crc).restore(manifest, params, source, manifest.has(OSC_PORT_STORE) ? &saved : nullptr);
     checked = intact = true;
     ++revision;
 }
@@ -250,7 +258,7 @@ void State::ended(bool idle, uint32_t now) {
 }
 // No new record: a module that asked for it gets a call of its own, for the time that passes.
 void State::tick(bool held, uint32_t now) {
-    if (!has(OSC_FEATURE_TICKS) || now - endedAt < TickMs) return;
+    if (extension || !has(OSC_FEATURE_TICKS) || now - endedAt < TickMs) return;
     OscInput &input = prepare();
     input.flags = OSC_INPUT_TICK;
     input.channel = source;
@@ -261,6 +269,23 @@ void State::tick(bool held, uint32_t now) {
     ended(true, now);
     if (job.changed()) ++revision;
     if (waiting == NoRecord && *job.result().status) wait(""); // It knows more.
+}
+// A key or a measurement may arrive while a long record is being read. Never overwrite an
+// unfinished job. The next event gets the latest reading, including its sequence and any gap.
+void State::serviceExtension(DataAccess &data, uint32_t now) {
+    if (actions || extension->control()) return;
+    if (!job.running() && extension->next(data, now)) {
+        OscInput &input = prepare();
+        input.flags = OSC_INPUT_TICK;
+        input.channel = source;
+        input.trigger = OSC_NO_TRIGGER;
+        begin(input, data.scopeHeld() ? OSC_CONTEXT_HELD : 0, now);
+        if (job.step(runtime()) != BlockJob::Step::Done) { crash("stopped", job.error()); return; }
+        ended(true, now);
+        wait("");
+        ++revision;
+    } else if (manifest.scope() && data.scopeEnabled()) scope(data, now);
+    else if (job.running()) abandon(true, now);
 }
 // The record on show, a block a pass. The lease lasts for the copy alone: a running capture, a key or a
 // change of settings never waits for the module, and a record that goes ends the job.
@@ -293,22 +318,32 @@ void State::scope(DataAccess &data, uint32_t now) {
         recordUs = m.timestampUs;
         for (unsigned c = 0; c < 2; ++c) recordScale[c] = perCode(m.channels[c]);
         OscInput &input = prepare();
+        if (extension) extension->beginRecord(m);
         if (const char *reason = scopeInput(m, source, input)) {
             job.clear(); // The picture was of this channel.
             settle(m.sequence, reason);
             return;
         }
         recordMs = uint32_t(recordUs / 1000); // DataAccess counts from the same start as `now`.
-        if (has(OSC_FEATURE_DUAL)) otherInput(m, source, job.context());
+        if (has(OSC_FEATURE_DUAL)) {
+            otherInput(m, source, job.context());
+            if (extension && (job.context().flags & OSC_CONTEXT_OTHER) &&
+                m.channels[otherChannel(source) - 1].probeKind == scope::ProbeKind::Current)
+                job.context().flags |= OSC_CONTEXT_OTHER_AMPERES;
+        }
         begin(input, held ? OSC_CONTEXT_HELD : 0, now);
         settled = false;
     }
     const auto copy = [&](uint8_t channel, uint8_t *codes) { return scopeSamples(lease.view(), channel, job.offset(), job.samples(), codes); };
-    if (!copy(source, BlockJob::samples(runtime())) ||
+    uint8_t previous = 0;
+    if ((extension && extension->has(OSC_PORT_EDGES) && job.offset() &&
+         !scopeSamples(lease.view(), source, job.offset() - 1, 1, &previous)) ||
+        !copy(source, BlockJob::samples(runtime())) ||
         (job.context().flags & OSC_CONTEXT_OTHER && !copy(otherChannel(source), BlockJob::others(runtime())))) {
         abandon(held, now);
         return;
     }
+    job.previous(previous);
     lease.release();
     if (!job.input().step) keyed = false; // This call has it.
     switch (job.step(runtime())) {
@@ -420,14 +455,21 @@ void Session::setParam(unsigned index, double value) {
     if (value == s.params[index]) return;
     s.params[index] = value;
     // A number or a table of the old settings goes at once. A picture stays until the new one is drawn.
-    if (s.manifest.scope()) s.restart();
+    if (s.extension) { s.extension->settings(); s.forgetResult(); }
+    else if (s.manifest.scope()) s.restart();
     else s.forgetResult();
 }
 
 bool Session::saveProfile() {
-    const State &s = state();
-    return s.checked && s.manifest.abiMinor >= 2 && s.fs && s.fs->mounted() && !s.fs->readOnly() &&
-           !s.armed && !reading() && Profile(s.crc).save(s.params, s.source);
+    State &s = state();
+    if (!s.checked || s.manifest.abiMinor < 2 || !s.fs || !s.fs->mounted() || s.fs->readOnly() || s.armed || reading()) return false;
+    const bool store = s.manifest.has(OSC_PORT_STORE);
+    if (store && s.extension) {
+        s.saved.size = s.extension->storeSize();
+        std::memcpy(s.saved.bytes, s.extension->store(), s.saved.size);
+    }
+    if (store) std::memset(s.saved.bytes + s.saved.size, 0, sizeof s.saved.bytes - s.saved.size);
+    return Profile(s.crc).save(s.params, s.source, store ? &s.saved : nullptr);
 }
 
 bool Session::enable() {
@@ -442,6 +484,11 @@ bool Session::enable() {
         return false;
     }
     s.forgetResult();
+    if (s.manifest.extension()) {
+        s.extension = &s.job.install(s.manifest.ports);
+        s.extension->storeSize() = s.saved.size;
+        std::memcpy(s.extension->store(), s.saved.bytes, s.saved.size);
+    }
     s.active = true;
     return true;
 }
@@ -462,7 +509,8 @@ void Session::service(DataAccess &data, uint32_t now) {
         ++s.revision;
     } else if (!s.active) {
         if (s.browsing && s.stale()) s.open();
-    } else if (!s.block()) s.evaluate(data);
+    } else if (s.extension) s.serviceExtension(data, now);
+    else if (!s.block()) s.evaluate(data);
     else if (s.manifest.scope()) s.scope(data, now);
     else s.table(now);
 }
@@ -486,16 +534,26 @@ uint32_t Session::awgRate() const { return state().job.codeRate(); }
 
 void Session::arm(bool enabled) {
     State &s = state();
-    if (enabled == s.armed || (enabled && !s.has(OSC_FEATURE_HOLD | OSC_FEATURE_LOG | OSC_FEATURE_SAVE))) return;
+    if (enabled == s.armed || (enabled && !(s.extension && s.manifest.controls()) && !s.has(OSC_FEATURE_HOLD | OSC_FEATURE_LOG | OSC_FEATURE_SAVE))) return;
     s.armed = enabled;
+    if (s.extension) {
+        s.extension->revoke(); // Never carry queued commands or key presses across an authorization change.
+        s.restart();
+    }
     s.actions = 0;
-    s.refresh();
+    if (!s.extension) s.refresh();
 }
 bool Session::armed() const { return state().armed; }
 uint32_t Session::takeActions() { return std::exchange(state().actions, 0); }
 bool Session::tick() const { return state().ticked; }
-void Session::key() {
+Extension *Session::extension() const { return state().extension; }
+void Session::cursors(uint32_t a, uint32_t b) {
     State &s = state();
+    if (s.extension && s.extension->cursors(a, b)) s.forgetResult();
+}
+void Session::key(uint32_t code) {
+    State &s = state();
+    if (s.extension) { s.extension->key(code); return; }
     if (!s.has(OSC_FEATURE_KEY)) return;
     s.keyed = true;
     s.refresh();
@@ -519,6 +577,7 @@ void Session::channel(uint8_t source) {
     if (!s.checked || !s.manifest.scope() || s.manifest.abiMinor < 2 || source == s.source ||
         (source != OSC_SOURCE_SCOPE_CH1 && source != OSC_SOURCE_SCOPE_CH2)) return;
     s.source = source;
+    if (s.extension) s.extension->settings();
     s.dropReference(); // Of the other channel's codes.
     s.forgetResult();
 }

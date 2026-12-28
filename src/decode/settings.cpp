@@ -37,6 +37,7 @@ bool Settings::valid() const {
 }
 uint32_t Settings::hash() const {
     uint32_t h = 2166136261u;
+    if (protocol == Protocol::Plugin) return mix(h, uint32_t(protocol)); // Its parameters are the plugin's own.
     for (uint32_t v : {uint32_t(protocol), uint32_t(update), uint32_t(hysteresis), uint32_t(channel),
                        uint32_t(thresholdMv[0]), uint32_t(thresholdMv[1]),
                        hysteresisMv, minPulseNs, uart.baud, uint32_t(uart.dataBits | uart.parity << 8 | uart.stopHalfBits << 16),
@@ -78,16 +79,19 @@ bool Settings::operator==(const Settings &o) const {
 const char *Protocols::name(Protocol p) {
     static constexpr const char *names[] = {"Off", "UART (TTL)", "I2C", "SPI", "LIN", "CAN", "RS-232", "RS-485", "DMX512", "1-Wire", "Modbus RTU", "WS2812", "IR remote", "MDIO", "MAVLink", "SBUS", "CRSF", "DShot", "DCF77", "SDI-12", "SMBus", "SWD", "cJTAG", "I3C", "MIDI"};
     static_assert(sizeof names / sizeof *names == unsigned(Protocol::Count), "a name per protocol");
+    if (p == Protocol::Plugin) return "Plugin";
     return unsigned(p) < unsigned(Protocol::Count) ? names[unsigned(p)] : "?";
 }
 const char *Protocols::key(Protocol p) {
     static constexpr const char *keys[] = {"off", "uart", "i2c", "spi", "lin", "can", "rs232", "rs485", "dmx512", "onewire", "modbus", "ws2812", "ir", "mdio", "mavlink", "sbus", "crsf", "dshot", "dcf77", "sdi12", "smbus", "swd", "cjtag", "i3c", "midi"};
     static_assert(sizeof keys / sizeof *keys == unsigned(Protocol::Count), "a key per protocol");
+    if (p == Protocol::Plugin) return "plugin";
     return unsigned(p) < unsigned(Protocol::Count) ? keys[unsigned(p)] : "";
 }
 unsigned Protocols::family(Protocol p) {
     static constexpr uint8_t families[] = {0, 1, 2, 3, 4, 5, 1, 1, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 1, 2, 17, 18, 2, 1};
     static_assert(sizeof families == unsigned(Protocol::Count), "a family per protocol");
+    if (p == Protocol::Plugin) return 19;
     return unsigned(p) < unsigned(Protocol::Count) ? families[unsigned(p)] : 0;
 }
 const char *Protocols::viewKey(View v) {

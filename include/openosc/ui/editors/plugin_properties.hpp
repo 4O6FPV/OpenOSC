@@ -11,7 +11,7 @@ namespace openosc::ui {
 // it back.
 class PluginProperties final : public PropertyList {
 public:
-    enum class Item : uint8_t { File, Enable, Show, Allow, Capture, Parameter, Name, Input, Save };
+    enum class Item : uint8_t { File, Enable, Show, Allow, Capture, Parameter, Name, Input, Digits, Save };
     using Preset = PluginCapture::Preset;
     explicit PluginProperties(plugin::Session &session) : session_(session) {}
     Item item(unsigned row) const;

@@ -39,6 +39,9 @@ public:
     bool previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger = nullptr); // True when something moved.
     bool cursorLines(const plot::CursorOptions &cursors);
     void cursorFocus(plot::CursorLine line);
+#if OPENOSC_PLUGINS
+    void pluginChanged(); // Its curve or marks (plot::PluginLayer) are others, or gone.
+#endif
     void frontChannel(unsigned channel); // Repaints, a held record included, when it changes.
     // The trigger level at the upper (+1) or lower (-1) end of its range, else 0 (issue #61): a
     // small badge beside the marker. Leaving the limit also ends a pulse. Repaints the margin only.

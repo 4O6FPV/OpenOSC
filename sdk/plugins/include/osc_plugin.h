@@ -111,7 +111,58 @@ OSC_SINCE_0_2 static inline uint32_t osc_seek(uint32_t sample) {
     ((OSC_PLUGIN_FEATURES & OSC_FEATURE_HOLD ? OSC_ACTION_HOLD : 0u) | (OSC_PLUGIN_FEATURES & OSC_FEATURE_LOG ? OSC_ACTION_LOG : 0u) | \
      (OSC_PLUGIN_FEATURES & OSC_FEATURE_SAVE ? OSC_ACTION_RAW | OSC_ACTION_CSV | OSC_ACTION_PNG : 0u))
 OSC_SINCE_0_2 static inline void osc_act(uint32_t actions)
-    __attribute__((diagnose_if(actions & ~OSC_ALLOWED_ACTIONS, "plugin.json lacks the feature: \"hold\", \"log\" or \"save\"", "error"))) {
+#if OSC_PLUGIN_ABI_MINOR < 3
+    __attribute__((diagnose_if(actions & ~OSC_ALLOWED_ACTIONS, "plugin.json lacks the feature: \"hold\", \"log\" or \"save\"", "error")))
+#endif
+ {
     osc_request()->actions |= actions;
 }
+
+#if OSC_PLUGIN_ABI_MINOR >= 3
+/* The host refreshes these packets each step. Never keep pointers to fields as event history. */
+static inline const OscEvent *osc_event(void) { return (const OscEvent *)OSC_EVENT_OFFSET; }
+static inline OscReply *osc_reply(void) { return (OscReply *)OSC_REPLY_OFFSET; }
+static inline bool osc_has(uint32_t ports) { return (osc_event()->ports & ports) == ports; }
+static inline uint8_t *osc_store(void) { return (uint8_t *)OSC_STORE_OFFSET; }
+static inline void osc_store_update(unsigned size) { osc_reply()->store_size = size; }
+static inline void osc_control(uint32_t op, uint32_t channel, double value) {
+    osc_reply()->control = (OscControl){op, channel, value};
+}
+static inline bool osc_point(uint32_t index, float value) {
+    OscReply *out = osc_reply();
+    if (out->point_count >= OSC_STEP_POINTS) return false;
+    out->points[out->point_count++] = (OscPoint){index, value};
+    return true;
+}
+/* Return false on a full step. Text is clipped to the destination with room for a NUL. */
+static inline void osc_text(char *out, unsigned capacity, const char *text) {
+    while (capacity > 1 && *text) { *out++ = *text++; --capacity; }
+    *out = 0;
+}
+static inline bool osc_marker(uint32_t index, const char *text) {
+    OscReply *out = osc_reply();
+    if (out->marker_count >= OSC_STEP_MARKERS) return false;
+    OscMarker *m = &out->markers[out->marker_count++];
+    m->index = index;
+    osc_text(m->text, sizeof m->text, text);
+    return true;
+}
+static inline bool osc_packet(uint32_t first, uint32_t last, uint32_t value, uint32_t flags, const char *text) {
+    OscReply *out = osc_reply();
+    if (out->packet_count >= OSC_STEP_PACKETS) return false;
+    OscPacket *p = &out->packets[out->packet_count++];
+    p->first = first; p->last = last; p->value = value; p->flags = flags;
+    osc_text(p->text, sizeof p->text, text);
+    return true;
+}
+static inline void osc_clear_panel(void) { osc_reply()->clear_panel = 1; }
+static inline bool osc_widget(unsigned kind, int x, int y, int x2, int y2, uint32_t rgb, const char *text) {
+    OscReply *out = osc_reply();
+    if (out->widget_count >= OSC_STEP_WIDGETS) return false;
+    OscWidget *w = &out->widgets[out->widget_count++];
+    w->kind = kind; w->x = x; w->y = y; w->x2 = x2; w->y2 = y2; w->rgb = rgb;
+    osc_text(w->text, sizeof w->text, text);
+    return true;
+}
+#endif
 #endif

@@ -4,7 +4,8 @@ A plugin is one `.OPL` file with a small program that OpenOSC runs in a sandbox.
 
 - convert a DMM reading, highlight continuity or draw a custom set of digits,
 - analyse one or two channels, draw a picture, report measurements and request a capture on failure,
-- calculate a waveform for the generator.
+- calculate a waveform for the generator,
+- add a measurement, MATH curve, decoder, key handler or test sequence with [extensions](PLUGIN_EXTENSIONS.md).
 
 > [!WARNING]
 > OpenOSC is in active development. Checks included computer tests and synthetic inputs on a ZT703S
@@ -16,7 +17,12 @@ use the same `.OPL` files on STM32 and GD32H737. Build GD32H737 firmware from so
 API 0.2 also runs packages made for 0.1. The [v0.24.6 release](https://github.com/bve/OpenOSC/releases/tag/v0.24.6)
 supports plugins only on STM32 and only with API 0.1.
 
+The current source adds experimental ABI 0.3. Use matching SDK and firmware builds for extensions.
+The device checks above cover earlier versions. ABI 0.3 has been tested on the computer.
+The repository provides examples as source code. Firmware images contain no plugin packages.
+
 * [Use a plugin](#use-a-plugin)
+* [Build an extension](PLUGIN_EXTENSIONS.md)
 * [Write a plugin](#write-a-plugin)
 * [Reference](#reference)
 
@@ -43,16 +49,17 @@ and close the browser.
 | Allow actions | Review the requested actions. Confirm to allow them until you leave the picture. |
 | Capture | Video plugins offer the current settings or a temporary capture preset. |
 | The plugin's settings | Up to 12 on a block plugin. Press **MENU** to edit. Left and Right change a value by one step, Up and Down by a larger one. **F4** restores the old value. |
-| Name, Input | The plugin's name, revision and source. On a 0.2 Scope plugin choose CH1 or CH2. |
-| Save | Store the numeric settings and channel for this version of the package. |
+| Name, Input | The plugin's name, revision and source. Choose CH1 or CH2 for Scope input in ABI 0.2 and 0.3. |
+| Large digits | For a running DMM extension, choose Reading or Plugin. The original reading stays visible. |
+| Save | Store numeric settings, channel and any private extension data for this version of the package. |
 
-After a restart, choose and enable the plugin again. A matching 0.2 settings file in `/openosc/SETTINGS`
+After a restart, choose and enable the plugin again. A matching 0.2 or 0.3 settings file in `/openosc/SETTINGS`
 restores the saved values. The package checksum identifies the file. A missing or damaged profile starts
 with the author's defaults. Capture presets and permissions always start off.
 
 ### On the DMM
 
-The plugin's name and result appear below the reading on all four DMM displays. The reading itself stays as it is. The
+For a scalar plugin, the name and result appear below the reading on all four DMM displays. The reading itself stays as it is. The
 plugin uses the displayed value with HOLD and the temperature offset applied. While a [QC check](DMM_QC_CHECK.md) is on,
 it takes the place of the plugin's result.
 
@@ -306,12 +313,13 @@ node sdk/plugins/osc-plugin.mjs awg sdk/plugins/examples/harmonics --model zt706
 | `id` | The plugin's identity, such as `yourname.pressure`: 1 to 31 of `a-z 0-9 . _ -`. |
 | `name` | The name on the screen, up to 23 characters. |
 | `source` | What it works on, see below. |
-| `abi` | Set `"0.2"` for the extended block API. Without this key the tool picks the earliest version that supports the manifest. |
+| `abi` | Set `"0.2"` for the extended block API or `"0.3"` for an extension. Without this key the tool picks the earliest version that supports the manifest. |
+| `requires`, `optional` | [Extension ports](PLUGIN_EXTENSIONS.md#ports) for ABI 0.3. Use these in place of `features`. |
 | `features` | Optional list of the facilities the plugin uses. See [Block features](#block-features). |
 | `unit` | Scalar plugins only. Up to 7 characters. `-` shows none. `Ohm` and `degC` appear as Ω and °C. |
 | `decimals` | Scalar plugins only. 0 to 6, 3 if left out. |
 | `revision` | Your own version number from 1. Raise it with every file you give away. |
-| `params` | Up to 12 settings for a 0.2 block, four otherwise. Each has `label` (up to 15 characters), `default`, `min` and `max`. |
+| `params` | Up to 12 settings for a 0.2 block or a 0.3 extension, four otherwise. Each has `label` (up to 15 characters), `default`, `min` and `max`. |
 | `files` | The C files, relative to the folder. |
 
 Texts are printable ASCII and appear in English in every language of the instrument.
@@ -450,8 +458,8 @@ The firmware writes a CSV in `/openosc/LOGS`, up to 256 KiB per boot. No filenam
 A job is one record, one table, one atlas or one idle event. Read `osc_input()`, write `osc_output()` and return
 
 - `OSC_MORE`: the block is used up, call again with the next one,
-- `OSC_AGAIN` for a 0.2 Scope record to continue on the same block,
-- `osc_seek(index)` for a 0.2 Scope record to continue at that sample, anywhere before `total`,
+- `OSC_AGAIN` for a 0.2 or 0.3 Scope record to continue on the same block,
+- `osc_seek(index)` for a 0.2 or 0.3 Scope record to continue at that sample, anywhere before `total`,
 - `OSC_DONE`: the job is finished, show the result. A plugin may finish before the last block,
 - any other number: an error. The plugin is stopped and the number is shown.
 
@@ -492,7 +500,7 @@ applies the reading colour. Keep each digit distinct at every size and across al
 | --- | --- |
 | Format | WebAssembly 1.0 (MVP), up to 16 KiB, without imports, start function and custom sections |
 | Exports | The function above, and `memory` for block plugins |
-| Memory | One page of 64 KiB that cannot grow. Input at 16, 0.2 context at 1024, requests at 3072, output at 4096, guest data and stack from 8192 |
+| Memory | One page of 64 KiB that cannot grow. Input at 16, context at 1024, events at 2048, requests at 3072, private data at 3088, output at 4096, replies at 6784, guest data and stack from 8192 |
 | Stack | 8 KiB. Large arrays belong in static variables: a stack that overflows runs into them unnoticed |
 | Counts | Up to 256 functions, 64 signatures, 64 globals, 256 functions called through pointers. A function has up to 16 parameters and 128 locals |
 
@@ -520,3 +528,6 @@ of settings. Their indices start at 1. Read with `PLUG:PAR? 1` and write with `P
 channel while its picture is open. `PLUG:RES? 1` reads a scalar result or the first numeric readout.
 Use index 2 for the other readout. Writes are refused while actions are armed. These commands cannot
 select a file, start a plugin or grant permissions.
+
+`PLUG:STAT?` returns the status string with embedded quotes doubled. `PLUG:EXEC "RESET"`
+queues one message for an extension that declares `command`. See [desktop commands](SCPI_DESKTOP.md#plugins).

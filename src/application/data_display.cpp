@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/application/plugin_display.hpp"
 #include "openosc/application/theme_browser.hpp"
 #include "openosc/ui/editors/theme_list.hpp"
 #include <climits>
@@ -130,7 +131,7 @@ void ApplicationController::refreshSoftKeys() {
     } else if (panel_ != Panel::None) keys = Keys::list(editing);
     else { // Decoder: Protocol, View, Jump (HOLD only), then Off or Detail back.
         static constexpr TextId views[] = {TextId::DecodeViewWave, TextId::DecodeViewSplit, TextId::MsgTable};
-        const auto &d = prefs_.scope.decoder;
+        const auto &d = decoder_.settings();
         keys.keys[0] = {TextId::MsgProtocol, ui::DecoderProperties::protocolName(d.protocol), true};
         keys.keys[1] = {TextId::MsgView, views[unsigned(d.view) < 3 ? unsigned(d.view) : 0], true};
         keys.keys[2] = {TextId::MsgJump, data_.scopeHeld() ? ui::TextRef("HOLD") : ui::TextRef(TextId::MsgHoldOnly), data_.scopeHeld()};
@@ -192,7 +193,7 @@ bool ApplicationController::scopeDataPaused() const {
 }
 bool ApplicationController::liveTrace() const {
     if (state_.mode != MeasurementMode::Oscilloscope || panel_ != Panel::None || state_.settingsOpen || !view_.traceDrawn() ||
-        data_.scopeHeld() || data_.scopeRequest().rolling() || prefs_.scope.decoder.enabled || autoBusy() || data_.zeroBusy())
+        data_.scopeHeld() || data_.scopeRequest().rolling() || decoder_.settings().enabled || autoBusy() || data_.zeroBusy())
         return false;
     const auto &options = view_.waveform().options();
     return options.mode == plot::Mode::Time && !options.graded() && !options.persistenceMs;
@@ -263,7 +264,7 @@ void ApplicationController::displayData(uint32_t now) {
         // refresh can miss every record (GitHub #549). An idle decoder takes each accepted record at once;
         // the table keeps the refresh interval.
         if (state_.mode == MeasurementMode::Oscilloscope && !scopeDataPaused() && !view_.traceDrawn() &&
-            prefs_.scope.decoder.enabled && data_.scopeRequest().rolling() && !data_.scopeHeld() && !decoder_.running() &&
+            decoder_.settings().enabled && data_.scopeRequest().rolling() && !data_.scopeHeld() && !decoder_.running() &&
             data_.scopeFrameSequence() != decoderOffered_)
             feedDecoder();
         return;
@@ -334,7 +335,7 @@ void ApplicationController::displayData(uint32_t now) {
             view_.scopeGenerator(data_.generator().snapshot(), captureHalved);
             // No projection and no readouts without a trace; the decoder still takes the record.
             readouts_.suspend(data_); dataAt_=now;
-            if (prefs_.scope.decoder.enabled) feedDecoder();
+            if (decoder_.settings().enabled) feedDecoder();
             else if (panel_ == Panel::Companion && (inactiveWirelessPage() || data_.frameHosts().demanding(now))) {
                 // The menu has no display reader. A single-slot capture can reuse the arena once the
                 // host has taken its record, passed over it with RUN, or stopped asking for it.
@@ -390,6 +391,11 @@ void ApplicationController::displayData(uint32_t now) {
         // The delay and zoom factor depend on the record actually displayed, including the first frame.
         view_.scopeGenerator(data_.generator().snapshot(), captureHalved);
         showDecoder(now); // After the trace took its record: the annotations and the table are of it.
+#if OPENOSC_PLUGINS
+        // As are a plugin's curve, marks and numbers. An open list that names it follows its start and stop.
+        if (PluginDisplay::instance().scope(view_, data_.scopeHeld(), now) && (panel_ == Panel::Measurements || panel_ == Panel::Display))
+            showScopeMenu();
+#endif
         // While the projection is kept the store may hold a newer record: no Record job starts on it.
         readouts_.service(data_, view_, plot::CounterEstimate::selection(state_.scope.measurements, view_.waveform().options().counter), now, !keep);
     } else if (state_.mode == MeasurementMode::Multimeter) {
@@ -431,6 +437,7 @@ void ApplicationController::displayData(uint32_t now) {
             if (qc_.enabled) { qcPrepare(reading); context.qcLimits = qcLimits_; context.qcCounts = qcCounts_; context.qcTag = qcTag_; }
 #if OPENOSC_PLUGINS
             pluginReading(context);
+            PluginDisplay::instance().meter(context, meter.holding() || status == DataStatus::Ok);
 #endif
             view_.multimeter(reading, meter.holding(), status, context);
             lastQcVerdict_ = qcVerdict_; lastQcChecks_ = qcPasses_ + qcFails_;

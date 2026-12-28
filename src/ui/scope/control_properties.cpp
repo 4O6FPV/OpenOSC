@@ -1,5 +1,6 @@
 #include "openosc/ui/scope/controls.hpp"
 #include "openosc/i18n/text.hpp"
+#include "openosc/ui/scope/plugin_choice.hpp"
 #include "openosc/ui/scope/view_zoom.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include <algorithm>
@@ -115,7 +116,7 @@ unsigned Controls::choices(unsigned row) const {
     case EyeHistory: return EyeOptions::Histories;
     case DelayReadout: return unsigned(DelayLabel::Count);
     case GridStyle: case Average: case FftWindow: case FftAverages: return 4;
-    case MathTrace: return unsigned(Math::Count);
+    case MathTrace: return unsigned(Math::Count) + (PluginChoice::curve() ? 1 : 0); // Last, so that the operations keep their indices.
     case MathInput: return 2;
     case MathCutoff: return MathFilter::CutoffCount;
     case MathPoints: return MathFilter::PointsCount;
@@ -143,7 +144,7 @@ unsigned Controls::choice(unsigned row) const {
     case Persistence: return indexOf(o.persistenceMs, Persistences);
     case Average: return indexOf(o.averaging, Averages);
     case Zoom: return o.zoomOut > 1 ? choices(row) : indexOf(o.zoom, Zooms); // Below 1x: none of the list.
-    case MathTrace: return unsigned(o.math);
+    case MathTrace: return unsigned(PluginChoice::takesMath(o) ? Math::Count : o.math);
     case MathInput: return o.mathInput & 1U;
     case MathCutoff: return o.mathCutoff();
     case MathPoints: return o.mathPoints();
@@ -258,6 +259,7 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
                                        T::ControlsMathNotch50, T::ControlsMathNotch60, T::ControlsMathAverage};
         if (i >= 1 && i <= 4) std::snprintf(text, capacity, "CH%u%sCH%u", view.number(0), signs[i], view.number(1));
         else if (i >= unsigned(Math::Integral) && i < unsigned(Math::Count)) i18n::copy(text, capacity, single[i - unsigned(Math::Integral)]);
+        else if (const char *plugin = PluginChoice::curve(); plugin && i == unsigned(Math::Count)) std::snprintf(text, capacity, "%s", plugin);
         else i18n::copy(text, capacity, i ? T::Count : T::Off);
         break;
     }

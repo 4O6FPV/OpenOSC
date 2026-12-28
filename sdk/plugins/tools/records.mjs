@@ -2,7 +2,9 @@
 // (CSV or RAW, also gzipped), or plain bytes of another source.
 import {readFileSync} from "node:fs";
 import {crc32, gunzipSync} from "node:zlib";
+import {resolve} from "node:path";
 import {abi} from "./abi.mjs";
+import {signals} from "./signals.mjs";
 
 export class RecordError extends Error {}
 const fail = message => { throw new RecordError(message); };
@@ -63,6 +65,10 @@ function csv(content, channel) {
         ...calibration({calibrated: own.calibrated === "1", voltsPerCode: Number(own.volts_code), zeroCode: Number(own.zero_code), probe: ratio(own.probe)}),
     };
 }
+
+// A made-up signal by its name, or else a file. The options are those of the signal or of readRecord().
+export const openRecord = (source, {directory, ...options} = {}) =>
+    Object.hasOwn(signals, source) ? signals[source](options) : readRecord(directory ? resolve(directory, source) : source, options);
 
 // The record of one channel in a file, with the other channel as `other` when it is on. Plain bytes are codes 0..255,
 // or -128..127 with `signed`, and need their `rate`.

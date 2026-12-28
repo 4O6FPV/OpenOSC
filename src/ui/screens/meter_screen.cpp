@@ -470,7 +470,11 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
         layout(context.display == AnalogDisplay);
     }
 #if OPENOSC_PLUGINS
+    // The user put a plugin's number in the large digits: its band names it, the reading goes under them.
+    const bool pluginDigits = plugin && context.pluginDigits && qcBand && !loopActive && MeterText::state(result) == DataStatus::Ok;
     indicate(context.pluginIndicator); // The sign row's place and what is on it are known.
+#else
+    constexpr bool pluginDigits = false;
 #endif
     const bool relative = context.relative && context.relative->matches(result);
     this->status(result, held, status, relative, context.hold);
@@ -479,7 +483,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
         MeterQcBanner::View qc;
         qc.active = (context.qcActive || plugin) && !analog_ && context.display != 2;
         qc.verdict = context.qcVerdict;
-        qc.label = plugin ? context.pluginValue : context.qcLabel;
+        qc.label = pluginDigits ? "" : plugin ? context.pluginValue : context.qcLabel;
         qc.limits = plugin ? context.plugin : context.qcLimits ? context.qcLimits : "";
         qc.counts = plugin ? context.pluginStatus : context.qcCounts ? context.qcCounts : "";
         qc.plain = plugin;
@@ -542,6 +546,14 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     }
     // OL (and an open loop shown in the large digits) stands alone, centred (GitHub #185); the card keeps the range's unit.
     const auto state = MeterText::state(result);
+    const char *readingUnit = shownUnit; // The reading's own: its card, and MIN/MAX/AVG under it.
+#if OPENOSC_PLUGINS
+    if (pluginDigits) { // As with a scaled loop's mA.
+        std::snprintf(loopCurrent, sizeof loopCurrent, "%.16s %.8s", text, shownUnit ? shownUnit : "");
+        utf8::copy(text, sizeof text, context.pluginDigits);
+        shownUnit = context.pluginUnit;
+    }
+#endif
     elements.text(ElementId::Unit, state == DataStatus::Overload || loopOpenScaled ? "" : shownUnit);
     const auto function = context.selecting != dmm::Function::Unknown ? context.selecting
                         : loopActive ? dmm::Function::CurrentLoop : dmm::Functions::identify(result);
@@ -570,7 +582,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     // The function as its sign; the row says only what the sign cannot: RMS, the jacks.
     host_.functionIcon().show(function, result.kind == dmm::Kind::DiodeWithBeeper, look_.color(MeterRole::Function),
                               function == dmm::Function::CurrentLoop && loopSettings.zeroBased());
-    mark_ = relative || result.peerRelative ? '+' : markOf(function);
+    mark_ = pluginDigits ? 0 : relative || result.peerRelative ? '+' : markOf(function);
     reading(text, state, loopOpenScaled);
     // AC V.F.C. (the ZT706S's third F1 position) is V AC with its mark, as on the factory screen:
     // "VFC" first on the sign row (digital) or before the jacks at the top right (analog), and on the
@@ -591,7 +603,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     const unsigned focus = function == dmm::Function::Unknown || unsigned(group) >= sizeof groups / sizeof *groups
                                ? ParameterBar::Count : groups[unsigned(group)];
     char value[24];
-    std::snprintf(value, sizeof value, "%s%s", (loopScaled || loopOpenScaled) && *loopCurrent ? "mA" : shownUnit, vfc ? " VFC" : "");
+    std::snprintf(value, sizeof value, "%s%s", (loopScaled || loopOpenScaled) && *loopCurrent ? "mA" : readingUnit, vfc ? " VFC" : "");
     cards(function, result.kind == dmm::Kind::DiodeWithBeeper, result.currentInput || function == dmm::Function::CurrentLoop, focus, value, context.f4);
     elements.text(ElementId::Measurements, "");
     host_.meterSummary().visible(true);
@@ -602,7 +614,8 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     // span's percentage on the right; otherwise DC current shows Ah.
     char secondaryLeft[64] = "", secondaryRight[32] = "";
     const bool showLiveSecondary = liveSecondary;
-    if (loopActive) {
+    if (pluginDigits) std::memcpy(secondaryLeft, loopCurrent, sizeof secondaryLeft);
+    else if (loopActive) {
         if (loopOpenScaled && *loopCurrent) {
             std::memcpy(secondaryLeft, loopCurrent, sizeof secondaryLeft);
         } else if (loop.open()) {
@@ -618,7 +631,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     // MIN/MAX/AVG may leave out a unit the live reading shows beside its digits.
     // With the mapped loop value in the digits, MIN/MAX/AVG stay in mA: the mA line right above them
     // carries that unit for them (as the unit beside the digits does otherwise).
-    const char *sharedUnit = state != DataStatus::Ok ? nullptr : (loopScaled || loopOpenScaled) ? "mA"
+    const char *sharedUnit = state != DataStatus::Ok ? nullptr : (loopScaled || loopOpenScaled) ? "mA" : pluginDigits ? readingUnit
                            : !lv_obj_is_hidden(elements.get(ElementId::Unit)) ? shownUnit : nullptr;
     host_.meterSummary().update(result, context.display != 2 && (context.showStatistics || context.display == 1) ? statistics : nullptr,
                                 look_.color(MeterRole::Mode), reference, relative, result.peerRelative, secondaryLeft, sharedUnit,

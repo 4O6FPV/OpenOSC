@@ -19,7 +19,19 @@ OscOutput &outputOf(uint8_t *page) { return *reinterpret_cast<OscOutput *>(page 
 
 uint8_t *BlockJob::samples(Runtime &runtime) { return inputOf(runtime.memory()).samples; }
 uint8_t *BlockJob::others(Runtime &runtime) { return contextOf(runtime.memory()).other; }
-uint32_t BlockJob::samples() const { return std::min<uint32_t>(OSC_BLOCK_SAMPLES, input_.total - input_.offset); }
+uint32_t BlockJob::samples() const {
+    uint32_t count = std::min<uint32_t>(OSC_BLOCK_SAMPLES, input_.total - input_.offset);
+    if (minor_ == 3) {
+        const auto &extension = output_->extension;
+        if (extension.has(OSC_PORT_EDGES)) count = std::min<uint32_t>(count, OSC_MAX_EDGES);
+        // A uniformly sampled full-width trace fits the reply and instruction limit in one pass.
+        if (extension.has(OSC_PORT_TRACE)) {
+            const uint32_t stride = (input_.total + OSC_TRACE_POINTS - 1) / OSC_TRACE_POINTS;
+            count = std::min(count, stride * 32);
+        }
+    }
+    return count;
+}
 OscInput &BlockJob::prepare(uint8_t minor, uint8_t features) {
     abandon();
     minor_ = minor; features_ = features;
@@ -68,6 +80,7 @@ BlockJob::Step BlockJob::step(Runtime &runtime) {
     const uint32_t count = scope() ? samples() : 0;
     const bool last = scope() ? input_.offset + count == input_.total : input_.step + 1 == OSC_AWG_MAX_STEPS;
     place(page, count, last);
+    if (minor_ == 3) output_->extension.prepare(page, inputOf(page), previous_);
     uint32_t status = 0;
     if (!runtime.step(InputHead + count, status)) return fail(runtime.error());
     if (status > uint32_t(minor_ >= 2 && scope() ? OSC_SEEK : OSC_MORE)) {
@@ -80,6 +93,11 @@ BlockJob::Step BlockJob::step(Runtime &runtime) {
     if (!done && (tick() || (status == OSC_MORE && last))) return fail("The module did not finish its last step");
     if (const char *reason = check(out, done)) return fail(reason);
     if (const char *reason = check(request, status)) return fail(reason);
+    if (minor_ == 3) {
+        if (out.row_count || out.awg_count || request.awg_rate) return fail("Use typed extension outputs");
+        if (const char *why = output_->extension.accept(page, input_, done, context_.flags & OSC_CONTEXT_ARMED))
+            return fail(why);
+    }
     if (out.readout_count) {
         staged_.readoutCount = 0;
         for (unsigned i = 0; i < out.readout_count; ++i)
@@ -130,7 +148,11 @@ void BlockJob::draw(const OscOutput &out) {
 }
 void BlockJob::finish(const OscOutput &out, const OscRequest &request) {
     changed_ = touched_ || std::memcmp(&staged_, &result_, sizeof staged_);
-    if (pictureJob()) {
+    if (minor_ == 3) {
+        changed_ = true;
+        if (!tick()) dropped_ = 0;
+        actions_ = request.actions;
+    } else if (pictureJob()) {
         if (touched_)
             for (uint32_t y = 0; y < OSC_CANVAS_HEIGHT; ++y)
                 if (!(drawn_[y / 32] >> (y % 32) & 1)) std::memset(output_->pixels[y], 0, OSC_CANVAS_WIDTH);

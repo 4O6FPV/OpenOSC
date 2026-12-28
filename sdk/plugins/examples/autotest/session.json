@@ -1,0 +1,15 @@
+{
+    "armed": true,
+    "events": [
+        {"event": "key", "key": 3, "expect": {"control": {"op": "frequency", "value": 1000}}},
+        {"event": "result", "result": "ok"},
+        {"event": "timer", "after": 250, "expect": {"control": {"op": "single"}}},
+        {"event": "result", "result": "ok"},
+        {"event": "record", "record": "sine", "held": true, "expect": {"status": "PASS", "control": {"op": "restore"}}},
+        {"event": "result", "result": "ok"},
+        {"event": "key", "key": 3},
+        {"event": "result", "result": "denied", "expect": {"control": {"op": "restore"}}},
+        {"event": "result", "result": "ok"},
+        {"event": "record", "record": "sine", "expect": {"status": "Request refused or busy"}}
+    ]
+}

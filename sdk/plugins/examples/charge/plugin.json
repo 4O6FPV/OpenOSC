@@ -1,0 +1,8 @@
+{
+    "id": "example.charge",
+    "name": "Charge counter",
+    "abi": "0.3",
+    "requires": ["meter", "live"],
+    "optional": ["key", "command", "panel", "store"],
+    "files": ["charge.c"]
+}

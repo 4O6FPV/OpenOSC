@@ -1,6 +1,7 @@
 #include "openosc/application/controller.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/application/decode_csv_file.hpp"
+#include "openosc/decode/plugin_source.hpp"
 #include "openosc/decode/table_text.hpp"
 #include <cstdio>
 
@@ -24,7 +25,7 @@ int16_t ApplicationController::saveDecoderCsv(uint32_t now) {
             char text[160];
             if (refusal == decoding::CsvExport::Refusal::Busy) i18n::copy(text, sizeof text, TextId::DecodeCsvBusy);
             else if (refusal == decoding::CsvExport::Refusal::Format) i18n::copy(text, sizeof text, TextId::DecodeResultUnreadable);
-            else if (!prefs_.scope.decoder.enabled) i18n::copy(text, sizeof text, TextId::DecodeOffNothing);
+            else if (!decoder_.settings().enabled) i18n::copy(text, sizeof text, TextId::DecodeOffNothing);
             else i18n::format<TextId::DecodeNothingComplete>(text, sizeof text, tr(decoding::TableText::empty(result, decoder_.running())));
             view_.notify(Tooltip::Unavailable, text, now);
         }
@@ -36,7 +37,8 @@ int16_t ApplicationController::saveDecoderCsv(uint32_t now) {
     }
     if (uiReady_) {
         char text[128];
-        i18n::format<TextId::DecodeSavingCsv>(text, sizeof text, decoding::Protocols::name(result->protocol()), i18n::Integer(long(result->count())),
+        const char *plugin = decoding::PluginSource::name(*result);
+        i18n::format<TextId::DecodeSavingCsv>(text, sizeof text, *plugin ? plugin : decoding::Protocols::name(result->protocol()), i18n::Integer(long(result->count())),
                                               i18n::Integer(long(result->key().sequence)));
         view_.notify(Tooltip::Progress, text, now);
     }

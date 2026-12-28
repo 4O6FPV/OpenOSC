@@ -5,6 +5,7 @@ namespace openosc {
 class DataAccess;
 class Filesystem;
 namespace plugin {
+class Extension;
 // The one plugin of the application (docs/PLUGINS.md): the list of /openosc/PLUGINS, the selected file read
 // and checked, and the module run on what the instrument measures.
 //
@@ -92,7 +93,9 @@ public:
     bool armed() const;
     uint32_t takeActions();
     bool tick() const; // The last job done was an idle call: its result is of no record.
-    void key();        // The user's key for the module: the next job's first call has it.
+    Extension *extension() const;
+    void cursors(uint32_t first, uint32_t second);
+    void key(uint32_t code = 3);        // The user's key for the module: the next job's first call has it.
     // The reference trace's envelope, Width codes each, copied; nullptr: none. Of the channel in force.
     void reference(const uint8_t *low, const uint8_t *high);
     // The channel a Scope module works on: the package's, or for ABI 0.2 the user's own choice. Another one

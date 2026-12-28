@@ -36,14 +36,16 @@ constexpr IRQn_Type DeadlineIrq = TIM8_TRG_COM_TIM14_IRQn;
 // build/research/st-usb/rm0455-rev11.txt:39902), so the line masked during the prefill gives no
 // stale edge at arming; its pending bit, left set by the edge, is cleared with the rest once the
 // capture is stopped.
-bool TriggerGate::prepare(const TriggerSettings &settings,Rational rate,uint32_t samples,uint32_t settleMs,uint32_t slack) {
-    if (!settings.valid() || samples<RecordDepth::Minimum || samples>RecordDepth::Maximum || slack>samples ||
+bool TriggerGate::prepare(const TriggerSettings &settings,Rational rate,uint32_t samples,uint32_t settleMs,
+                          uint32_t preSlack,uint32_t postSlack) {
+    if (!settings.valid() || samples<RecordDepth::Minimum || samples>RecordDepth::Maximum ||
+        preSlack>samples || postSlack>samples ||
         phase_!=Phase::Idle || lease_.valid()) return false;
     clock_=TimerClock::apb1();
     const uint32_t pre=uint64_t(samples-1)*settings.position/1000;
     if (!TriggerDelayPlan::sampleTicks(samples-1,rate,clock_,recordTicks_) || // The Auto timeout: the record, no slack.
-        !TriggerDelayPlan::sampleTicks(pre+slack,rate,clock_,preTicks_) ||
-        !TriggerDelayPlan::sampleTicks(samples-1-pre+slack,rate,clock_,postTicks_) ||
+        !TriggerDelayPlan::sampleTicks(pre+preSlack,rate,clock_,preTicks_) ||
+        !TriggerDelayPlan::sampleTicks(samples-1-pre+postSlack,rate,clock_,postTicks_) ||
         !resources_.acquire(PeripheralResources::ScopeTrigger,lease_)) return false;
     preTicks_+=uint64_t(clock_)*(uint64_t(settleMs)+settings.videoSearchMs())/1000;
     settings_=settings;

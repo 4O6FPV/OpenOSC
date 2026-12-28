@@ -1,4 +1,5 @@
 #include "openosc/decode/job.hpp"
+#include "openosc/decode/plugin_source.hpp"
 #include <cmath>
 
 namespace openosc::decoding {
@@ -7,6 +8,10 @@ void DecodeJob::configure(const Settings &settings) {
     const bool same = settings.enabled && settings_.enabled && settings.hash() == settings_.hash();
     const bool start = settings.enabled && !settings_.enabled;
     settings_ = settings;
+    if (!same && settings.protocol == Protocol::Plugin) {
+        clearDcf77Roll();
+        new (&scratch_.plugin) PluginWait{};
+    }
     if (start) { invalidate(); return; } // A new start: no result of before.
     if (same) return;                    // The view only: the result stands, a running record goes on.
     revoke();
@@ -39,6 +44,7 @@ bool DecodeJob::wants(const scope::FrameMetadata &metadata) const {
     if (!settings_.enabled || task_ != Task::Decode) return false; // A baud search runs: no record taken.
     if (lease_.valid()) { const auto key = keyOf(metadata); return key != running_ && key != skippedKey_; } // Skipped, once.
     if (!results_.buildingFree()) return false; // The set to write is held by an export: wait for it.
+    if (fromPlugin() && (scratch_.plugin.idle || scratch_.plugin.again)) return !scratch_.plugin.idle;
     const auto *shown = results_.published();
     return !shown || shown->key() != keyOf(metadata) || shown->settingsHash() != settings_.hash();
 }
@@ -61,6 +67,12 @@ DecodeStatus DecodeJob::sourceStatus(const scope::FrameMetadata &m) const {
 }
 DecodeStatus DecodeJob::prepare(const scope::FrameMetadata &m, ResultSet &set) {
     rollIncremental_ = false;
+    if (settings_.protocol == Protocol::Plugin) { // It reads the record itself: no line, level or timing of ours.
+        PluginSource::begin(set);
+        scratch_.plugin.waiting = scratch_.plugin.again = false;
+        lines_ = 1; measuring_ = false;
+        return DecodeStatus::Decoding;
+    }
     const unsigned sources = settings_.sources();
     if (const auto status = sourceStatus(m); status != DecodeStatus::Decoding) return status;
     minPulse_ = 0; // The minimum pulse in points of this record (0: off), rounded up.
@@ -431,6 +443,7 @@ bool DecodeJob::stepSearch(const Budget &budget) {
 bool DecodeJob::step(const Budget &budget) {
     if (!lease_.valid()) return false;
     if (task_ != Task::Decode) return stepSearch(budget);
+    if (settings_.protocol == Protocol::Plugin) return stepPlugin(budget.nowMs);
     auto &set = results_.building();
     const auto &frame = lease_.view();
     const uint32_t samples = frame.metadata().samples;
@@ -510,6 +523,35 @@ bool DecodeJob::step(const Budget &budget) {
     set.initialLevel = int8_t(streams_[0].initialLevel());
     finishRecord(DecodeStatus::Done, budget.nowMs);
     return false;
+}
+bool DecodeJob::stepPlugin(uint32_t nowMs) {
+    auto &wait = scratch_.plugin;
+    auto status = PluginSource::read(lease_.view().metadata(), results_.building());
+    if (!wait.waiting || status == DecodeStatus::Decoding) { wait.waiting = true; wait.since = nowMs; }
+    if (status == DecodeStatus::Decoding) return true;
+    if (status == DecodeStatus::Idle) {
+        if (nowMs - wait.since < PluginWaitMs) return true;
+        status = DecodeStatus::Cancelled;
+        wait.idle = true; wait.since = nowMs;
+    }
+    wait.revision = PluginSource::revision();
+    finishRecord(status, nowMs);
+    return false;
+}
+void DecodeJob::followPlugin(uint32_t nowMs) {
+    if (!fromPlugin()) return;
+    auto &wait = scratch_.plugin;
+    const uint32_t revision = PluginSource::revision();
+    if (wait.idle && (revision != wait.revision || nowMs - wait.since >= PluginWaitMs)) wait.idle = false;
+    if (revision == wait.revision || lease_.valid()) return; // A record kept is read once the plugin has done it.
+    wait.revision = revision;
+    const auto *shown = results_.published();
+    if (shown && PluginSource::changed(*shown)) wait.again = true;
+}
+void DecodeJob::pausePlugin(uint32_t nowMs) {
+    if (!fromPlugin()) return;
+    if (lease_.valid()) revoke();
+    scratch_.plugin.idle = true; scratch_.plugin.since = nowMs;
 }
 void DecodeJob::publishRollDcf77(const scope::FrameMetadata &m, ResultSet &set, uint32_t nowMs) {
     auto &roll = dcf77Roll();
@@ -627,7 +669,7 @@ void DecodeJob::finishRecord(DecodeStatus status, uint32_t nowMs) {
         set.clipped = envelope_.clipped();
         set.dropped = machine_.dropped();
         set.overflows = machine_.overflows();
-    } else {
+    } else if (settings_.protocol != Protocol::Plugin) { // A plugin's own losses are in the set already.
         for (unsigned k = 0; k < lines_; ++k) {
             set.glitches += streams_[k].glitches(); set.skipped += streams_[k].skippedPoints(); set.clipped += streams_[k].clipped();
         }

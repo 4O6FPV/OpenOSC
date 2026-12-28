@@ -19,9 +19,9 @@ RecordKey RecordKey::of(const scope::FrameMetadata &m, uint32_t generation) {
     Fnv f;
     f.add(m.samplesPerSecond.numerator); f.add(m.samplesPerSecond.denominator);
     f.add(m.triggerIndex); f.add(uint8_t(m.triggered)); f.add(uint8_t(m.layout)); f.add(m.ring);
-    f.add(m.interleaveOffset);
+    f.add(m.interleaveOffset); f.add(m.timebaseNs);
     for (const auto &c : m.channels) {
-        f.add(uint8_t(c.enabled)); f.add(c.voltsPerCode); f.add(c.zeroCode);
+        f.add(uint8_t(c.enabled)); f.add(uint8_t(c.probeKind)); f.add(c.voltsPerCode); f.add(c.zeroCode);
         f.add(c.probeNumerator); f.add(c.probeDenominator); f.add(c.calibrationCrc); f.add(uint8_t(c.calibrated));
     }
     key.fingerprint = f.hash;

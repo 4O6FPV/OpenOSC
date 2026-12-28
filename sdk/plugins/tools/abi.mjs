@@ -29,7 +29,7 @@ export const named = prefix => Object.fromEntries(Object.entries(abi).filter(([n
 export const bitsOf = (names, list) => list.reduce((bits, name) => bits | names[name], 0);
 export const namesOf = (names, bits) => Object.keys(names).filter(name => bits & names[name]);
 
-const types = {char: [1, "Text"], uint8_t: [1, "Uint8"], uint16_t: [2, "Uint16"], uint32_t: [4, "Uint32"], double: [8, "Float64"]};
+const types = {char: [1, "Text"], uint8_t: [1, "Uint8"], int16_t: [2, "Int16"], uint16_t: [2, "Uint16"], uint32_t: [4, "Uint32"], float: [4, "Float32"], double: [8, "Float64"]};
 
 // Fields in C order with natural alignment: {offset, size, count, type} by name. A union's members share an offset.
 function layout(body) {
@@ -77,6 +77,12 @@ export function read(name, bytes, offset = 0, only = Object.keys(records[name].f
     return result;
 }
 
+// The first `count` records of an array field, for a list whose length another field gives.
+export function items(name, field, bytes, offset, count) {
+    const {offset: at, size, type} = records[name].fields[field];
+    return Array.from({length: count}, (_, i) => read(type, bytes, offset + at + i * size));
+}
+
 // Writes the named fields; the others keep their bytes.
 export function write(name, bytes, offset, values) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -87,6 +93,6 @@ export function write(name, bytes, offset, values) {
             bytes.fill(0, start, start + count);
             bytes.set(Buffer.from(value, "latin1").subarray(0, count), start);
         } else if (type === "Uint8" && array) bytes.set(value.subarray(0, count), start);
-        else (array ? value : [value]).forEach((v, i) => view[`set${type}`](start + i * size, v, true));
+        else (array ? value : [value]).forEach((v, i) => records[type] ? write(type, bytes, start + i * size, v) : view[`set${type}`](start + i * size, v, true));
     }
 }

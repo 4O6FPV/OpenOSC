@@ -1,4 +1,5 @@
 #include "openosc/ui/scope/painter.hpp"
+#include "openosc/ui/scope/plugin_choice.hpp"
 #include <algorithm>
 #include <array>
 
@@ -85,7 +86,7 @@ void Painter::persistence() {
     for (unsigned c : model_.traceOrder()) {
         if (o.mode==Mode::XY && c!=0) continue;
         if (c<2 && (!o.channels[c].visible || bitmap.graded(c))) continue; // A density plane: Painter::density.
-        if (c==2 && (o.math==Math::Off || !infinite)) continue;
+        if (c==2 && (o.math==Math::Off || PluginChoice::takesMath(o) || !infinite)) continue;
         const auto color=c<2 ? traceColor(c) : palette_.math;
         const unsigned opacity=c<2 ? o.channels[c].opacity : 255;
         if (!opacity) continue;

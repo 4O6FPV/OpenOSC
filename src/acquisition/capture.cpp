@@ -203,13 +203,14 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
     if (rolling) metadata.timestampUs+=uint64_t(Board::milliseconds()-began)*1000+
         uint64_t(500000.0/timing.sampleRate.value());
     // A retry keeps the original Auto wait. A new capture or changed settings start a new one.
+    bool retryEdge = false;
     if (!gated || trigger->mode != TriggerMode::Auto) autoWaiting_=false;
     else if (!autoWaiting_ || *trigger != trigger_ || metadata.samples != requestedSamples_ ||
              pointRate.numerator != metadata_.samplesPerSecond.numerator ||
              pointRate.denominator != metadata_.samplesPerSecond.denominator) {
         autoWaiting_=true;
         autoSince_=began+uint32_t(holdoff_.remaining(trigger->holdoffUs,now())/1000000); // It counts from the holdoff's end.
-    }
+    } else retryEdge = !trigger->qualified() && autoWaitMs(metadata.samples, pointRate) > 20;
     rolling_=rolling; gated_=gated; frozen_=false; forced_=false;
     requestedSamples_=metadata.samples;
     if (gated_) { metadata.ring=buffer.ringPoints(); trigger_=*trigger; } // Pre/post history rings through the buffer.
@@ -230,9 +231,14 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
     // record, its pre-trigger part included, is then taken at the settings its metadata describes.
     // Slack on both sides of the event: the edge the record is cut at (TriggerRecord::select) need not
     // be the crossing the comparator fired on.
-    slack_=gated_ && !trigger_.videoSearchMs() ? TriggerRecord::slack(requestedSamples_,buffer.capacityPoints(),
-                                         SamplePlan::headroom(buffer,pointRate.numerator/pointRate.denominator)) : 0;
-    if (gated_ && !gate_.prepare(trigger_,metadata.samplesPerSecond,requestedSamples_,frontend_.unsettledMs(Board::milliseconds()),slack_)) {
+    const auto slack = [&](bool retry) {
+        return gated_ && !trigger_.videoSearchMs() ? TriggerRecord::slack(requestedSamples_,buffer.capacityPoints(),
+            SamplePlan::headroom(buffer,pointRate.numerator/pointRate.denominator),retry) : 0;
+    };
+    const uint32_t preSlack=slack(false);
+    slack_=retryEdge ? slack(true) : preSlack;
+    if (gated_ && !gate_.prepare(trigger_,metadata.samplesPerSecond,requestedSamples_,
+                                frontend_.unsettledMs(Board::milliseconds()),preSlack,slack_)) {
         captureFault(1U << 18);
         if (freshHistory) historyLease_.release();
         if (freshDma) lease_.release();

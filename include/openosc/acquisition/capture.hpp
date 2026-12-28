@@ -70,8 +70,9 @@ public:
     uint32_t misses() const { return misses_; }
     // Auto rearms after a rejected candidate (a qualified trigger's unqualified one, or an edge's
     // comparator event with no edge near it, GitHub #252) until no record came for its timeout
-    // (TriggerGate: the record's time, 20 ms to 1 s), counted from the first capture of the wait.
-    static uint32_t autoWaitMs(uint32_t samples, Rational rate);
+    // counted from the first capture of the wait. Edge retries need time for the full
+    // pre/post-trigger capture. The gate's own timeout stays at one record.
+    static uint32_t autoWaitMs(uint32_t samples, Rational rate, bool edge = true);
     // The last published frame had no trigger edge anywhere in the ring it was cut from, for the
     // settings returned: a search of that frame with them finds nothing (TriggerCache::remember).
     bool edgeless(const FrameMetadata &frame, TriggerSettings &settings) const {
@@ -135,7 +136,7 @@ private:
     static constexpr uint32_t StopRetryMs=50;
     uint32_t stopRetryAt_=0;
     uint32_t requestedSamples_=0;
-    uint32_t slack_=0; // Points the gate keeps on each side of the event (TriggerRecord::slack).
+    uint32_t slack_=0; // Extra points after the event (TriggerRecord::slack).
     uint64_t armCursor_=0, eventCursor_=0;
     uint32_t misses_=0, autoSince_=0;
     bool autoWaiting_=false; // An Auto wait runs since autoSince_ (start, until a record, stop() or other settings).

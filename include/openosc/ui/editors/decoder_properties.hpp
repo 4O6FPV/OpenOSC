@@ -12,7 +12,8 @@ namespace openosc::ui {
 // Thresholds: each line's threshold named by its role (RX, SDA, SCL, SCLK, data, RXD, CANH-CANL, CH1-CH2,
 // RO), the hysteresis (Auto: 10 % of each line's swing in the record; Manual: its width in mV, a row of
 // its own) and the minimum pulse; none for the DCF77 carrier's envelope. Protocol Off leaves the
-// decoder; Live (no accepted snapshot) is listed and refused with its reason.
+// decoder; Live (no accepted snapshot) is listed and refused with its reason. A running plugin that decodes
+// (PluginSource) is listed last, by its name: its parameters are on its own card, so only View and Save CSV stay.
 // Numbers: rates step through the standard ones with Up/Down and by 1 % with Left/Right (the UART
 // and CRSF baud: to the neighbour of three significant digits or a standard rate, reversible on that
 // scale, an off-scale rate snaps to it); thresholds
@@ -62,7 +63,7 @@ public:
     PropertyKind kind(unsigned row) const override;
     TextId nameId(unsigned row) const override;
     void name(unsigned row, char *output, size_t capacity) const override;
-    static const char *protocolName(decoding::Protocol protocol); // The menus' and the keys' (Off localized).
+    static const char *protocolName(decoding::Protocol protocol); // The menus' and the keys' (Off localized, a plugin's own name).
     static const char *viewName(decoding::View view);
     void value(unsigned row, char *output, size_t capacity) const override;
     unsigned options(unsigned row) const override;

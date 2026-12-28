@@ -20,6 +20,9 @@ template <size_t N> bool packed(const char (&field)[N]) {
     return std::all_of(field + std::strlen(field), field + N, [](char c) { return !c; });
 }
 bool known(const OscPackageHeader &header) {
+    if (header.abi_minor == 3)
+        return header.kind == OSC_KIND_EXTENSION &&
+               (header.source == OSC_SOURCE_SCOPE_CH1 || header.source == OSC_SOURCE_SCOPE_CH2);
     const bool extended = header.abi_minor >= 2;
     return (header.kind == OSC_KIND_SCALAR && header.source >= OSC_SOURCE_DC_VOLTAGE &&
             header.source <= (extended ? OSC_SOURCE_CONTINUITY : OSC_SOURCE_TEMPERATURE)) ||
@@ -28,12 +31,29 @@ bool known(const OscPackageHeader &header) {
 }
 // ABI 0.1 has four settings and no features. 0.2 gives twelve to a block plugin, and features to the Scope's.
 unsigned settings(const OscPackageHeader &header) {
-    return header.abi_minor >= 2 && header.kind == OSC_KIND_BLOCK ? OSC_BLOCK_PARAMS : OSC_MAX_PARAMS;
+    return header.abi_minor >= 2 && header.kind != OSC_KIND_SCALAR ? OSC_BLOCK_PARAMS : OSC_MAX_PARAMS;
 }
-bool features(const OscPackageHeader &header) {
+unsigned features(const OscPackageHeader &header) {
+    if (header.kind == OSC_KIND_EXTENSION) return 8;
     if (header.abi_minor < 2) return false;
     if (header.kind == OSC_KIND_SCALAR) return header.source == OSC_SOURCE_CONTINUITY && header.reserved[0] == OSC_METER_INDICATOR;
     return header.source == OSC_SOURCE_SCOPE_CH1 || header.source == OSC_SOURCE_SCOPE_CH2;
+}
+uint32_t mask(const uint8_t *p) {
+    return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
+}
+const char *ports(Manifest &m, const uint8_t *p) {
+    const uint32_t required = mask(p), optional = mask(p + 4);
+    if (!required || (required & optional)) return "Invalid plugin ports";
+    if (required & ~OSC_KNOWN_PORTS) return "Required port is unavailable";
+    m.ports = required | (optional & OSC_KNOWN_PORTS);
+    if ((m.has(OSC_PORT_TRACE | OSC_PORT_MARKER | OSC_PORT_DECODER | OSC_PORT_EDGES | OSC_PORT_CURSORS |
+               OSC_PORT_STATS | OSC_PORT_HOLD | OSC_PORT_SAVE | OSC_PORT_REFERENCE | OSC_PORT_DUAL) && !m.scope()) ||
+        (m.has(OSC_PORT_LIVE) && !m.meter())) return "Missing plugin input";
+    // Translate only the facilities the legacy block job and settings screen understand.
+    m.features = (m.ports & (OSC_PORT_HOLD | OSC_PORT_LOG | OSC_PORT_SAVE | OSC_PORT_DUAL | OSC_PORT_KEY | OSC_PORT_REFERENCE)) |
+                 (m.has(OSC_PORT_TIMER) ? unsigned(OSC_FEATURE_TICKS) : 0);
+    return nullptr;
 }
 } // namespace
 
@@ -59,6 +79,10 @@ const char *Package::parse(const uint8_t *data, size_t bytes, uint32_t fileBytes
     manifest.paramCount = header.param_count; manifest.decimals = header.decimals;
     manifest.abiMinor = header.abi_minor; manifest.features = header.reserved[0];
     manifest.revision = header.revision;
+    if (manifest.extension()) {
+        if (manifest.decimals || std::strcmp(manifest.unit, "-")) return Damaged;
+        if (const char *error = ports(manifest, header.reserved)) return error;
+    }
     for (unsigned i = 0; i < header.param_count; ++i) {
         OscPackageParam record;
         std::memcpy(&record, data + OSC_PACKAGE_HEADER_BYTES + i * OSC_PACKAGE_PARAM_BYTES, sizeof record);

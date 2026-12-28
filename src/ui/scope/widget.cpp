@@ -1,5 +1,6 @@
 #include "openosc/ui/waveform.hpp"
 #include "openosc/ui/components/elements.hpp"
+#include "openosc/ui/scope/plugin_layer.hpp"
 #include "src/core/lv_obj_event_private.h" // lv_cover_check_info_t: LVGL's cover-check protocol.
 #include <algorithm>
 #include <cstring>
@@ -11,6 +12,13 @@ int noteTop(const plot::Options &options) {
     if (options.mode == plot::Mode::Time || options.mode == plot::Mode::SpectrumOverlay)
         return plot::PlotFrame::TriggerHeight + 1;
     return options.showsSpectrum() ? 0 : 1;
+}
+// MATH, the eye and a plugin's curve have texts at the top left, below the counter.
+bool textsBelowCounter(const plot::Options &options) {
+#if OPENOSC_PLUGINS
+    if (plot::PluginLayer::running()) return true;
+#endif
+    return options.math != plot::Math::Off || options.mode == plot::Mode::Eye;
 }
 }
 lv_obj_t *WaveformWidget::create(lv_obj_t *parent) {
@@ -107,6 +115,11 @@ bool WaveformWidget::cursorLines(const plot::CursorOptions &cursors) {
     if (object_) lv_obj_invalidate(object_);
     return true;
 }
+#if OPENOSC_PLUGINS
+void WaveformWidget::pluginChanged() {
+    if (object_) lv_obj_invalidate(object_);
+}
+#endif
 void WaveformWidget::cursorFocus(plot::CursorLine line) {
     if (model_.cursorFocus() == line) return;
     model_.cursorFocus(line);
@@ -175,7 +188,7 @@ void WaveformWidget::counter(const char *text, uint32_t color) {
     const bool wasVisible = !lv_obj_is_hidden(counter_);
     overlayLabel(counter_, text, color, palette_.background);
     // Math and eye labels move with the counter, including on a held trace.
-    if (wasVisible != bool(*text) && (options().math != plot::Math::Off || options().mode == plot::Mode::Eye)) lv_obj_invalidate(object_);
+    if (wasVisible != bool(*text) && textsBelowCounter(options())) lv_obj_invalidate(object_);
 }
 bool WaveformWidget::followSensitivity(const scope::FrameMetadata &next) {
     if (!model_.followSensitivity(next)) return false;
@@ -285,7 +298,7 @@ void WaveformWidget::draw(lv_event_t *event) {
     lv_area_t area;
     lv_obj_get_coords(self.object_, &area);
     int counterHeight = 0;
-    if ((self.options().math != plot::Math::Off || self.options().mode == plot::Mode::Eye) && self.counter_ && !lv_obj_is_hidden(self.counter_))
+    if (textsBelowCounter(self.options()) && self.counter_ && !lv_obj_is_hidden(self.counter_))
         counterHeight = lv_obj_get_height(self.counter_);
     const int noteHeight = self.note_ && !lv_obj_is_hidden(self.note_) ? noteTop(self.options()) + lv_obj_get_height(self.note_) : 0;
     plot::Painter(lv_event_get_layer(event), area, self.model_, self.palette_, self.inlineScales_, self.triggerMark_,

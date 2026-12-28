@@ -1,6 +1,7 @@
 #include "openosc/ui/editors/decoder_properties.hpp"
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/i18n/text.hpp"
+#include "openosc/decode/plugin_source.hpp"
 #include "openosc/decode/table_text.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -8,12 +9,16 @@
 
 namespace openosc::ui {
 using decoding::CanSource;
+using decoding::PluginSource;
 using decoding::Rs485Source;
 using decoding::Protocol;
 using decoding::Protocols;
 using decoding::TableText;
 namespace {
 using R = DecoderProperties::Row;
+// The Protocol row lists the protocols by their number, then the plugin that decodes now.
+constexpr unsigned PluginOption = unsigned(Protocol::Count);
+constexpr Protocol listed(unsigned option) { return option == PluginOption ? Protocol::Plugin : Protocol(option); }
 constexpr int Coarse = 1000; // coarseStep() of the rows whose Up/Down step through a series, not by a number.
 constexpr uint32_t UartRates[] = {300, 600, 1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600, 76800, 100000, 115200,
                                   128000, 153600, 230400, 250000, 256000, 460800, 500000, 576000, 921600, 1000000, 1500000,
@@ -111,7 +116,8 @@ void DecoderProperties::layout() {
     thresholdRows();
     const bool thresholds = count_ != 0;
     count_ = 0;
-    add(R::Protocol); add(R::View); add(R::Update);
+    add(R::Protocol); add(R::View);
+    if (settings_.protocol != Protocol::Plugin) add(R::Update);
     if (protocol) add(R::ProtocolSettings);
     if (thresholds) add(R::Thresholds);
     if (settings_.enabled) add(R::SaveCsv);
@@ -159,6 +165,7 @@ void DecoderProperties::protocolRows() {
 }
 void DecoderProperties::thresholdRows() {
     const auto &s = settings_;
+    if (s.protocol == Protocol::Plugin) return; // It reads the samples.
     if (s.protocol == Protocol::Dcf77 && s.dcf77Carrier) return; // The carrier's envelope: no digital thresholds.
     if (s.difference()) add(R::Difference);
     else {
@@ -213,6 +220,7 @@ const char *DecoderProperties::notice() const {
     return tr(TextId::DecoderNoticeWhole);
 }
 const char *DecoderProperties::protocolName(Protocol protocol) { // Off in the language in force; the protocols by their names.
+    if (protocol == Protocol::Plugin) if (const char *name = PluginSource::name()) return name;
     return protocol == Protocol::Off ? tr(TextId::Off) : Protocols::name(protocol);
 }
 const char *DecoderProperties::viewName(decoding::View view) {
@@ -320,7 +328,7 @@ void DecoderProperties::value(unsigned i, char *output, size_t capacity) const {
 }
 unsigned DecoderProperties::options(unsigned i) const {
     switch (row(i)) {
-    case R::Protocol: return unsigned(Protocol::Count);
+    case R::Protocol: return PluginSource::name() ? PluginOption + 1 : PluginOption;
     case R::View: return unsigned(decoding::View::Count);
     case R::Update: return unsigned(decoding::Update::Count);
     case R::Line: case R::Sda: case R::Sclk: case R::BitOrder: case R::SpiOrder: case R::IdleLevel: case R::UartFormat: case R::WordStart:
@@ -339,7 +347,9 @@ unsigned DecoderProperties::options(unsigned i) const {
 unsigned DecoderProperties::option(unsigned i) const {
     const auto &s = settings_;
     switch (row(i)) {
-    case R::Protocol: return s.enabled ? unsigned(s.protocol) : 0;
+    case R::Protocol:
+        if (s.protocol == Protocol::Plugin) return s.enabled && PluginSource::name() ? PluginOption : 0;
+        return s.enabled ? unsigned(s.protocol) : 0;
     case R::View: return unsigned(s.view);
     case R::Update: return unsigned(s.update);
     case R::Line: return s.channel;
@@ -381,7 +391,7 @@ void DecoderProperties::optionName(unsigned i, unsigned index, char *output, siz
     const auto text = [&](T id) { i18n::copy(output, capacity, id); };
     const i18n::Integer first{long(index + 1)}, second{long((index ^ 1) + 1)};
     switch (row(i)) {
-    case R::Protocol: utf8::copy(output, capacity, protocolName(Protocol(index))); break;
+    case R::Protocol: utf8::copy(output, capacity, protocolName(listed(index))); break;
     case R::View: utf8::copy(output, capacity, viewName(decoding::View(index))); break;
     case R::Update: text(index ? (Protocols::liveAvailable() ? T::DecoderLive : T::DecoderLiveUnavailable) : T::DecoderComplete); break;
     case R::Line: std::snprintf(output, capacity, "CH%u", index + 1); break;
@@ -435,7 +445,7 @@ bool DecoderProperties::choose(unsigned i, unsigned index) {
     switch (row(i)) {
     case R::Protocol:
         if (index == 0) s.enabled = 0;
-        else { s.protocol = Protocol(index); s.enabled = 1; }
+        else { s.protocol = listed(index); s.enabled = 1; }
         break;
     case R::View: s.view = decoding::View(index); break;
     case R::Update:

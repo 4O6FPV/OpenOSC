@@ -78,6 +78,10 @@ bool ApplicationController::applyDisplay(unsigned row, uint32_t now, const MenuR
         return false;
     };
     auto &widget = view_.waveform();
+    if (row == plot::Controls::MathTrace && plotControls_.options.math == widget.options().math) {
+        dataRefresh_ = true; // A plugin's curve took MATH's place or left it: the operation stays as saved.
+        return true;
+    }
     if (row == plot::Controls::FilterDetails) { // Kept with the filters (Theme::filters), not the plot options.
         widget.filters(plotControls_.filters);
         queuePlotSave(now);

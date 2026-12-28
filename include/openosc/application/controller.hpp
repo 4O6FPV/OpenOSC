@@ -70,6 +70,7 @@
 #include "openosc/application/screen_lease.hpp"
 #include "openosc/ui/scope/counter_text.hpp"
 
+struct OscControl;
 namespace openosc {
 class InstrumentBackend;
 class InstrumentUsb;
@@ -77,6 +78,7 @@ namespace scpi { class Engine; enum class Menu : uint8_t; }
 struct MenuRequest;
 struct ThemeBrowser;
 class PluginCapture;
+class PluginControl;
 class ApplicationController {
 public:
     ApplicationController(LvglDisplay &display, NorFlash &nor, Filesystem &fs, PreferencesFile &preferences,
@@ -562,6 +564,12 @@ private:
     struct PluginScreen;
     enum class PluginQuestion : uint8_t { Enable, Replace, Allow };
     PluginScreen *plugins_ = nullptr;
+    PluginControl *pluginControl_ = nullptr;
+    [[gnu::noinline]] void servicePluginControl(uint32_t now, bool available);
+    void stopPluginControl(uint32_t now);
+    [[gnu::noinline]] uint32_t runPluginControl(const OscControl &control, uint32_t now);
+    [[gnu::noinline]] uint32_t tunePluginOutput(double hertz, uint32_t now);
+    [[gnu::noinline]] bool restorePluginControl(uint32_t now);
     PluginCapture *pluginCapture_ = nullptr; // The capture chosen for a plugin, until the user's own is back.
     bool pluginRunning_ = false;   // As the last pass left it: a module that stopped by itself is told once.
     bool pluginHold_ = false;      // HOLD for a plugin's file alone, until the recorder has the record.

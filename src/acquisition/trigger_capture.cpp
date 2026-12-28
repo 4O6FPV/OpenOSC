@@ -80,10 +80,13 @@ bool CaptureDma::splitWindow(const uint64_t (&lanes)[4],const uint32_t (&served)
     captureFault(1U << 19 | (served[0] & 0x1ffU) | (made & 0x1ffU) << 23);
     return false;
 }
-uint32_t CaptureDma::autoWaitMs(uint32_t samples, Rational rate) {
+uint32_t CaptureDma::autoWaitMs(uint32_t samples, Rational rate, bool edge) {
     if (!rate.valid()) return 1000;
     const uint64_t ms=uint64_t(samples)*1000*rate.denominator/rate.numerator;
-    return uint32_t(std::clamp<uint64_t>(ms,20,1000));
+    // At a slow sweep the first comparator event cannot be checked until more than
+    // one record has elapsed. Leave one more record time to retry a false edge.
+    // A real edge or a gate timeout still publishes on the very first capture.
+    return uint32_t(std::clamp<uint64_t>(edge ? 2*ms : ms,20,1000));
 }
 bool CaptureDma::force() {
     if (!gated_ || stopFailed_ || mailbox_.state()!=FrameMailbox::State::Capturing) return false;
@@ -136,10 +139,10 @@ void CaptureDma::publishTriggered() {
     const uint64_t armed=armCursor_*k;
     const uint32_t arm=armed<=first ? 0 : uint32_t(std::min<uint64_t>(metadata.samples,armed-first));
     // A video field or line recurs only every 20-40 ms, so Auto waits at least three frames for one.
-    const uint32_t wait=std::max<uint32_t>(autoWaitMs(requestedSamples_,metadata.samplesPerSecond),
+    const uint32_t wait=std::max<uint32_t>(autoWaitMs(requestedSamples_,metadata.samplesPerSecond,!trigger_.qualified()),
                                            trigger_.type==TriggerType::Video ? 120 : 0);
     const bool waited=!autoWaiting_ || Board::milliseconds()-autoSince_>=wait;
-    auto frame=TriggerRecord::select(ring,trigger_,requestedSamples_,target,forced_,comparatorEvent_,waited,arm);
+    auto frame=TriggerRecord::select(ring,trigger_,requestedSamples_,target,forced_,comparatorEvent_,waited,arm,slack_);
     if (!frame.valid()) {
         if (trigger_.qualified()) ++misses_;
         mailbox_.cancel(); status_=DataStatus::NoData; return; // A comparator event must agree with the raw edge.

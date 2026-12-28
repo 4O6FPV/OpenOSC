@@ -225,7 +225,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         // Step the decoder before displayData() so a newly published ResultSet is handed to
         // DecodeTable/DecodeStrip with its matching revision before render() draws (avoids a
         // one-frame stale-revision flash where DecodeTable::draw() resets c.set to nullptr).
-        if (!recorder_ && prefs_.scope.decoder.enabled && !shots_.busy()) serviceDecoder(now);
+        if (!recorder_ && decoder_.settings().enabled && !shots_.busy()) serviceDecoder(now);
         if (uiReady_ && !shots_.busy()) {
             const uint32_t start = DWT->CYCCNT;
             displayData(now);
@@ -268,7 +268,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
             if (InputService::take(input)) { onKeys(input.events,now); refreshSoftKeys(); } // Captions follow at once.
             if (data_.parallel() && (!uiReady_ || state_.mode != MeasurementMode::Oscilloscope)) {
                 // A hidden trace has no display consumer, including in single-slot capture modes.
-                if (prefs_.scope.decoder.enabled && data_.frameHosts().demanding(now)) feedDecoder();
+                if (decoder_.settings().enabled && data_.frameHosts().demanding(now)) feedDecoder();
                 else data_.skipScopeDisplayFrame();
             }
             serviceDecoderCsv(now); // A file being saved: one bounded slice; nothing when none is.

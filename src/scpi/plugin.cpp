@@ -11,6 +11,39 @@ bool Engine::pluginCommand(const Command &c) {
         else error(-113, true);
         return true;
     }
+    if (Header::matches(c.header, "PLUGin:STATus")) {
+        if (!c.query || *p) error(-108, c.query);
+        else if (const char *status = backend_.pluginStatus()) {
+            char quoted[2 * 48 + 1];
+            unsigned n = 0;
+            for (; *status && n + 2 < sizeof quoted; ++status) {
+                if (*status == '"') quoted[n++] = '"';
+                quoted[n++] = *status;
+            }
+            quoted[n] = 0;
+            reply("\"%s\"", quoted);
+        } else error(-113, true);
+        return true;
+    }
+    if (Header::matches(c.header, "PLUGin:EXECute")) {
+        if (c.query || !*p) { error(c.query ? -108 : -109, c.query); return true; }
+        char message[64];
+        const char quote = *p++;
+        if (quote != '"' && quote != 39) { error(-104); return true; }
+        unsigned n = 0;
+        while (*p) {
+            if (*p == quote && *++p != quote) {
+                if (*p || !n) { error(-104); return true; }
+                message[n] = 0;
+                if (const auto e = backend_.pluginCommand(message)) error(e);
+                return true;
+            }
+            if (n == sizeof message - 1 || *p < ' ' || *p > '~') { error(-222); return true; }
+            message[n++] = *p++;
+        }
+        error(-104);
+        return true;
+    }
     PluginField field;
     if (Header::matches(c.header, "PLUGin:PARameter")) field = PluginField::Parameter;
     else if (Header::matches(c.header, "PLUGin:CHANnel")) field = PluginField::Channel;

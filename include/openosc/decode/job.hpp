@@ -84,6 +84,15 @@ public:
     // The controller took the hint. The next MENU on Detect baud searches again, also when the rate was
     // the one already set and the settings' hash stays as it was.
     void forgetBaudSearch() { if (search_.state != BaudSearch::State::Running) search_ = {}; }
+    // A plugin's packets in place of a protocol's (Protocol::Plugin, PluginSource). A record is taken, kept, shown
+    // and shared as for a protocol: the plugin works on it while it is kept, and step() publishes what it found.
+    bool fromPlugin() const { return settings_.enabled && settings_.protocol == Protocol::Plugin; }
+    // Each display pass: the plugin may have done the record on show again (another parameter, a key, a cursor).
+    // That record is then taken once more; its result stands until the new one is published.
+    void followPlugin(uint32_t nowMs);
+    // Each pass in which the plugin is not run (Auto Setup, a calibration, a sweep, the Recorder): the record kept
+    // for it goes, so their captures never wait, and none is taken until it is at work again.
+    void pausePlugin(uint32_t nowMs);
     bool measuring() const { return measuring_ && lease_.valid(); } // Auto: the record's swing is being read.
     unsigned searchPercent() const { return task_ != Task::Decode && lease_.valid() && lease_.view().metadata().samples
         ? unsigned(uint64_t(position_) * 100 / lease_.view().metadata().samples) : 0; }
@@ -96,6 +105,7 @@ public:
 private:
     enum class Task : uint8_t { Decode, Estimate, Validate };
     bool stepSearch(const Budget &budget);
+    bool stepPlugin(uint32_t nowMs);
     void finishSearch(BaudSearch::State state);
     void finishRecord(DecodeStatus status, uint32_t nowMs);
     RecordKey keyOf(const scope::FrameMetadata &metadata) const;
@@ -164,9 +174,21 @@ private:
     };
     static_assert(sizeof(Dcf77Roll) <= sizeof(DifferenceScale), "Dcf77Roll fits inside DifferenceScale storage");
     static_assert(std::is_trivially_destructible<Dcf77Roll>::value, "replaced in place, never destroyed");
+    // Protocol::Plugin only, so it shares the same storage. A plugin that leaves the record kept for it alone
+    // for PluginWaitMs (a pause between two jobs is 1 s at most) lets it go, and none is kept for as long after
+    // that, or until the plugin does something: a trace never stands still for a plugin that does nothing.
+    static constexpr uint32_t PluginWaitMs = 1500;
+    struct PluginWait {
+        uint32_t revision; // PluginSource::revision() at the last look.
+        uint32_t since;    // When the plugin last worked on the record, or left it.
+        bool waiting;      // `since` is of the record kept.
+        bool again;        // The packets of the record on show have changed.
+        bool idle;         // It left the last record: no other is taken yet.
+    };
     union Scratch {
         DifferenceScale difference;
         Dcf77Roll dcf77;
+        PluginWait plugin;
         Scratch() {}
     };
     Dcf77Roll &dcf77Roll() {

@@ -28,7 +28,11 @@ constexpr Action Generator[KeyGuide::HoldMode] = {
 constexpr Action Shortcuts[] = {
     {T::HoldProbeOrMath}, {T::Count, "AC/DC / MATH"}, {T::ResetHomeView}, {T::ResetZoomPan}, {T::HoldPretriggerAndLevel},
     {T::ShortcutCursorSettings}, {T::ShortcutMeasurements}, {T::ShortcutAcquisition}, {T::SettingsRecordMemory}, {T::Recorder},
-    {T::SettingsInterleaveCh1}, {T::AnalyzeDecoder}};
+    {T::SettingsInterleaveCh1}, {T::AnalyzeDecoder},
+#if OPENOSC_PLUGINS
+    {T::Plugins},
+#endif
+};
 static_assert(sizeof Shortcuts / sizeof *Shortcuts == unsigned(ScopeKeys::Shortcut::Count));
 static_assert(unsigned(Key::F4) + 1 == ScopeKeys::FunctionCount);
 void write(Action action, char *output, size_t capacity) {

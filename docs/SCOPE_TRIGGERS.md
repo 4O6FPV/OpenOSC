@@ -73,9 +73,18 @@ following ones move to its first pulse.
 ## Capture behavior
 
 Normal and Single re-arm after a rejected candidate. Single holds the first qualified record or an
-explicitly forced capture. Auto can still display an untriggered record after its wait budget, which
-follows the record duration with a 20 ms minimum and a 1 s maximum. At slow timebases, the qualified
-types use finite records. Roll is available with Edge.
+explicitly forced capture. At slow timebases, the qualified types use finite records. Roll is available with Edge.
+
+On a slow edge, noise can make the signal cross the trigger level several times. In Auto and Normal,
+Edge checks the samples on both sides of a weak crossing and can re-arm if the signal is moving in the
+opposite direction. A clear crossing triggers immediately. On a retry, Auto can use spare
+buffer space to look for the next edge. This keeps the selected record length and pretrigger position.
+
+Auto can display an untriggered record when its wait expires. After a rejected comparator event, the
+retry budget runs from the start of the first capture. It covers two record durations for Edge and
+one for other trigger types, with a minimum of 20 ms (120 ms for Video) and a maximum of 1 s.
+If the comparator never fires, the gate still times out after one record duration, bounded
+between 20 ms and 1 s.
 
 OpenOSC qualifies these events in the ADC samples around a comparator crossing or in a timed video window. The complete pulse or
 transition usually needs to fit in the buffered record along with the samples needed for noise rejection. A longer

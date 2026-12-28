@@ -2,9 +2,20 @@
 #include "openosc/application/scpi_backend.hpp"
 #include "openosc/application/controller.hpp"
 #include "openosc/plugin/session.hpp"
+#include "openosc/plugin/extension.hpp"
 #include <cmath>
 
 namespace openosc {
+const char *InstrumentBackend::pluginStatus() const {
+    const auto &s = plugin::Session::instance();
+    return s.active() ? s.status() : "";
+}
+int16_t InstrumentBackend::pluginCommand(const char *message) {
+    auto &s = plugin::Session::instance();
+    auto *ext = s.extension();
+    if (s.armed() || !ext || !ext->has(OSC_PORT_COMMAND)) return -221;
+    return ext->command(message) ? 0 : -221;
+}
 const char *InstrumentBackend::pluginId() const {
     const auto &s = plugin::Session::instance();
     return s.active() ? s.manifest()->id : "";

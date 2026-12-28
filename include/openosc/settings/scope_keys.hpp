@@ -14,8 +14,12 @@ struct ScopeKeys {
     // so the numbers in use stay. Boards without the Interleave control skip it (shortcutAt).
     // Recorder opens the Recorder with one key (GitHub #681). HOLD + MODE opens it whatever is assigned.
     // Decoder opens the Protocol decoder menu, as from Analyze (GitHub #598).
+    // Plugin hands the key to a running plugin that takes keys; without one it opens Settings > Plugins.
     enum class Shortcut : uint8_t {
         Probe, Coupling, Home, ZoomPan, Midpoint, Cursors, Measurements, Acquisition, RecordMemory, Recorder, Interleave, Decoder,
+#if OPENOSC_PLUGINS
+        Plugin,
+#endif
         Count
     };
     static constexpr std::array<Shortcut, FunctionCount> Defaults{

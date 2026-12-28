@@ -47,6 +47,9 @@ void Painter::draw() {
         // The overlay's spectrum spans the whole width over its own frequency axis: the words
         // would read as if it ended there, so it keeps only the tint and the edge.
         if (mode == Mode::Time) recordGapLabels(gaps);
+#if OPENOSC_PLUGINS
+        if (ready && model_.options().timeView()) pluginLayer();
+#endif
     }
     if (ready && !spectrumOnly && mode != Mode::Eye) { // The eye has its own marks (eye_drawing.cpp).
         // Include the side margins when painting the markers and their guides.

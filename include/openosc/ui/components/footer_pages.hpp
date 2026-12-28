@@ -10,10 +10,10 @@ namespace openosc::ui {
 // readouts in the four cells of one page. An Off readout leaves its cell empty, the others keep
 // theirs; every readout Off, no readout page. A Scales page while scales show, FFT's page first. The
 // eye diagram's two pages (its measurements) take the readout pages' place. Ahead of them all, the cursors'
-// values while cursor lines are on. REL turns the pages.
+// values while cursor lines are on. A running plugin's numbers are the last page. REL turns the pages.
 class FooterPages {
 public:
-    enum class Kind : uint8_t { Cursors, Spectrum, Readouts, Scales, Eye };
+    enum class Kind : uint8_t { Cursors, Spectrum, Readouts, Scales, Eye, Plugin };
     static constexpr unsigned EyePages = 2;
     static constexpr uint8_t Empty = 0xff, ChannelOff = 0xfe; // Cell contents besides a slot index.
     struct Cell { uint8_t channel = 0, slot = Empty; };
@@ -23,9 +23,10 @@ public:
     // cursors: a bit for each pair of cursor lines on (0: none). Switching a pair on or off shows the cursors'
     // page, moving a line leaves the page on show, and the last pair switched off gives its own page back.
     static constexpr uint8_t TimeCursors = 1, LevelCursors = 2;
+    // plugin: its page comes up when it starts. Where all the others show too, it takes the Scales page's place.
     // True when the plan changed (the page on show is then kept only if it still exists).
     bool plan(const scope::ReadoutSelection &selection, const bool (&enabled)[2], bool spectrum, bool scales, bool eye = false,
-              uint8_t cursors = 0);
+              uint8_t cursors = 0, bool plugin = false);
     unsigned count() const { return count_; }
     unsigned page() const { return page_; }
     void next() { page_ = count_ ? (page_ + 1) % count_ : 0; }
@@ -44,7 +45,7 @@ public:
 
 private:
     bool chosen_[2][scope::ReadoutSelection::PerChannel]{}; // The selection's non-Off readouts.
-    bool enabled_[2]{}, spectrum_ = false, scales_ = false, eye_ = false;
+    bool enabled_[2]{}, spectrum_ = false, scales_ = false, eye_ = false, plugin_ = false;
     plot::ChannelView view_;
     uint8_t cursors_ = 0;
     bool wide() const { return enabled_[0] != enabled_[1]; }

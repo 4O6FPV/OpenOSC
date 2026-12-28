@@ -11,6 +11,7 @@ const signatures = {
     [abi.OSC_KIND_SCALAR]: {name: abi.OSC_EVAL_EXPORT, parameters: Array(1 + abi.OSC_MAX_PARAMS).fill(F64), results: [F64]},
     [abi.OSC_KIND_BLOCK]: {name: abi.OSC_STEP_EXPORT, parameters: [I32], results: [I32]},
 };
+signatures[abi.OSC_KIND_EXTENSION] = signatures[abi.OSC_KIND_BLOCK]; // The same step with more in its page.
 
 export class ModuleError extends Error {}
 const fail = message => { throw new ModuleError(message); };
@@ -221,7 +222,7 @@ export class Module {
     // The rules of abi.h for the module inside a package.
     check(kind) {
         this.#checkCommon(kind);
-        const block = kind === abi.OSC_KIND_BLOCK;
+        const block = kind !== abi.OSC_KIND_SCALAR;
         if (this.bytes.length > abi.OSC_MAX_WASM_BYTES)
             fail(`The module has ${this.bytes.length} bytes. The limit is ${abi.OSC_MAX_WASM_BYTES}.`);
         if (this.custom.size) fail("The module has custom sections.");

@@ -37,19 +37,49 @@ bool oppositeTransit(const FrameView &ring, const TriggerSettings &settings, uin
     }
     return false;
 }
+// On a slow slope the ADC can cross the level many times in either direction
+// before moving even one hysteresis band. Compare the mean on both sides in
+// progressively wider strips. A resolved edge, including a narrow pulse, wins
+// over the more distant trend. A flat or inconclusive neighbourhood is usable.
+bool oppositeSlope(const FrameView &ring, const TriggerSettings &settings, uint32_t index, uint32_t reach) {
+    constexpr int Band = TriggerSettings::RejectCodes;
+    const int sign = settings.edge == Edge::Rising ? 1 : -1;
+    const uint32_t radius = std::min<uint32_t>({index, ring.metadata().samples - index, reach, 1024});
+    if (radius < 32) return false;
+    int16_t before, after;
+    for (uint32_t i = 0; i < 2; ++i) {
+        if (!ring.signedCode(settings.channel, index - 1 - i, before) ||
+            !ring.signedCode(settings.channel, index + i, after) ||
+            sign * (after - settings.level) >= 2 * Band || sign * (before - settings.level) <= -2 * Band) return false;
+    }
+    // Check the near half-cycle first. Eight samples away a small fast signal
+    // may already be crossing back, even on a perfectly clean edge.
+    for (uint32_t width = 4; width * 2 <= radius; width *= 2) {
+        int left = 0, right = 0;
+        for (uint32_t i = width; i < 2 * width; ++i) {
+            if (!ring.signedCode(settings.channel, index - 1 - i, before) ||
+                !ring.signedCode(settings.channel, index + i, after)) return false;
+            left += sign * (before - settings.level);
+            right += sign * (after - settings.level);
+        }
+        const int threshold = int(width) * Band;
+        if (right - left >= threshold) return false;
+        if (width >= 8 && left >= threshold && right <= -threshold) return true;
+    }
+    return false;
+}
 // The nearest edge to target at indices from..to (none when from > to); ties to the lower index.
-bool nearestIn(const FrameView &ring,const TriggerSettings &settings,uint32_t target,uint32_t from,uint32_t to,
+void nearestIn(const FrameView &ring,const TriggerSettings &settings,uint32_t target,uint32_t from,uint32_t to,
                bool &found,uint32_t &index) {
     uint32_t at=0;
-    if (from>to || !TriggerSearch::nearest(ring,settings,target,from,to,at)) return false;
+    if (from>to || !TriggerSearch::nearest(ring,settings,target,from,to,at)) return;
     const auto distance=[target](uint32_t i) { return i>target ? i-target : target-i; };
     if (!found || distance(at)<distance(index) || (distance(at)==distance(index) && at<index)) index=at;
     found=true;
-    return true;
 }
 } // namespace
 FrameView TriggerRecord::select(const FrameView &ring, const TriggerSettings &settings, uint32_t count, uint32_t target,
-                               bool forced, bool comparatorEvent, bool untriggered, uint32_t armed) {
+                               bool forced, bool comparatorEvent, bool untriggered, uint32_t armed, uint32_t slack) {
     if (!ring.valid() || ring.metadata().rolling || !settings.valid() || count<RecordDepth::Minimum || count>RecordDepth::Maximum || ring.metadata().samples<4) return {};
     const uint32_t samples=ring.metadata().samples;
     count=std::min(count,samples);
@@ -88,6 +118,11 @@ FrameView TriggerRecord::select(const FrameView &ring, const TriggerSettings &se
     }
     constexpr uint32_t Nearby = 8;
     const bool interleaved = ring.metadata().layout == Layout::InterleavedCh1;
+    const auto suspect = [&](uint32_t at) {
+        if (!comparatorEvent || forced || (automatic && untriggered) || settings.mode == TriggerMode::Single) return false;
+        return (automatic && !settings.reject && oppositeTransit(ring, settings, at, autoEventRadius(ring.metadata(), reach))) ||
+               oppositeSlope(ring, settings, at, reach);
+    };
     if (!automatic && !forced && comparatorEvent && armed < samples) {
         // EXTI latches the first edge after arming. By the time the ISR reads DMA progress,
         // a later pulse in the burst can be closer. Allow one DMA group for the cursor lag.
@@ -97,28 +132,33 @@ FrameView TriggerRecord::select(const FrameView &ring, const TriggerSettings &se
         // briefly on its own. Prefer the first crossing followed by both ADCs past the level.
         if ((interleaved && TriggerSearch::firstEdge(ring, settings, first, last, index, true)) ||
             TriggerSearch::firstEdge(ring, settings, first, last, index)) {
-            return ring.slice(index - pre, count).withTrigger(true, pre, settings.tag()).withPretrigger(pre);
-        }
-    }
-    // With Noise Reject off, give an ambiguous recrossing one Auto wait to be replaced by
-    // a clear edge. After the wait, even a one-sample crossing can trigger as usual.
-    const bool confirmPhase = automatic && comparatorEvent && !untriggered && !settings.reject;
-    const auto suspect = [&](uint32_t at) {
-        return confirmPhase && oppositeTransit(ring, settings, at, autoEventRadius(ring.metadata(), reach));
-    };
-    // The two ADCs can resolve ringing around one event into short recrossings. Prefer a
-    // crossing supported by both ADCs on each side, close to the comparator's DMA cursor.
-    // The ordinary search still accepts isolated/narrow pulses when that stronger edge is absent.
-    if (interleaved && comparatorEvent) {
-        const uint32_t first = std::max(lowest, target > Nearby ? target - Nearby : 0);
-        const uint32_t last = std::min(highest, target + Nearby);
-        if (TriggerSearch::nearestStablePair(ring, settings, target, first, last, index)) {
             if (suspect(index)) return {};
             return ring.slice(index - pre, count).withTrigger(true, pre, settings.tag()).withPretrigger(pre);
         }
     }
+    // The two ADCs can resolve ringing around one event into short recrossings. Prefer a
+    // crossing supported by both ADCs on each side, close to the comparator's DMA cursor.
+    // The ordinary search still accepts isolated/narrow pulses when that stronger edge is absent.
     bool found=false;
-    if (nearestIn(ring,settings,target,lowest,highest,found,index)) {
+    if (interleaved && comparatorEvent) {
+        const uint32_t first = std::max(lowest, target > Nearby ? target - Nearby : 0);
+        const uint32_t last = std::min(highest, target + Nearby);
+        found = TriggerSearch::nearestStablePair(ring, settings, target, first, last, index);
+    }
+    if (!found) nearestIn(ring,settings,target,lowest,highest,found,index);
+    // A retry can land on the same noisy half-cycle again. Before giving up,
+    // look past that crossing in the extra post-trigger history. Only use an
+    // edge that still fits the complete record at the requested position.
+    if (automatic && comparatorEvent && slack > reach && (!found || oppositeSlope(ring, settings, index, reach))) {
+        const uint32_t last = std::min(fitEnd, target + slack);
+        uint32_t next;
+        if (TriggerSearch::firstEdge(ring, settings, std::max(earliest, target + reach + 1), last, next) &&
+            !oppositeSlope(ring, settings, next, reach)) {
+            found = true;
+            index = next;
+        }
+    }
+    if (found) {
         if (suspect(index)) return {};
         return ring.slice(index-pre,count).withTrigger(true,pre,settings.tag()).withPretrigger(pre);
     }
@@ -132,7 +172,6 @@ FrameView TriggerRecord::select(const FrameView &ring, const TriggerSettings &se
             if (comparatorEvent && !untriggered) return {};
             return ring.slice(samples-count,count).withTrigger(false,0).withPretrigger(pre); // Marked there (#65).
         }
-        if (suspect(index)) return {};
         found = true;
     } else if (lowest>highest) nearestIn(ring,settings,target,earliest,samples-1,found,index);
     else {
@@ -140,6 +179,7 @@ FrameView TriggerRecord::select(const FrameView &ring, const TriggerSettings &se
         nearestIn(ring,settings,target,highest+1,samples-1,found,index);
     }
     if (!found && !forced) return {};
+    if (found && suspect(index)) return {};
     const uint32_t at=found ? index : target;
     const uint32_t first=std::min(at>pre ? at-pre : 0,samples-count);
     if (!found) return ring.slice(first,count).withTrigger(false,0).withPretrigger(pre);

@@ -33,6 +33,24 @@ depends on the `DISP:CONT` row:
 With one channel on, index 1 of `FFTSOURCE` is that channel. The CH1 and CH2
 elements of `ANAL:COL` set the colors of on-screen CH1 and CH2.
 
+## Plugins
+
+Use `PLUG:ID?` to identify the active package. An empty quoted string means none is running.
+`PLUG:STAT?` returns status text in double quotes. A double quote inside the text appears twice.
+Read numbers with `PLUG:RES? 1` or `PLUG:RES? 2`. An unavailable number gives error -230.
+See the [plugin guide](PLUGINS.md#scpi) for channel and parameter controls.
+
+An [extension](PLUGIN_EXTENSIONS.md) with the `command` port can receive a message such as
+`PLUG:EXEC "RESET"`. Supply 1 to 63 printable ASCII characters inside single or double quotes.
+Double the chosen delimiter to include it in the message. This queues a message for the plugin's next
+available event. Its meaning and the status reply depend on the extension. A full queue, missing port or
+armed session gives -221. The instrument requires a local key press to start a plugin and grant actions.
+
+In the Scope shortcut settings, `plugin` assigns the long press of F1–F4 to the active extension.
+MATH has an extra choice while the active plugin offers a curve. Read `DISP:CONT? MATH` for its current
+index and label. Decoder results can report `PLUGIN` and include extension packets in the CSV.
+Decoder configuration queries still refer to the saved protocol. Selecting a built-in protocol ends the override.
+
 ## Capabilities
 
 `SYST:CAP?` returns a CSV line of `KEY=value` fields. The fields identify the board
@@ -908,7 +926,7 @@ The single-ended serial and motor-signal decoders report these CSV events.
 | Protocol | Event kinds | Frame fields |
 | --- | --- | --- |
 | MAVLink v1/v2 | `mavlink_frame`, `mavlink_fragment` | Message ID in `id_hex`, payload bytes in `data_hex`. The CRC is checked for messages with a known CRC seed. |
-| SBUS | `sbus_frame`, `sbus_fragment` | Up to 16 channel values in `data_hex`, each written as four hexadecimal digits. |
+| SBUS | `sbus_frame`, `sbus_fragment` | The 16 or 24 channel values in `data_hex`, each written as four hexadecimal digits. A frame cut by the end of the record has the channels received whole. |
 | CRSF | `crsf_frame`, `crsf_fragment` | Frame type in `id_hex`, payload bytes in `data_hex`, CRC-8 result in `crc_state`. |
 | DShot | `dshot_frame`, `dshot_fragment`, `dshot_telemetry` | The 11-bit command value or 12-bit telemetry value in `id_hex`. |
 | DCF77 | `dcf77_frame`, `dcf77_fragment` | Decoded `HHMM` in BCD in `id_hex` (e.g. `1447`), raw bits 0..58 packed LSB-first in `data_hex` (8 bytes for a complete minute). |
@@ -919,6 +937,11 @@ MAVLink uses the shared UART baud rate and polarity with fixed 8N1 framing.
 CRSF uses its own baud rate (`DEC:CRSF:BAUD`, 420 kbaud by default), fixed 8N1
 framing and the shared UART polarity.
 SBUS uses 100 kbaud and 8E2. Use `DEC:SBUS:POL` to choose the signal's idle level.
+An idle gap of at least 24 bit times separates frames. The decoder recognizes
+25-byte frames with 16 channels and 36-byte frames with 24 channels automatically.
+If a recording ends exactly after byte 25 and no earlier frame established the
+length, `LEN?` means the first 16 channels are available and the flags are unknown.
+The decoder reports failsafe and frame loss only when it can identify the flags byte.
 DShot detects the bit rate from the capture. Select bidirectional mode to
 decode the ESC's telemetry replies.
 DCF77 decodes 100 ms (`0`) / 200 ms (`1`) time-code pulses at 1 pulse/s with a

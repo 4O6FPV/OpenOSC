@@ -3,6 +3,11 @@
 Open **Analyze → Display → MATH** to add a calculated trace. Select one operation at a time.
 The advanced operations were contributed by Nikonist.
 
+An active [extension](PLUGIN_EXTENSIONS.md) with a trace also appears by name at the end of the operation
+list. Its curve appears automatically if MATH is off until you make a choice. Select the name to give the
+extension the MATH position, or select a built-in operation or Off to hide the curve. Disabling the extension
+restores the built-in operation. The extension supplies its own units and the instrument scales the trace.
+
 ## Operations
 
 | MATH | Result | Unit |

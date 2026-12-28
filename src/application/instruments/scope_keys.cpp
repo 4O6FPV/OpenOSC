@@ -1,5 +1,6 @@
 #include "openosc/application/controller.hpp"
 #include "openosc/application/menu_rows.hpp"
+#include "openosc/application/plugin_display.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
 #include "openosc/ui/editors/scope_actions.hpp"
@@ -7,6 +8,7 @@
 #include "openosc/acquisition/ranges.hpp"
 #include "openosc/ui/scope/display_scale.hpp"
 #include "openosc/ui/scope/math_scale.hpp"
+#include "openosc/ui/scope/plugin_choice.hpp"
 #include "openosc/ui/scope/trace_move.hpp"
 #include "openosc/ui/scope/view_zoom.hpp"
 #include <algorithm>
@@ -81,9 +83,11 @@ void ApplicationController::cycleScopeTrace(plot::Focus focus) {
         mathSelected_ = true;
     } else if (channelShown(selectedChannel_ ^ 1)) selectedChannel_ ^= 1;
 }
-// MATH's inputs on screen: both for CH1 with CH2, the chosen one for the one-input operations.
+// MATH's inputs on screen: both for CH1 with CH2, the chosen one for the one-input operations. None while a plugin's
+// curve has MATH's place: its scale and position are its own.
 bool ApplicationController::mathInputsShown() {
     const auto &o = view_.waveform().options();
+    if (plot::PluginChoice::takesMath(o)) return false;
     return plot::mathOfBoth(o.math) ? channelShown(0) && channelShown(1) : channelShown(o.mathReference());
 }
 void ApplicationController::openMath() { openDisplaySection(plot::Controls::Group::Math, plot::Controls::MathCoupling); }
@@ -505,7 +509,11 @@ bool ApplicationController::scopeHoldKeys(uint32_t holds, uint32_t now) {
     syncCursorFocus();
     const auto key = holds & Keypad::F1 ? ScopeKeys::F1 : holds & Keypad::F2 ? ScopeKeys::F2 :
                      holds & Keypad::F3 ? ScopeKeys::F3 : ScopeKeys::F4;
-    runShortcut(prefs_.scope.keys.destination(key), now);
+    const auto destination = prefs_.scope.keys.destination(key);
+#if OPENOSC_PLUGINS
+    if (destination == ScopeKeys::Shortcut::Plugin && PluginDisplay::instance().key(unsigned(key) + 1)) return true;
+#endif
+    runShortcut(destination, now);
     dataRefresh_ = true;
     return true;
 }
@@ -551,6 +559,9 @@ void ApplicationController::runShortcut(ScopeKeys::Shortcut destination, uint32_
     case Shortcut::Cursors: // Cursor settings: Analyze > Display > Cursor settings, its section only (Back: the Cursor card).
         openDisplaySection(plot::Controls::Group::Cursors);
         return;
+#if OPENOSC_PLUGINS
+    case Shortcut::Plugin: openPlugins(now); return; // None that takes keys runs: the card says why.
+#endif
     case Shortcut::Count: return;
     }
 }

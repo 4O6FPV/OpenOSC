@@ -70,3 +70,7 @@ export function video({system = "pal", samples = 524288, rate = 12.5e6, start = 
     };
     return {...record(samples, rate, volts, noise), secondsPerDiv: samples / rate / 10};
 }
+
+// By the names a user gives them.
+const system = (make, name) => options => make({...options, system: name});
+export const signals = {sine, pal: system(video, "pal"), ntsc: system(video, "ntsc"), "pal-bars": system(testCard, "pal"), "ntsc-bars": system(testCard, "ntsc")};

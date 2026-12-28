@@ -18,8 +18,9 @@ public:
     // Without an edge, an Auto comparator event rearms if `untriggered` is false (its wait is
     // still running). Otherwise Auto takes the newest `count` points. A force takes the record
     // placed at `target` as an edge would be, without marking it triggered. Normal/Single wait.
-    // Auto can also rearm on an ambiguous recrossing inside a clear opposite-slope transition
-    // with Noise Reject off. Such a crossing is still accepted once Auto's wait has expired.
+    // Normal and Auto can rearm on a noisy recrossing inside a slow opposite-slope
+    // transition. On a retry, Auto can use the extra post-trigger samples to find
+    // the next edge before falling back to a weak crossing or an untriggered record.
     // Qualified triggers (TriggerSettings::qualified) take the qualified point (TriggerQualifier) in
     // place of the edge, found in one pass for both windows; their event is a candidate's trigger
     // point and uses the same Auto rearm rule. Video can also rearm an unmatched timed search.
@@ -29,15 +30,17 @@ public:
     // before that cursor is taken, unless the record is forced.
     static FrameView select(const FrameView &ring, const TriggerSettings &settings, uint32_t count, uint32_t target,
                             bool forced = false, bool comparatorEvent = false, bool untriggered = true,
-                            uint32_t armed = UINT32_MAX);
-    // Points the gate adds before arming and after the post-trigger part of a `count` record in a
-    // ring of `capacity` whose `reserved` points are the late freeze's (SamplePlan::headroom): the
-    // history select() needs to find an edge that fits on either side of the event. At most
-    // count / SlackDivisor each (the time it adds to a capture), within half the spare ring.
+                            uint32_t armed = UINT32_MAX, uint32_t slack = 0);
+    // Leave room for a late freeze (SamplePlan::headroom) and for an edge on either side
+    // of the comparator event. On an Auto edge retry extend only the post-trigger side.
+    // A fifth of a record covers half a cycle at Auto Setup's target of three periods.
     static constexpr uint32_t SlackDivisor = 32;
-    static constexpr uint32_t slack(uint32_t count, uint32_t capacity, uint32_t reserved) {
+    static constexpr uint32_t RetryDivisor = 5;
+    static constexpr uint32_t slack(uint32_t count, uint32_t capacity, uint32_t reserved, bool retryEdge = false) {
         const uint64_t used = uint64_t(count) + reserved;
-        return capacity > used ? std::min<uint32_t>(count / SlackDivisor, uint32_t((capacity - used) / 2)) : 0;
+        const uint32_t spare = capacity > used ? uint32_t(capacity - used) : 0;
+        const uint32_t before = std::min(count / SlackDivisor, spare / 2);
+        return retryEdge ? std::min(count / RetryDivisor, spare - before) : before;
     }
 };
 } // namespace openosc::scope

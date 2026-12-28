@@ -1,4 +1,5 @@
 #include "openosc/ui/scope/painter.hpp"
+#include "openosc/ui/scope/plugin_choice.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/render_idle.hpp"
 #include "openosc/ui/components/elements.hpp"
@@ -100,7 +101,7 @@ void Painter::traces() {
             if (c < 2 && !densityShown(c)) glow(c);
     for (const unsigned c : order) {
         if (c == MathView::TraceIndex) {
-            if (o.showsMath()) trace(s.traces[c], palette_.math, 220, 1, o.style, 0, false, at);
+            if (PluginChoice::builtInMath(o)) trace(s.traces[c], palette_.math, 220, 1, o.style, 0, false, at);
             continue;
         }
         const auto &channel = o.channels[c];
@@ -113,7 +114,7 @@ void Painter::traces() {
         if (densityShown(c)) density(c);
         else trace(s.traces[c], color, channel.opacity, channel.width, o.style, offset, false, at, model_.rowMap(c));
     }
-    if (o.showsMath() && !s.traces[MathView::TraceIndex].enabled) { // Why, for the advanced operations.
+    if (PluginChoice::builtInMath(o) && !s.traces[MathView::TraceIndex].enabled) { // Why, for the advanced operations.
         const auto issue = model_.mathIssue();
         const TextId id = issue == MathIssue::Cutoff ? TextId::PlotMathCutoff :
                           issue == MathIssue::Period ? TextId::PlotMathPeriod : TextId::PlotMathUnavailable;

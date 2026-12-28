@@ -86,7 +86,12 @@ bool ApplicationController::showScopeMenu() {
         else view_.properties(channelMenu(ChannelPage(scopePage_)), navigator_);
         return true;
     case Panel::Trigger: view_.properties(triggerEditor_, navigator_); return true;
-    case Panel::Measurements: view_.properties(ui::MeasurementsMenu(measurementEditor_), navigator_); return true;
+    case Panel::Measurements: {
+        const ui::MeasurementsMenu menu(measurementEditor_);
+        if (navigator_.row() >= menu.count()) navigator_.reset(menu.count() - 1); // Its plugin has stopped.
+        view_.properties(menu, navigator_);
+        return true;
+    }
     case Panel::Acquisition: // Interleave CH1 as in force (Settings, SYST:INTerleave or a refusal may have changed it).
         acquisitionEditor_.interleave(prefs_.scope.interleave);
         view_.properties(ui::AcquisitionMenu(acquisitionEditor_), navigator_);
@@ -368,7 +373,7 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
 // (start, data, parity and stop bits); an SPI bus's data input and the clock edge it is sampled on (modes
 // 0 and 3: rising, 1 and 2: falling). Any other decoder, or none, leaves the eye's own settings.
 void ApplicationController::eyeFromDecoder(plot::EyeOptions &eye) const {
-    const auto &d = prefs_.scope.decoder;
+    const auto &d = decoder_.settings();
     if (!d.enabled) return;
     using P = decoding::Protocol;
     if ((d.protocol == P::Uart || d.protocol == P::Rs232) && !d.difference()) {
@@ -446,7 +451,8 @@ bool ApplicationController::centerChannels(uint32_t now, const MenuRequest *remo
     return true;
 }
 // MEASUREMENTS: Channel selects the readings the rows edit (nothing to apply); a committed reading,
-// basis or short window is in force and saved; Frequency counter opens Display's counter group alone.
+// basis or short window is in force and saved; Frequency counter opens Display's counter group alone. A plugin's
+// numbers are shown or hidden at the next display pass, nothing of it is saved.
 void ApplicationController::measurementKeys(uint32_t keys, uint32_t now) {
     ui::MeasurementsMenu menu(measurementEditor_);
     const auto key = fieldKeys(keys, menu, now);
@@ -456,7 +462,8 @@ void ApplicationController::measurementKeys(uint32_t keys, uint32_t now) {
         return;
     }
     if (key != FieldKey::Committed) return;
-    if (navigator_.row() != ui::MeasurementsMenu::ChannelRow) applyMeasurements(measurementEditor_.selection(), now);
+    if (navigator_.row() == ui::MeasurementsMenu::PluginRow) dataRefresh_ = true;
+    else if (navigator_.row() != ui::MeasurementsMenu::ChannelRow) applyMeasurements(measurementEditor_.selection(), now);
     showScopeMenu();
 }
 // The readouts' selection (Measurements' keys, MEAS:CONT): in force and saved.

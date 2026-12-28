@@ -28,6 +28,9 @@ public:
     void counters(const scope::CounterSnapshot &counters);
     // The cursors or the view under them changed without a frame: their page follows at once (also in HOLD).
     void refreshCursors();
+#if OPENOSC_PLUGINS
+    void pluginChanged(); // A plugin (plot::PluginLayer) started, stopped or has other numbers.
+#endif
     void nextPage();
     const FooterPages &pages() const { return pages_; }
     // What the rails and value shades show now (Screen until a Full result is painted).
@@ -51,6 +54,9 @@ private:
     void spectrumPage();
     void cursorsPage();
     void eyePage(); // The eye diagram's measurements (Mode::Eye): levels and width, or edge and timing.
+#if OPENOSC_PLUGINS
+    [[gnu::noinline]] void pluginPage(); // A plugin's numbers, or its name and its own line.
+#endif
     // A panel's look: tinted in `color` (a channel's), or plain (theme grid) for no channel.
     void look(unsigned channel, const uint32_t *color);
     bool enabled(unsigned channel) const;

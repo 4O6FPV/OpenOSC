@@ -1,5 +1,6 @@
 #include "openosc/application/controller.hpp"
 #include "openosc/acquisition/timebases.hpp"
+#include "openosc/decode/plugin_source.hpp"
 #include "openosc/decode/protocols/uart.hpp"
 #include "openosc/decode/table_history.hpp"
 #include "openosc/i18n/text.hpp"
@@ -12,6 +13,9 @@
 
 // The protocol decoder on the Scope (docs/SCOPE_PROTOCOL_DECODERS_PLAN.md §4.4): its settings
 // panel, the keys of its own screens (Split, Decoder only) and what the view shows of the job.
+// The settings in force are the job's: the saved ones (prefs_), or while a plugin decodes (Protocol::Plugin) a
+// copy of them with its own view. That copy never reaches prefs_: any other choice, or the plugin's end, has the
+// saved settings back.
 namespace openosc {
 namespace {
 // The live RS-485 Table's rows of earlier records (GitHub #477), in the decoder's ITCM workspace (NOLOAD,
@@ -25,8 +29,9 @@ decoding::TableHistory &tableHistory() {
 }
 } // namespace
 bool ApplicationController::decoderScreen() const {
+    const auto &settings = decoder_.settings();
     return uiReady_ && state_.mode == MeasurementMode::Oscilloscope && !state_.settingsOpen && panel_ == Panel::None &&
-           prefs_.scope.decoder.enabled && prefs_.scope.decoder.view != decoding::View::Annotations;
+           settings.enabled && settings.view != decoding::View::Annotations;
 }
 // UART autobaud (plan §6.3), a hint only. MENU on Detect baud in HOLD: the held record is searched in
 // the job's bounded slices (decoding waits). A confirmed rate (one clean rate, >= 3 correct characters,
@@ -113,13 +118,14 @@ void ApplicationController::baudHintText(char *out, size_t capacity) const {
 }
 // Save CSV's value: the published result it would save, else why there is none (its state's word).
 void ApplicationController::decoderSummary() {
-    const auto *shown = prefs_.scope.decoder.enabled ? decoder_.results().published() : nullptr;
+    const bool enabled = decoder_.settings().enabled;
+    const auto *shown = enabled ? decoder_.results().published() : nullptr;
     char text[48];
     i18n::copy(text, sizeof text, TextId::DecodeNoResult);
     if (shown && shown->status == decoding::DecodeStatus::Done)
         i18n::format<TextId::DecodeEventsRecord>(text, sizeof text, i18n::Integer(long(shown->count())), i18n::Integer(long(shown->key().sequence)));
     else if (shown) i18n::format<TextId::DecodeNoneStatus>(text, sizeof text, decoding::TableText::statusWord(shown->status, false));
-    else if (prefs_.scope.decoder.enabled && decoder_.running()) i18n::copy(text, sizeof text, TextId::DecodeDecoding);
+    else if (enabled && decoder_.running()) i18n::copy(text, sizeof text, TextId::DecodeDecoding);
     decoderEditor_.result(text);
     baudHintText(text, sizeof text);
     decoderEditor_.baudHint(text);
@@ -127,7 +133,7 @@ void ApplicationController::decoderSummary() {
 }
 void ApplicationController::openDecoder(unsigned row) { openDecoderPage(ui::DecoderProperties::Page::Main, row); }
 void ApplicationController::openDecoderPage(ui::DecoderProperties::Page page, unsigned row) {
-    decoderEditor_ = ui::DecoderProperties(prefs_.scope.decoder, page);
+    decoderEditor_ = ui::DecoderProperties(decoder_.settings(), page);
     decoderSummary();
     openPanel(Panel::Decoder, decoderEditor_, row < decoderEditor_.count() ? row : 0);
 }
@@ -135,23 +141,38 @@ bool ApplicationController::decoderPageBack() {
     using Page = ui::DecoderProperties::Page;
     if (panel_ != Panel::Decoder || decoderEditor_.page() == Page::Main) return false;
     const auto opener = ui::DecoderProperties::opener(decoderEditor_.page());
-    openDecoderPage(Page::Main, ui::DecoderProperties(prefs_.scope.decoder).index(opener));
+    openDecoderPage(Page::Main, ui::DecoderProperties(decoder_.settings()).index(opener));
     return true;
 }
 void ApplicationController::applyDecoder(const decoding::Settings &settings, uint32_t now) {
-    if (!settings.valid() || settings == prefs_.scope.decoder) return;
-    if (settings.enabled && !prefs_.scope.decoder.enabled) decoderRow_ = 0;
-    prefs_.scope.decoder = settings;
-    configureDecoder(); // Another protocol, source or threshold: the old result is gone.
-    changed(now);
+    const bool started = settings.enabled && !decoder_.settings().enabled;
+    if (settings.protocol == decoding::Protocol::Plugin) {
+        if (!settings.enabled) { // Off: the decoder's own, saved as from any protocol. That one is kept.
+            auto off = prefs_.scope.decoder;
+            off.enabled = 0;
+            applyDecoder(off, now);
+            return;
+        }
+        if (!decoding::PluginSource::name() || settings == decoder_.settings()) return;
+        decoder_.configure(settings);
+        data_.attachBackground(&decoder_);
+    } else {
+        const bool saved = settings == prefs_.scope.decoder;
+        if (!settings.valid() || (saved && !decoder_.fromPlugin())) return;
+        prefs_.scope.decoder = settings;
+        configureDecoder(); // Another protocol, source or threshold: the old result is gone.
+        if (!saved) changed(now);
+    }
+    if (started) decoderRow_ = 0;
     dataRefresh_ = true;
 }
 // DECode: settings (GitHub #217), the same path as a committed field. An open decoder panel is rebuilt
 // from the settings in force, on the same row where it still has it: a list or number edit in progress
-// there is dropped (the host's change wins, as SYST:POW:TIM's over Settings).
+// there is dropped (the host's change wins, as SYST:POW:TIM's over Settings). A plugin that decodes gives way
+// to the settings set here, the saved ones too: so its end is handled (showDecoder).
 bool ApplicationController::remoteDecoder(const decoding::Settings &settings, uint32_t now) {
     if (!settings.valid()) return false;
-    if (settings == prefs_.scope.decoder) return true;
+    if (settings == prefs_.scope.decoder && !decoder_.fromPlugin()) return true;
     applyDecoder(settings, now);
     if (panel_ != Panel::Decoder) return true;
     const auto row = decoderEditor_.row(navigator_.row());
@@ -178,14 +199,14 @@ __attribute__((noinline)) void ApplicationController::decoderPanelKeys(uint32_t 
     else return;
     // The editor stays (its LIN ID cursor too) unless the settings in force differ from it: a refused
     // field, or the rate Detect baud applied, which the Baud row shows and the next field keeps.
-    if (decoderEditor_.settings() != prefs_.scope.decoder) decoderEditor_ = ui::DecoderProperties(prefs_.scope.decoder, decoderEditor_.page());
+    if (decoderEditor_.settings() != decoder_.settings()) decoderEditor_ = ui::DecoderProperties(decoder_.settings(), decoderEditor_.page());
     decoderSummary();
     view_.properties(decoderEditor_, navigator_);
 }
 // For sparse traffic, qualify the idle pulse at its trailing edge (the first START). Leave time
 // before the trigger to establish the UART phase and after it for a burst and a trailing idle gap.
 [[gnu::noinline]] void ApplicationController::rs485BurstCapture(uint32_t now) {
-    const auto &settings = prefs_.scope.decoder;
+    const auto &settings = decoder_.settings();
     if (settings.protocol != decoding::Protocol::Rs485 || settings.view != decoding::View::Table ||
         data_.scopeHeld() || decoderDetail_) return;
     auto request = data_.scopeRequest();
@@ -255,12 +276,12 @@ __attribute__((noinline)) void ApplicationController::decoderPanelKeys(uint32_t 
 __attribute__((noinline)) void ApplicationController::decoderKeys(uint32_t keys, uint32_t now) {
     if (holdKeys(keys, now)) return;
     if (keys == Keypad::AutoRange) { rs485BurstCapture(now); return; }
-    if (keys & Keypad::F1) { decoderDetail_ = false; openDecoder(ui::DecoderProperties(prefs_.scope.decoder).index(ui::DecoderProperties::Row::Protocol)); return; }
-    if (keys & Keypad::F2) { decoderDetail_ = false; openDecoder(ui::DecoderProperties(prefs_.scope.decoder).index(ui::DecoderProperties::Row::View)); return; }
+    if (keys & Keypad::F1) { decoderDetail_ = false; openDecoder(ui::DecoderProperties(decoder_.settings()).index(ui::DecoderProperties::Row::Protocol)); return; }
+    if (keys & Keypad::F2) { decoderDetail_ = false; openDecoder(ui::DecoderProperties(decoder_.settings()).index(ui::DecoderProperties::Row::View)); return; }
     if (keys & Keypad::F3) { jumpToEvent(now); return; }
     if (decoderDetail_ && (keys & (Keypad::F4 | Keypad::Menu))) { decoderDetail_ = false; return; } // Back to the table only.
     if (keys & Keypad::F4) {
-        auto settings = prefs_.scope.decoder;
+        auto settings = decoder_.settings();
         settings.enabled = 0;
         applyDecoder(settings, now);
         return;
@@ -274,7 +295,7 @@ __attribute__((noinline)) void ApplicationController::decoderKeys(uint32_t keys,
         if (keys & Keypad::Up) decoderLine_ = uint16_t(decoderLine_ ? decoderLine_ - 1 : 0);
         if (keys & Keypad::Down) {
             decoding::TableText::Line line; // Scrolled while a page more is there.
-            if (decoding::TableText::detail(*shown, row, prefs_.scope.decoder, decoderLine_ + page, line)) ++decoderLine_;
+            if (decoding::TableText::detail(*shown, row, decoder_.settings(), decoderLine_ + page, line)) ++decoderLine_;
         }
         if (keys & (Keypad::Left | Keypad::Right)) {
             row = keys & Keypad::Left ? (row ? row - 1 : 0) : (row + 1 < count ? row + 1 : count - 1);
@@ -313,8 +334,8 @@ void ApplicationController::jumpToEvent(uint32_t now) {
     const int64_t shift = centre - int64_t(base.spanQ16 / 2) - base.startQ16;
     const double pan = std::round(double(shift) * plot::Options::PanFull / (double(m.samples - 1) * 65536));
     held.release();
-    if (prefs_.scope.decoder.view == decoding::View::Table) {
-        auto settings = prefs_.scope.decoder;
+    if (decoder_.settings().view == decoding::View::Table) {
+        auto settings = decoder_.settings();
         settings.view = decoding::View::Split;
         applyDecoder(settings, now);
     }
@@ -340,7 +361,7 @@ void ApplicationController::configureDecoder() {
 // (counted as skipped). A record decoded before (HOLD), or one the job does not take (a status
 // at once), is shown as it is. Off: the newest record, as always.
 bool ApplicationController::scopeFrame(scope::FrameLease &frame) {
-    if (!prefs_.scope.decoder.enabled) return data_.acquireScope(frame);
+    if (!decoder_.settings().enabled) return data_.acquireScope(frame);
     decoder_.keepForDisplay(true);
     if (decoder_.handOver(frame)) return true;
     if (decoder_.running()) { noteSkipped(); return false; }
@@ -366,7 +387,11 @@ const decoding::ResultSet *ApplicationController::decoderResult() const {
     return model.hasFrame() ? decoder_.shows(model.metadata()) : nullptr;
 }
 void ApplicationController::showDecoder(uint32_t now) {
-    const auto &settings = prefs_.scope.decoder;
+    if (decoder_.fromPlugin()) {
+        if (decoding::PluginSource::name()) decoder_.followPlugin(now);
+        else remoteDecoder(prefs_.scope.decoder, now); // It stopped: an open panel shows it too.
+    }
+    const auto &settings = decoder_.settings();
     baudSearchOutcome(now);
     if (panel_ == Panel::Decoder && settings.enabled) { // The panel's live values (search progress, result).
         char hint[24];

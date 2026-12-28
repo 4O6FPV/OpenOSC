@@ -52,8 +52,8 @@ enum Kind : uint8_t {
     MdioFragment = 0xB1, // Bits before the record's first idle bit (Cut).
     MavlinkFrame = 0xC0, // STX .. the last CRC (or signature) byte: msgid (field), SYSID/COMPID/SEQ (aux), payload.
     MavlinkFragment = 0xC1, // Bytes before the record's first STX, or between frames (Cut).
-    SbusFrame = 0xD0,    // 0x0F .. the 25th byte: the flags (field), 16 channels of 11 bits (Words16 payload).
-    SbusFragment = 0xD1, // Bytes before the record's first 0x0F start byte, or a bad frame's resync (Cut).
+    SbusFrame = 0xD0,    // 0x0F .. the 25th or 36th byte: the flags (field), 16 or 24 channels of 11 bits (Words16 payload).
+    SbusFragment = 0xD1, // Bytes that belong to no frame: the record begins inside one, noise (Cut).
     CrsfFrame = 0xE0,    // address .. CRC: type and address (field), the payload bytes; CRC-8/DVB-S2 checked.
     CrsfFragment = 0xE1, // Bytes before the record's first address byte, or a bad frame's resync (Cut).
     DshotFrame = 0xF0,   // 16 bits: throttle, telemetry request and 4-bit CRC (field); the bit period (aux).
@@ -66,11 +66,13 @@ enum Kind : uint8_t {
     SwdFragment = 0xFB,  // SWD request cut by the end of the capture.
     CjtagScan = 0xFC,    // cJTAG (IEEE 1149.7): one TAP pass, IR or DR scan, ZBS or command part (field); TDI/TDO.
     CjtagLink = 0xFD,    // cJTAG escape, activation packet, scan format change or a region not decoded (field).
+    PluginPacket = 0xFE, // A plugin's packet (PluginSource): its value (field), its own flags (aux), its text (Bytes).
 };
 constexpr unsigned protocolOf(uint8_t kind) {
     if (kind == Dcf77Frame || kind == Dcf77Fragment) return 16u;
     if (kind == SwdFrame || kind == SwdFragment) return 17u;
     if (kind == CjtagScan || kind == CjtagLink) return 18u;
+    if (kind == PluginPacket) return 19u;
     return unsigned(kind >> 4);
 }
 // DecodeEvent::flags above the base ones (Open 0, Cut 1, Continued 2, Glitch 3). One bit may name a
@@ -91,7 +93,7 @@ enum Flag : uint16_t {
     StuffError = 1u << 12,   // "STF": six equal CAN bits.
     SyncError = 1u << 13,    // "SYN": LIN SYNC not 0x55 at a consistent bit time; "TIM" DMX512 MAB below 8 us
                              // or BREAK to BREAK below 1196 us (ANSI E1.11 table 7), or a protocol timing violation.
-    LengthUnknown = 1u << 14, // Unknown LIN response length.
+    LengthUnknown = 1u << 14, // Unknown LIN response length, or 16 or 24 SBUS channels not told apart.
     Note = 1u << 15,         // Protocol-specific observation or special frame type.
 };
 constexpr uint16_t ErrorFlags = Framing | ParityError | CheckFailed | NoAck | StuffError | SyncError;

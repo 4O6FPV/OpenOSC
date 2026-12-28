@@ -111,6 +111,8 @@ public:
     int16_t settingRead(const char *path, char *out, size_t size) override;                  // remote/settings.cpp.
     int16_t settingWrite(const char *path, const char *value, bool &capture) override;
 #if OPENOSC_PLUGINS
+    const char *pluginStatus() const override;
+    int16_t pluginCommand(const char *message) override;
     const char *pluginId() const override;
     int16_t pluginField(scpi::PluginField field, unsigned index, bool write, double &value) override;
 #endif

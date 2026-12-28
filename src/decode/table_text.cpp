@@ -58,13 +58,14 @@ struct Writer {
         return true;
     }
 };
-bool wideCan(const ResultSet &set) { // A 29-bit CAN ID in the set: the wide ID column.
-    if (set.protocol() != Protocol::Can) return false;
+bool wideId(const ResultSet &set) { // A 29-bit CAN ID or a plugin's value past 16 bits in the set: the wide ID column.
+    const bool plugin = set.protocol() == Protocol::Plugin;
+    if (!plugin && set.protocol() != Protocol::Can) return false;
     for (unsigned i = 0; i < set.count(); ++i)
-        if (set.event(i).kind == CanFrame && (set.event(i).field >> 29 & 1)) return true;
+        if (plugin ? set.event(i).field > 0xFFFF : set.event(i).kind == CanFrame && (set.event(i).field >> 29 & 1)) return true;
     return false;
 }
-unsigned idWidth(const ResultSet *set) { return set && wideCan(*set) ? 8 : 4; }
+unsigned idWidth(const ResultSet *set) { return set && wideId(*set) ? 8 : 4; }
 // Hex digits of one element: UART and SPI carry their bits in the format meta.
 unsigned digits(const DecodeEvent &e) {
     const unsigned kind = protocolOf(e.kind);
@@ -97,6 +98,14 @@ DetailSpan detailSpan(const ResultSet &set, unsigned index) {
 unsigned detailElement(const ResultSet &set, unsigned index, unsigned last, unsigned k) {
     while (k >= set.event(index).count && index < last) { k -= set.event(index).count; ++index; }
     return element(set, set.event(index), k);
+}
+// A plugin packet's own text, as much as the writer holds (a '~' when cut).
+void packetText(const ResultSet &set, const DecodeEvent &e, Writer &w) {
+    if (!payload(e)) return;
+    const auto *text = reinterpret_cast<const char *>(set.pool(e.payload));
+    const unsigned room = w.width - w.used;
+    if (e.count <= room) w.add("%.*s", int(e.count), text);
+    else if (room) w.add("%.*s~", int(room - 1), text);
 }
 // The characters formatUartAscii writes for `value`.
 unsigned uartAsciiWidth(unsigned value, unsigned hexDigits) {
@@ -587,6 +596,7 @@ void describe(const ResultSet &set, unsigned index, char *id, unsigned idSize, c
     }
     case CanErrorFlag: std::snprintf(id, idSize, "ERR"); w.add("error flag %lub", static_cast<unsigned long>(e.aux)); return;
     case CanOverload: std::snprintf(id, idSize, "OVL"); w.add("overload %lub", static_cast<unsigned long>(e.aux)); return;
+    case PluginPacket: std::snprintf(id, idSize, "%02lX", static_cast<unsigned long>(e.field)); packetText(set, e, w); return;
     default: break;
     }
     if (e.kind == UartData && ascii) uartAsciiElements(set, e, w);
@@ -639,6 +649,7 @@ const char *kindName(uint8_t kind) {
     case I3cMessage: return "I3C message";
     case I3cHdr: return "I3C HDR";
     case I3cFragment: return "I3C fragment";
+    case PluginPacket: return "plugin packet";
     default: return "event";
     }
 }
@@ -720,11 +731,11 @@ void smbusLine(const ResultSet &set, unsigned index, const DetailSpan &span, Wri
     if (pec) w.add((span.flags & CheckFailed) ? "  PEC %02X bad" : "  PEC %02X ok", b(span.count - 1));
     else if (span.flags & NotChecked) w.add("  PEC n/c");
 }
-// Detail: the lines of an event's own protocol fields (two, SMBus transactions three, CAN frames more),
+// Detail: the lines of an event's own protocol fields (two, SMBus transactions and plugin packets three, CAN frames more),
 // then its thresholds.
 unsigned protocolLines(const ResultSet &set, unsigned index) {
     const auto &e = set.event(index);
-    if (smbus(set, e) || cjtag(e.kind)) return 3;
+    if (smbus(set, e) || cjtag(e.kind) || e.kind == PluginPacket) return 3;
     if (e.kind != CanFrame) return 2;
     return (e.field & canfd::Fdf) ? 6 : 3;
 }
@@ -782,6 +793,7 @@ void canLine(const ResultSet &set, unsigned index, const Settings &s, unsigned n
 // Detail: the levels this record was decoded with (ResultSet, never the settings now), a line each:
 // threshold and the hysteresis used, Auto with its percentage (each line its own swing).
 unsigned levelLines(const ResultSet &set) {
+    if (set.protocol() == Protocol::Plugin) return 0; // It reads the samples: no threshold of ours.
     const unsigned n = set.difference ? 1u : unsigned(set.lines & 1) + unsigned(set.lines >> 1 & 1);
     return n ? n : 1;
 }
@@ -1009,6 +1021,13 @@ void protocolLine(const ResultSet &set, unsigned index, const DetailSpan &span, 
     if (sdi12(e.kind)) { sdi12Line(set, index, s, n, w); return; }
     if (midi(e.kind)) { midiLine(set, index, span, s, n, w); return; }
     if (n == 2 && smbus(set, e)) { smbusLine(set, index, span, w); return; }
+    if (e.kind == PluginPacket) {
+        const auto value = static_cast<unsigned long>(e.field);
+        if (n == 0) { w.add("text "); if (payload(e)) packetText(set, e, w); else w.add("none"); }
+        else if (n == 1) w.add("value 0x%08lX = %lu", value, value);
+        else w.add("plugin flags 0x%08lX  CH%u", static_cast<unsigned long>(e.aux), set.channel + 1u);
+        return;
+    }
     if (n == 0) {
         switch (protocolOf(e.kind)) {
         case 1: {
@@ -1237,8 +1256,10 @@ void protocolLine(const ResultSet &set, unsigned index, const DetailSpan &span, 
         return;
     case 13:
         if (e.kind == SbusFragment) return;
-        w.add("ch17 %u ch18 %u  100000 8E2 %s RX CH%u", SbusDecoder::ch17(e), SbusDecoder::ch18(e),
-              s.sbusNormal ? "norm" : "inv", set.channel + 1u);
+        // The digital channels 17 and 18; a 24-channel frame has proportional ones of these numbers.
+        if (!SbusDecoder::flagsKnown(e)) w.add("flags unknown");
+        else w.add(e.count > SbusDecoder::Channels ? "24 ch dig %u %u" : "ch17 %u ch18 %u", SbusDecoder::ch17(e), SbusDecoder::ch18(e));
+        w.add("  100000 8E2 %s RX CH%u", s.sbusNormal ? "norm" : "inv", set.channel + 1u);
         return;
     case 14:
         if (e.kind == CrsfFragment) return;
@@ -1344,6 +1365,7 @@ const char *TableText::code(const DecodeEvent &e) {
     if (e.kind == MavlinkFrame && (e.flags & Note)) return "INC"; // An unsupported incompatibility flag.
     if (e.kind == MidiSysex && (e.flags & Note)) return "EOX?"; // Ended by another status.
     if (midi(e.kind) && (e.flags & Note)) return "UND";       // An undefined status, a stray EOX.
+    if (e.kind == PluginPacket) return "--"; // The plugin gives no verdict: its flags are its own.
     return "ok";
 }
 const char *TableText::code(const ResultSet &set, unsigned index) {
@@ -1389,6 +1411,11 @@ void TableText::label(const ResultSet &set, unsigned index, char *out, unsigned 
         return;
     }
     if (midi(e.kind)) { midiLabel(set, e, out, capacity); return; }
+    if (e.kind == PluginPacket && payload(e)) { // Its text; without one its value, below.
+        Writer w(out, std::min(columns, capacity - 1));
+        packetText(set, e, w);
+        return;
+    }
     char id[16], data[16];
     describe(set, index, id, sizeof id, data, 7);
     const bool hasId = std::strcmp(id, "--") != 0;
@@ -1538,6 +1565,7 @@ bool TableText::detail(const ResultSet &set, unsigned index, const Settings &s, 
     }
     if (line == 5 + own + levels) { qualityLine(set, w); return true; }
     const unsigned first = 6 + own + levels; // The first data line.
+    if (e.kind == PluginPacket) return false; // Its text is a line of its own above.
     // Then every element: HEX, eight a line with their ASCII (bytes), six a line (16-bit words).
     if (!payload(e)) {
         // DShot frames and replies carry no raw-byte payload; their values are in the lines above, so a
@@ -1573,7 +1601,8 @@ void TableText::info(const Settings &s, const ResultSet *shown, const ResultSet 
     };
     const bool done = shown && shown->status == DecodeStatus::Done;
     const auto percentOf = [](const ResultSet &r) { return uint32_t(uint64_t(r.processed) * 100 / r.samples); };
-    if (building && building->samples)
+    if (building && building->protocol() == Protocol::Plugin) word(Must, "DEC", "D"); // Its progress is not known.
+    else if (building && building->samples)
         word(Must, building->measuring ? "LEVELS " : "DEC ", building->measuring ? "L" : "D", percentOf(*building), true, true);
     else if (!shown) word(Must, "WAIT", "WAIT");
     else if (shown->status != DecodeStatus::Done) // Done: said by cov 100% (a result published whole).

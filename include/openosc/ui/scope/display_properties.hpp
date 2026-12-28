@@ -48,6 +48,7 @@ public:
     }
     bool choose(unsigned index, unsigned option) override {
         if (row(index) == plot::Controls::FftSource) return controls_.chooseFftSource(option);
+        if (row(index) == plot::Controls::MathTrace) return controls_.chooseMath(option);
         return PropertyList::choose(index, option);
     }
     void adjust(unsigned index, int direction) override { if (field(index)) controls_.adjust(row(index), direction, fine_); }
