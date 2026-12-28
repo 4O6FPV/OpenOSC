@@ -18,7 +18,11 @@ struct {type_name} {{
     static constexpr const char *Name = "{board.name}";
     static constexpr const char *RecoveryProduct = "{board.name} Recovery";
     static constexpr const char *InstrumentProduct = "{board.name} Instruments";
+#ifdef OPENOSC_GD32H737
+    static constexpr const char *AboutText = "{board.name} / GD32H737VMT6";
+#else
     static constexpr const char *AboutText = "{board.name} / STM32H7B0";
+#endif
     static constexpr uint32_t ImageBoardId = 0x{board.image_board_id:08X};
     static constexpr uint32_t FlashEnd = 0x{board.flash_end:08X};
 }};

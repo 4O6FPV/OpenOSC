@@ -7,7 +7,11 @@ struct Zt706sIdentity {
     static constexpr const char *Name = "ZT706S";
     static constexpr const char *RecoveryProduct = "ZT706S Recovery";
     static constexpr const char *InstrumentProduct = "ZT706S Instruments";
+#ifdef OPENOSC_GD32H737
+    static constexpr const char *AboutText = "ZT706S / GD32H737VMT6";
+#else
     static constexpr const char *AboutText = "ZT706S / STM32H7B0";
+#endif
     static constexpr uint32_t ImageBoardId = 0x37303653;
     static constexpr uint32_t FlashEnd = 0x08200000;
 };
