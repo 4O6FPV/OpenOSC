@@ -14,9 +14,9 @@ The ESP32-S3 images leave any PSRAM unused and run the application on one core. 
 
 ### DFRobot Beetle ESP32-C6
 
-The tested setup uses four connections. Connect GPIO6 to SWCLK (PA14), GPIO17 to SWDIO (PA13), GND to ground and BAT to the instrument battery rail. **Disconnect the Beetle from the instrument before connecting USB-C.** GPIO5 selects the standalone SWD probe and GPIO4 is the optional NRST output. Both were left unconnected in this setup. GPIO7 selects the module's web Recovery. The contributor did not report testing Wireless SWD or the optional GPIO1 buzzer on this board.
+The [reported ZT706S setup](https://github.com/bve/OpenOSC/issues/798) uses four connections. GPIO6 connects to SWCLK (PA14), GPIO17 to SWDIO (PA13), GND to ground and BAT to VIN on the module connector. **Disconnect the Beetle from the instrument before connecting USB-C.** GPIO5 selects the standalone SWD probe and GPIO4 is the optional NRST output. Both were left unconnected in this setup. GPIO7 selects the module's web Recovery. The contributor did not report testing Wireless SWD or the optional GPIO1 buzzer on this board.
 
-BAT stays connected when the instrument is off. OpenOSC 0.24.7 or later asks the module to sleep at shutdown. With older instrument firmware, allow up to two minutes for the module to detect a silent link and sleep.
+On the tested ZT706S, VIN drops to 0 V when the instrument switches off, so the Beetle loses power. If your module has a separate supply, OpenOSC 0.24.7 or later asks it to sleep at shutdown. With older instrument firmware, allow up to two minutes for a module running 0.24.7 or later to detect a silent link and sleep.
 
 ### ESP32-C3 and ESP32-S3 SuperMini
 
