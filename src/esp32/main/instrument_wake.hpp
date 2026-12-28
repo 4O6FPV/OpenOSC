@@ -8,7 +8,7 @@
 
 namespace openosc::companion {
 // A high level on the instrument link's receive pin wakes the module from deep sleep.
-// ESP32-C3 wakes through its digital GPIO wakeup. ESP32-S3 uses the EXT0 source of its RTC IO.
+// ESP32-C3 and ESP32-C6 use digital GPIO wakeup. ESP32-S3 uses the EXT0 source of its RTC IO.
 class InstrumentWake {
 public:
     explicit constexpr InstrumentWake(gpio_num_t pin) : pin_(pin) {}

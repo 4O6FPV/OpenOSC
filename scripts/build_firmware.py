@@ -38,6 +38,7 @@ class EspTarget:
     key: str  # The ESP-IDF target name and the PlatformIO environment prefix.
     chip: str
     chip_id: int  # esp_chip_id_t in the image header.
+    partition_table: str = "partitions.csv"
 
     @property
     def app(self):
@@ -64,7 +65,7 @@ class EspTarget:
 
 ESP32C3 = EspTarget("esp32c3", "ESP32-C3", 0x0005)
 ESP32S3 = EspTarget("esp32s3", "ESP32-S3", 0x0009)
-ESP32C6 = EspTarget("esp32c6", "ESP32-C6", 0x000D)
+ESP32C6 = EspTarget("esp32c6", "ESP32-C6", 0x000D, "partitions_esp32c6.csv")
 ESP_TARGETS = (ESP32C3, ESP32S3)  # The release set.
 ALL_ESP_TARGETS = (*ESP_TARGETS, ESP32C6)  # The C6 is built only when --esp32-target names it.
 PANEL_ASSET = "openosc-panel.html.gz"
@@ -134,12 +135,8 @@ def stage_panel(output, data):
             staged.replace(asset)
 
 
-def partitions(target=None):
-    # A target may have its own table (partitions_<key>.csv); the others share partitions.csv.
-    table = ESP / f"partitions_{target.key}.csv" if target is not None else ESP / "partitions.csv"
-    if not table.is_file():
-        table = ESP / "partitions.csv"
-    with table.open(encoding="ascii") as stream:
+def partitions(target):
+    with (ESP / target.partition_table).open(encoding="ascii") as stream:
         rows = csv.reader(line for line in stream if line.strip() and not line.lstrip().startswith("#"))
         return {row[0].strip(): (int(row[3], 0), int(row[4], 0)) for row in rows}
 

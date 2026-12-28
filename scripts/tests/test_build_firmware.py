@@ -104,6 +104,15 @@ def write_builds(build, target, app_environment, version="0.23.4", chip_id=None)
 
 
 class WirelessModuleTargets(unittest.TestCase):
+    def test_application_offsets_and_recovery_capacity(self):
+        self.assertEqual(fw.ESP_TARGETS, (fw.ESP32C3, fw.ESP32S3))
+        for target in fw.ALL_ESP_TARGETS:
+            with self.subTest(target=target.chip):
+                app_offset = 0xe0000 if target == fw.ESP32C6 else 0xd0000
+                layout = fw.partitions(target)
+                self.assertEqual(layout["factory"], (0x10000, app_offset - 0x10000))
+                self.assertEqual(layout["companion"], (app_offset, 0x400000 - app_offset))
+
     def test_release_names_keep_the_esp32_c3_layout(self):
         self.assertEqual([target.key for target in fw.ALL_ESP_TARGETS], ["esp32c3", "esp32s3", "esp32c6"])
         expected = {

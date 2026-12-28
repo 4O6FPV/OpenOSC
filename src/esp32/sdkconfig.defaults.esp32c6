@@ -1,0 +1,2 @@
+# Keep ESP-IDF's partition offsets in sync with the C6 PlatformIO environments.
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_esp32c6.csv"
