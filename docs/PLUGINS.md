@@ -17,8 +17,9 @@ use the same `.OPL` files on STM32 and GD32H737. Build GD32H737 firmware from so
 API 0.2 also runs packages made for 0.1. The [v0.24.6 release](https://github.com/bve/OpenOSC/releases/tag/v0.24.6)
 supports plugins only on STM32 and only with API 0.1.
 
-The current source adds experimental ABI 0.3. Use matching SDK and firmware builds for extensions.
-The device checks above cover earlier versions. ABI 0.3 has been tested on the computer.
+Starting with [v0.24.8](https://github.com/bve/OpenOSC/releases/tag/v0.24.8), experimental ABI 0.3
+adds [extensions](PLUGIN_EXTENSIONS.md). Use the SDK from the same tag as the firmware.
+Existing 0.1 and 0.2 plugins still run.
 The repository provides examples as source code. Firmware images contain no plugin packages.
 
 * [Use a plugin](#use-a-plugin)

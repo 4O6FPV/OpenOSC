@@ -1,8 +1,12 @@
 # Build an OpenOSC extension
 
 ABI 0.3 is experimental. Use the SDK and firmware from the same source tree. One WebAssembly
-package runs on ZT703S and ZT706S with STM32 or GD32H737. These examples have been tested
-on a computer. Verify measurements and control sequences on your own hardware.
+package runs on ZT703S and ZT706S with STM32 or GD32H737.
+
+> [!WARNING]
+> OpenOSC is in active development. I tested the examples on a computer, ran Charge on a
+> ZT703S (STM32) and a ZT706S (GD32H737), and checked the Power calculation against captured
+> samples on the ZT706S. Verify measurements and control sequences on your own hardware.
 
 An extension subscribes to inputs and publishes typed results. OpenOSC draws the results in
 its own views and owns the instruments. One plugin runs at a time. The [plugin guide](PLUGINS.md)
