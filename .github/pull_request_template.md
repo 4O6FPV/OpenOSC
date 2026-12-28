@@ -19,6 +19,7 @@ If there is no matching issue, please open one first. -->
 
 ## Checklist
 
+- [ ] I am confident that this feature cannot be implemented using the [OpenOSC plugin system](https://github.com/bve/OpenOSC/wiki/Writing-a-Plugin#can-i-build-this-as-a-plugin).
 - [ ] The change does not write to the factory block (`0x08000000`–`0x0801FFFF`)
 - [ ] `vendor/` is unchanged, or a third-party component is updated as a whole
 - [ ] README updated if the behaviour or the installation changed
