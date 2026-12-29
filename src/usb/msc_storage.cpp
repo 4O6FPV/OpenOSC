@@ -1,5 +1,6 @@
 #include "openosc/usb/usb_device.hpp"
 #include "openosc/platform/board.hpp"
+#include "usbd_msc_data.h"
 #include "usbd_msc_scsi.h"
 #include <cstring>
 
@@ -32,7 +33,16 @@ int8_t isReady(uint8_t lun) {
     const auto* state = static_cast<const USBD_MSC_BOT_HandleTypeDef*>(openosc::usbDevice.pClassDataCmsit[0]);
     return state && state->scsi_medium_state != SCSI_MEDIUM_EJECTED ? 0 : -1;
 }
-int8_t isProtected(uint8_t lun) { return ready(lun) ? int8_t(storage->readOnly(openosc::MediaOwner::Host)) : -1; }
+int8_t isProtected(uint8_t lun) {
+    if (!ready(lun)) return -1;
+    if (storage->readOnly(openosc::MediaOwner::Host)) return 1;
+    // ST sets WP after this callback but never clears it, even across USB restarts.
+    // Drop only that bit when the host regains write access.
+    constexpr uint8_t WriteProtect = 0x80;
+    MSC_Mode_Sense6_data[2] &= uint8_t(~WriteProtect);
+    MSC_Mode_Sense10_data[3] &= uint8_t(~WriteProtect);
+    return 0;
+}
 int8_t read(uint8_t lun, uint8_t* data, uint32_t address, uint16_t count) {
     openosc::usbHostClaimed = true;
     if (!ready(lun)) return -1;
