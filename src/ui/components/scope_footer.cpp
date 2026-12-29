@@ -137,8 +137,12 @@ void ScopeFooter::paint() {
     case FooterPages::Kind::Cursors: cursorsPage(); break;
     case FooterPages::Kind::Readouts: readoutPage(); break;
     case FooterPages::Kind::Scales: scalesPage(); break;
+#if defined(OPENOSC_LITE)
+    case FooterPages::Kind::Spectrum: case FooterPages::Kind::Eye: break;
+#else
     case FooterPages::Kind::Spectrum: spectrumPage(); break;
     case FooterPages::Kind::Eye: eyePage(); break;
+#endif
     case FooterPages::Kind::Plugin:
 #if OPENOSC_PLUGINS
         pluginPage();
@@ -335,6 +339,7 @@ void ScopeFooter::cursorsPage() {
         }
     }
 }
+#if !defined(OPENOSC_LITE)
 // The plot's own header names the channel, window and length: the footer adds the peak (in the
 // spectrum channel's panel) and the frequency span of a division (in a plain one). On a dB scale
 // the peak's level follows its frequency in the second cell, as a tone's RMS in dBV or dBu
@@ -365,7 +370,9 @@ void ScopeFooter::spectrumPage() {
     ReadoutText::fit("", true, (model_->spectrumFrequency(1000) - model_->spectrumFrequency(0)) / 10, "Hz", Layout::TextWidth, text, sizeof text, "/div");
     panels_[1].add(0, text, neutral());
 }
+#endif
 } // namespace openosc::ui
+#if !defined(OPENOSC_LITE)
 namespace openosc::ui {
 // The eye diagram's measurements (docs/EYE_DIAGRAM.md), two to a panel: the first page the eye's height
 // and width, then its jitter and Q (or the clock modes' setup and hold); the second the edge times, then
@@ -437,3 +444,4 @@ void ScopeFooter::eyePage() {
     }
 }
 } // namespace openosc::ui
+#endif

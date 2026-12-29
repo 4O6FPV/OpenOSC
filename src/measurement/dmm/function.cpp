@@ -4,7 +4,9 @@
 
 namespace openosc::dmm {
 Function Functions::identify(const Result &r) {
+#if !defined(OPENOSC_LITE)
     if (r.clamp.active()) return Function(r.clamp.function);
+#endif
     if (r.primary.quantity == Quantity::Temperature) return Function::Temperature;
     switch (r.kind) {
     case Kind::Resistance: return Function::Resistance;
@@ -29,9 +31,14 @@ Function Functions::identify(const Result &r) {
     }
 }
 Function Functions::reported(const Result &r, Function function) {
+#if defined(OPENOSC_LITE)
+    return function;
+#else
     if (!r.clamp.active()) return function;
     return r.kind == Kind::Ac ? Function::CurrentAc : Function::CurrentDc;
+#endif
 }
+#if !defined(OPENOSC_LITE)
 bool Functions::voltageDbm(const Result &r, unsigned ohms, double &dbm) {
     const Function f = identify(r);
     if ((f != Function::VoltageAc && f != Function::MillivoltsAc) || r.primary.quantity != Quantity::Voltage || r.peerRelative ||
@@ -40,6 +47,7 @@ bool Functions::voltageDbm(const Result &r, unsigned ohms, double &dbm) {
     dbm = 20 * std::log10(r.primary.si) - 10 * std::log10(ohms * 1e-3);
     return true;
 }
+#endif
 bool Functions::starting(const Result &r) {
     return r.kind == Kind::Unknown && r.range == RangeMode::Auto && identify(r) == Function::Unknown;
 }

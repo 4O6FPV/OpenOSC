@@ -55,7 +55,11 @@ public:
     };
     // A whole theme of a theme file operation (2.3 KiB each): ThemeStore's candidate, and
     // ThemeParser's candidate and stock reference. Made in place from a prvalue (no stack copy).
+#if defined(OPENOSC_LITE)
+    enum class ThemeSlot : unsigned { Store, Count }; // The parser reads the plot alone, without a Candidate and a Reference.
+#else
     enum class ThemeSlot : unsigned { Store, Candidate, Reference, Count };
+#endif
     class ThemeLease {
     public:
         explicit ThemeLease(ThemeSlot slot) : slot_(slot), storage_(acquireTheme(slot)) {}

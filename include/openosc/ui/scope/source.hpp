@@ -1,15 +1,24 @@
 #pragma once
 #include "openosc/ui/scope/model.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/ui/scope/channel_filter.hpp"
+#endif
 
 namespace openosc::plot {
 class Source {
 public:
+#if defined(OPENOSC_LITE)
+    Source(const scope::FrameView &frame, const Options &options, Statistics &statistics);
+    // One point as the ADC took it, with MATH of it.
+    bool recorded(uint32_t index, int32_t (&values)[3]);
+    bool sample(uint32_t index, int32_t (&values)[3]) { return recorded(index, values); }
+#else
     // `filters`: Channel > Filter, for the channels' own traces (prepareFilters); none in other views.
     Source(const scope::FrameView &frame, const Options &options, Statistics &statistics, const ChannelFilters *filters = nullptr);
     // One point: recorded() as the ADC took it, with MATH of it; sample() with the channels' filters.
     bool recorded(uint32_t index, int32_t (&values)[3]);
     bool sample(uint32_t index, int32_t (&values)[3]);
+#endif
     bool interpolate(int64_t positionQ16, int32_t (&values)[3]);
     bool enabled(unsigned channel) const { return channel < 3 && enabled_[channel]; }
     double mathDivisionQ8(int divisions) const;
@@ -38,6 +47,11 @@ public:
     // Inline in the projection's sample loop, with the limits compared directly (no call).
     __attribute__((always_inline)) int32_t combine(int32_t first, int32_t second) const { return combination_(first, second); }
     const Combination &combination() const { return combination_; }
+#if defined(OPENOSC_LITE)
+    // Multiplication and division (docs/SCOPE_MATH.md): the value at a record index, in Q8 of its own unit
+    // (mathUnitPerQ8). Out of line, off the projection's loop.
+    bool advanced() const { return advanced_; }
+#else
     // Advanced MATH (Math::Multiply onwards, docs/SCOPE_MATH.md): its value at a record index, in Q8 of its own unit
     // (mathUnitPerQ8). The filters, the integral, the average and the notch keep a state that steps forward from a
     // warm-up point before the span the projection reads (prepareMath, once per projection, with the samples a
@@ -47,6 +61,7 @@ public:
     // room for them).
     // `edge`: the record position of the screen's left edge, where the integral is zero (below 0: `first`).
     [[gnu::noinline]] bool prepareMath(uint32_t first, uint32_t last, double columnSamples, double edge = -1);
+#endif
     [[gnu::noinline]] int32_t mathAt(uint32_t index);
     MathIssue mathIssue() const { return issue_; }
     // What one Q8 of the MATH trace is worth, in its unit (calibrated: volts at the probe tip; else codes), and
@@ -55,6 +70,7 @@ public:
     const char *mathUnit() const { return unit_; }
     unsigned mathReference() const { return reference_; } // The channel whose calibration MATH's volts follow.
     [[gnu::noinline]] static double niceStep(double wanted); // The 1-2-5 step at or above `wanted`.
+#if !defined(OPENOSC_LITE)
     // Channel > Filter: MATH's low-pass, high-pass and notch (the same Filter) on a channel's own trace.
     // prepareFilters takes the span the projection reads, once per projection, as prepareMath; a filter
     // it cannot apply (filterIssue) leaves its channel unfiltered. sample() and interpolate() then give
@@ -72,16 +88,19 @@ public:
     [[gnu::noinline]] void read(uint32_t first, unsigned count, Values &values) const;
     [[gnu::noinline]] void filter(uint32_t first, unsigned count, Values &values);
     static int16_t nearestCode(int32_t q8) { return int16_t((q8 + 128) >> 8); }
+#endif
     // Values at an end of the ADC's codes. A filtered channel is judged by its input: input() notes a
     // span of it, or a point, of the window alone (a filter and the interpolation read beyond it);
     // inputClipped() tells whether any reached an end.
     static bool adcLimit(int32_t low, int32_t high) { return low <= -32768 || high >= 32512; }
+#if !defined(OPENOSC_LITE)
     void input(unsigned channel, int32_t low, int32_t high) { clipped_[channel & 1] |= adcLimit(low, high); }
     void input(unsigned channel, uint32_t index) {
         const int32_t value = rawQ8(index, channel & 1) + zeroQ8_[channel & 1];
         input(channel, value, value);
     }
     bool inputClipped(unsigned channel) const { return channel < 2 && clipped_[channel]; }
+#endif
 
 private:
     uint8_t byteAt(uint32_t index, unsigned channel) const;
@@ -102,8 +121,10 @@ private:
     Combination combination_;
     // Advanced MATH.
     int32_t rawQ8(uint32_t index, unsigned channel) const; // One input's code in Q8, less its zero.
+#if !defined(OPENOSC_LITE)
     [[gnu::noinline]] int32_t step(uint32_t index);        // The stateful operations' next output.
     [[gnu::noinline]] void restart(uint32_t index);
+#endif
     // The operation's unit for its reference input: calibrated in volts or in amperes, or in codes.
     const char *inputUnit(const char *volts, const char *amperes, const char *codes) const;
     double span(unsigned channel) const; // The largest |rawQ8| of an input: its ADC span less its zero.
@@ -114,7 +135,12 @@ private:
     int32_t zeroQ8_[2]{};
     double unitPerQ8_ = 1.0 / 256;
     const char *unit_ = "cnt";
+#if !defined(OPENOSC_LITE)
     uint32_t first_ = 0, last_ = 0, half_ = 1, window_ = 16;
+#endif
+#if defined(OPENOSC_LITE)
+    double scale_ = 1; // CH2's code in CH1's.
+#else
     double scale_ = 1;           // Integral, derivative: the factor to the trace's Q8.
     double edge_ = 0;            // Integral: the left edge's record position.
     double x1_ = 0, sum_ = 0;    // Integral, average.
@@ -205,5 +231,6 @@ private:
     bool advance(unsigned channel, int32_t *values, unsigned count);
     bool wanted_[2]{}, filtered_[2]{}, clipped_[2]{};
     MathIssue filterIssue_[2]{};
+#endif
 };
 } // namespace openosc::plot

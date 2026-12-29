@@ -29,7 +29,11 @@ void Painter::draw() {
     const auto &view = model_.viewport();
     const bool ready = model_.hasFrame() && view.width == lv_area_get_width(&area_) && view.height == lv_area_get_height(&area_);
     const auto mode = model_.options().mode;
+#if defined(OPENOSC_LITE)
+    const bool plot = !empty(clipped);
+#else
     const bool plot = !empty(clipped), spectrumOnly = model_.options().spectrumOnly();
+#endif
     if (plot) {
         layer_->_clip_area = clipped;
         model_.statistics().drawBatches = 0;
@@ -40,10 +44,14 @@ void Painter::draw() {
         if (!ready)
             text(tr(TextId::NoData), std::max<int>(2, (lv_area_get_width(&area_) - 60) / 2),
                  lv_area_get_height(&area_) / 2 - 6, palette_.readout);
+#if defined(OPENOSC_LITE)
+        else traces();
+#else
         else if (mode == Mode::Waterfall) waterfall();
         else if (mode == Mode::Eye) eye();
         else if (spectrumOnly) spectrum();
         else traces();
+#endif
         // The overlay's spectrum spans the whole width over its own frequency axis: the words
         // would read as if it ended there, so it keeps only the tint and the edge.
         if (mode == Mode::Time) recordGapLabels(gaps);
@@ -51,22 +59,33 @@ void Painter::draw() {
         if (ready && model_.options().timeView()) pluginLayer();
 #endif
     }
+#if defined(OPENOSC_LITE)
+    if (ready) {
+#else
     if (ready && !spectrumOnly && mode != Mode::Eye) { // The eye has its own marks (eye_drawing.cpp).
+#endif
         // Include the side margins when painting the markers and their guides.
         if (!empty(margins)) { layer_->_clip_area = margins; markers(); }
         if (plot) {
             layer_->_clip_area = clipped;
+#if defined(OPENOSC_LITE)
+            cursors();
+            if (inlineScales_) scales();
+#else
             const bool thdOverlay = mode == Mode::SpectrumOverlay && model_.options().spectrum.thd;
             if (!thdOverlay) cursors();
             if (inlineScales_) scales();
             if (mode == Mode::SpectrumOverlay) spectrum();
             if (thdOverlay) cursors();
+#endif
         }
     } else if (!model_.hasFrame()) { // Normal and Single wait for the first trigger with its markers shown (GitHub #777).
         layer_->_clip_area = margins;
         triggerMarkers();
     }
+#if !defined(OPENOSC_LITE)
     if (plot) harmonicMarkers();
+#endif
     layer_->_clip_area = saved;
 }
 uint32_t Painter::traceColor(unsigned channel) const {

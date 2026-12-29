@@ -18,9 +18,11 @@ ScopeRequest InstrumentState::scope(const Preferences &p) {
     request.trigger.level2 = int16_t(p.scope.triggerLevel2);
     request.trigger.minimumNs = p.scope.triggerMinimumNs; request.trigger.maximumNs = p.scope.triggerMaximumNs;
     request.trigger.holdoffUs = p.scope.triggerHoldoffUs;
+#if !defined(OPENOSC_LITE)
     request.trigger.videoStandard = scope::VideoStandard(p.scope.triggerVideoStandard());
     request.trigger.videoEvent = scope::VideoEvent(p.scope.triggerVideoEvent());
     request.trigger.videoLine = p.scope.triggerVideoLine;
+#endif
     for (unsigned c = 0; c < 2; ++c) {
         scope::AnalogFrontend::rangeForMillivolts(p.millivolts[c], request.frontend.range[c]);
         request.frontend.enabled[c] = p.scope.enabled[c];
@@ -28,7 +30,9 @@ ScopeRequest InstrumentState::scope(const Preferences &p) {
         request.frontend.position[c] = p.scope.position[c];
         request.probeNumerator[c] = p.scope.probeNumerator[c];
         request.probeDenominator[c] = p.scope.probeDenominator[c];
+#if !defined(OPENOSC_LITE)
         request.probeKind[c] = p.scope.probeKind(c);
+#endif
     }
     request.followChannels(); // A file may name a trigger source that is switched off.
     return request;
@@ -45,14 +49,18 @@ void InstrumentState::capture(const ScopeRequest &r, Preferences &p) {
     p.scope.triggerLevel2 = r.trigger.level2;
     p.scope.triggerMinimumNs = r.trigger.minimumNs; p.scope.triggerMaximumNs = r.trigger.maximumNs;
     p.scope.triggerHoldoffUs = r.trigger.holdoffUs;
+#if !defined(OPENOSC_LITE)
     p.scope.triggerVideoMode(uint8_t(r.trigger.videoStandard), uint8_t(r.trigger.videoEvent));
     p.scope.triggerVideoLine = r.trigger.videoLine;
+#endif
     for (unsigned c = 0; c < 2; ++c) {
         p.millivolts[c] = scope::AnalogFrontend::millivoltsForRange(r.frontend.range[c]);
         p.scope.enabled[c] = r.frontend.enabled[c]; p.scope.coupling[c] = unsigned(r.frontend.coupling[c]);
         p.scope.position[c] = r.frontend.position[c]; p.scope.probeNumerator[c] = r.probeNumerator[c];
         p.scope.probeDenominator[c] = r.probeDenominator[c];
+#if !defined(OPENOSC_LITE)
         p.scope.probeKind(c, r.probeKind[c]);
+#endif
     }
 }
 void InstrumentState::capture(const generator::Settings &actual, Preferences &prefs_) {

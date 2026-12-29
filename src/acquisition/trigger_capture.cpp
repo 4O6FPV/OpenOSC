@@ -138,9 +138,13 @@ void CaptureDma::publishTriggered() {
     const uint32_t target=event<=first ? 0 : uint32_t(std::min<uint64_t>(metadata.samples-1,event-first));
     const uint64_t armed=armCursor_*k;
     const uint32_t arm=armed<=first ? 0 : uint32_t(std::min<uint64_t>(metadata.samples,armed-first));
+#if defined(OPENOSC_LITE)
+    const uint32_t wait=autoWaitMs(requestedSamples_,metadata.samplesPerSecond,!trigger_.qualified());
+#else
     // A video field or line recurs only every 20-40 ms, so Auto waits at least three frames for one.
     const uint32_t wait=std::max<uint32_t>(autoWaitMs(requestedSamples_,metadata.samplesPerSecond,!trigger_.qualified()),
                                            trigger_.type==TriggerType::Video ? 120 : 0);
+#endif
     const bool waited=!autoWaiting_ || Board::milliseconds()-autoSince_>=wait;
     auto frame=TriggerRecord::select(ring,trigger_,requestedSamples_,target,forced_,comparatorEvent_,waited,arm,slack_);
     if (!frame.valid()) {

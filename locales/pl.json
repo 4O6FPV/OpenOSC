@@ -1501,7 +1501,7 @@
         "controls_cursor_b_level": "Poziom kursora b",
         "controls_math_coupling": "Sprzężenie MATH",
         "controls_capture_reference": "Zapisz odniesienie CH{channel}",
-        "controls_clear": "Wyczyść historię i odniesienie",
+        "controls_clear": {"full": "Wyczyść historię i odniesienie", "lite": "Wyczyść historię"},
         "controls_samples": "Próbki",
         "controls_interpolation": "Interpolacja",
         "controls_fft_source": "Źródło FFT",

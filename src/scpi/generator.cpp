@@ -7,8 +7,11 @@
 namespace openosc::scpi {
 static_assert(generator::ModuleLink::ExchangeMs < Engine::GeneratorMs, "A module exchange ends before the SCPI wait");
 bool Engine::generatorCommand(const Command &c) {
+#if !defined(OPENOSC_LITE)
     if (arbitraryCommand(c)) return true;
+#endif
     const auto match = [&](const char *pattern) { return Header::matches(c.header, pattern); };
+#if !defined(OPENOSC_LITE)
     if (match("SOURce:FUNCtion:MODE")) {
         if (!generator::Capabilities::Levels) error(-241, c.query);
         else if (!c.query) error(-113);
@@ -18,6 +21,7 @@ bool Engine::generatorCommand(const Command &c) {
         }
         return true;
     }
+#endif
     const bool shape = match("SOURce:FUNCtion"), frequency = match("SOURce:FREQuency"), duty = match("SOURce:PULSe:DCYCle"), output = match("OUTPut");
     const bool level=match("SOURce:LEVel:PROFile"), low=match("SOURce:LEVel:LOW"), high=match("SOURce:LEVel:HIGH");
     const bool amplitude = match("SOURce:VOLTage");

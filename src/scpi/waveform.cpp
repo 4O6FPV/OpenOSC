@@ -2,10 +2,12 @@
 #include "openosc/data/decimal.hpp"
 #include "openosc/acquisition/readouts.hpp"
 #include "openosc/acquisition/record_depths.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/acquisition/bode.hpp"
 #include "openosc/acquisition/spectrum.hpp"
 #include "openosc/acquisition/spectrum_level.hpp"
 #include "openosc/acquisition/spectrum_thd.hpp"
+#endif
 #include "openosc/ui/scope/plot_frame.hpp"
 #include "openosc/ui/scope/screen_readouts.hpp"
 #include <algorithm>
@@ -82,14 +84,20 @@ struct ScreenJob {
 constexpr size_t MeasureBytes = std::max(sizeof(scope::RecordReadouts), sizeof(ScreenJob));
 alignas(8) __attribute__((section(".scpi_measure"))) unsigned char measureStorage[MeasureBytes];
 static_assert(alignof(scope::RecordReadouts) <= 8 && alignof(ScreenJob) <= 8);
+#if !defined(OPENOSC_LITE)
 static_assert(alignof(scope::BodeTone) <= 8 && sizeof(scope::BodeTone) <= MeasureBytes);
 scope::BodeTone *toneJob = nullptr;
+#endif
 scope::RecordReadouts *recordJob = nullptr;
 ScreenJob *screenJob = nullptr;
 const void *measureOwner = nullptr;          // The engine running a measurement or tone fit,
 uint32_t measureUntil = 0;                   // its bound (an owner not polled 1 s past it loses the job).
 const Engine *previewOwner = nullptr;
+#if defined(OPENOSC_LITE)
+void dropJob() { if (recordJob) recordJob->cancel(); recordJob = nullptr; screenJob = nullptr; measureOwner = nullptr; }
+#else
 void dropJob() { if (recordJob) recordJob->cancel(); recordJob = nullptr; screenJob = nullptr; toneJob = nullptr; measureOwner = nullptr; }
+#endif
 // Another session's job still running (taken over 1 s past its bound); a query waits to ownerUntil_, then -230.
 bool otherOwner(const void *self, uint32_t now) {
     if (previewOwner) return true; // Only the preview's output or its timeout can return the buffer.
@@ -98,6 +106,7 @@ bool otherOwner(const void *self, uint32_t now) {
     dropJob(); return false; // Its owner's stepMeasure sees the job gone (-230).
 }
 constexpr uint32_t MeasureSlice = 32768;     // Record positions a poll (ReadoutScheduler::SlicePoints).
+#if !defined(OPENOSC_LITE)
 constexpr unsigned BodeRowBytes = 16;
 static_assert(BodeRowBytes * scope::BodeSettings::MaximumPoints <= MeasureBytes);
 static_assert(4 * (scope::SpectrumStorage::Capacity / 2 + 1) <= MeasureBytes);
@@ -110,7 +119,9 @@ void littleFloat(uint8_t *out, float value) {
     std::memcpy(&word, &value, sizeof word);
     littleWord(out, word);
 }
+#endif
 }
+#if !defined(OPENOSC_LITE)
 void Engine::openAnalysisBlock(const char *metadata, unsigned bytes) {
     char length[12];
     const int digits = std::snprintf(length, sizeof length, "%u", unsigned(std::strlen(metadata)) + bytes);
@@ -192,6 +203,7 @@ bool Engine::analysisDataCommand(const Command &c) {
     }
     return true;
 }
+#endif
 // The 15 values (8 digits, NAN: unknown; FC: a settled count), the clip flag and the f source.
 bool Engine::measured(const scope::Measurements &values, bool clipped, unsigned c, char *out, size_t size) {
     using scope::Measurement;
@@ -319,6 +331,7 @@ bool Engine::preamble(const scope::FrameMetadata &m, unsigned channel, bool exac
                                 (unsigned long)(thinned ? s.sent : m.samples), increment, origin, gain, zero);
     return n > 0 && size_t(n) < size;
 }
+#if !defined(OPENOSC_LITE)
 // The same fit and per-poll budget as a Bode sweep, with the client supplying the frequency.
 // A clipped record still reports both excursions so the client can choose its next ranges.
 void Engine::stepTone(const scope::FrameView &frame) {
@@ -337,13 +350,16 @@ void Engine::stepTone(const scope::FrameView &frame) {
     reply("%lu,%s,%s,%s,%u,%s,%s", static_cast<unsigned long>(pinnedSequence_), gain, phase, vpp,
           unsigned(point.flags), peak1, peak2);
 }
+#endif
 // One slice of the analysis on the pinned record. A lost lease, another record, a job taken
 // over or its bound passed is -230.
 void Engine::stepMeasure() {
     if (measureOwner != this) { measuring_ = false; error(-230, true); return; } // Taken over: this session was not polled.
     const auto *f = frame(); // Keeps frameAt_: the measured record stays leased for the reads after it.
     if (!pinned(f) || int32_t(now_ - deadline_) >= 0) { endMeasure(); error(-230, true); return; }
+#if !defined(OPENOSC_LITE)
     if (toneJob) { stepTone(*f); return; }
+#endif
     const unsigned c = waveChannel_;
     char text[ReplyBytes - 2];
     if (recordJob) {
@@ -440,6 +456,7 @@ bool Engine::waveformCommand(const Command &c) {
     } else if (match("WAVeform:SNAPshot")) {
         if (c.query || *c.argument) error(-108,c.query);
         else { backend_.releaseFrame(); preambleChannels_ = 0; }
+#if !defined(OPENOSC_LITE)
     } else if (match("WAVeform:KEY")) { // The leased record's full key: matched with DECode:RESult?.
         char key[96];
         if (!c.query) error(-109);
@@ -448,21 +465,34 @@ bool Engine::waveformCommand(const Command &c) {
             waitingWaveform_ = false;
             if (!backend_.frameKey(key, sizeof key)) error(-230, true); else reply("%s", key);
         }
+#endif
+#if defined(OPENOSC_LITE)
+    } else if (match("WAVeform:MEASure")) {
+#else
     } else if (match("WAVeform:MEASure") || match("WAVeform:TONE")) {
+#endif
         if (!c.query) { error(-109); return true; }
         if (!waitingWaveform_) { // A replay carries no argument.
             ownerUntil_ = 0;
+#if defined(OPENOSC_LITE)
+            if (!*c.argument || Header::word(c.argument, "SCReen")) {
+#else
             if (match("WAVeform:TONE")) {
                 if (!argument(c, toneHz_, Header::Unit::Frequency)) return true;
                 if (!(toneHz_ > 0) || toneHz_ > std::numeric_limits<float>::max()) { error(-222, true); return true; }
                 analysis_ = Analysis::Tone;
             } else if (!*c.argument || Header::word(c.argument, "SCReen")) {
+#endif
                 analysis_ = Analysis::Screen;
                 measureColumns_ = plotColumns(backend_.screenColumns());
             } else if (Header::word(c.argument, "RECord")) analysis_ = Analysis::Record;
             else { error(-224, true); return true; }
         }
+#if defined(OPENOSC_LITE)
+        constexpr const char *query = "MEAS";
+#else
         const char *query = analysis_ == Analysis::Tone ? "TONE" : "MEAS";
+#endif
         if (otherOwner(this, now_)) {
             if (!ownerUntil_) ownerUntil_ = (measureUntil + 1000) | 1;
             if (int32_t(now_ - ownerUntil_) >= 0) { waitingWaveform_ = false; error(-230, true); return true; }
@@ -473,14 +503,22 @@ bool Engine::waveformCommand(const Command &c) {
         waitingWaveform_ = false;
         const auto &m = f->metadata();
         const auto s = span(waveStart_, waveStop_, 0, m.samples);
+#if defined(OPENOSC_LITE)
+        if (!m.channels[waveChannel_].enabled || !m.channels[waveChannel_].calibrated || !m.samplesPerSecond.valid()) { error(-230, true); return true; }
+#else
         if (analysis_ != Analysis::Tone && (!m.channels[waveChannel_].enabled || !m.channels[waveChannel_].calibrated ||
                                             !m.samplesPerSecond.valid())) { error(-230, true); return true; }
+#endif
         if (analysis_ == Analysis::Screen && (!s.range || s.first >= s.end)) { error(-222, true); return true; }
         dropJob();
+#if defined(OPENOSC_LITE)
+        if (analysis_ == Analysis::Record) {
+#else
         if (analysis_ == Analysis::Tone) {
             toneJob = new (measureStorage) scope::BodeTone();
             toneJob->begin(m, toneHz_, 0); // Full record, independent of source, START/STOP and decimation.
         } else if (analysis_ == Analysis::Record) {
+#endif
             recordJob = new (measureStorage) scope::RecordReadouts();
             recordJob->start(*f, selection(waveChannel_, scope::ReadoutBasis::Record));
         } else {

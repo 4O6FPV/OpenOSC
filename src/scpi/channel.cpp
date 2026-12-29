@@ -45,11 +45,16 @@ bool Engine::channelCommand(const Command &c) {
         else { double value; if (argument(c, value)) {
             if (!scope::ProbeAttenuation::contains(kind, value)) error(-222); // A current probe: 10, 100, 1000 A/V.
             else { r.probeNumerator[channel] = unsigned(value); r.probeDenominator[channel] = 1; apply(r); } } }
+#if defined(OPENOSC_LITE)
+    } else if (units) { // Voltage probes only.
+        if (c.query) reply("VOLT"); else if (!Header::word(c.argument, "VOLTage")) error(-224);
+#else
     } else if (units) { // Rigol's names; the probe type of the channel menu (GitHub #324).
         if (c.query) reply("%s", r.current(channel) ? "AMP" : "VOLT");
         else { if (Header::word(c.argument, "VOLTage")) r.setProbeKind(channel, scope::ProbeKind::Voltage);
             else if (Header::word(c.argument, "AMPere")) r.setProbeKind(channel, scope::ProbeKind::Current);
             else { error(-224); return true; } apply(r); }
+#endif
     } else if (scale || range) {
         if (c.query) number(volts * (range ? 8 : 1));
         else { double value; if (argument(c, value, unit)) {

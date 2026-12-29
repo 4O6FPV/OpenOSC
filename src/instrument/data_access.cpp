@@ -20,11 +20,15 @@ void attachBus(generator::ModuleOutput &, generator::BusClient &) {}
 } // namespace
 DataAccess::DataAccess(Filesystem &fs)
     : resources_(PeripheralResources::StorageDma), zeroFile_(fs),pwmFile_(fs,calibration_),gainFile_(fs,calibration_),interleaveFile_(fs,calibration_),zeroOperation_(*this), frontend_(scopeCalibration_), capture_(resources_, frontend_), counters_(resources_), uart_(resources_),
+#if defined(OPENOSC_LITE)
+      generator_(resources_) {
+#else
       generator_(resources_), serial_(resources_), recorder_(fs), logger_(fs),
 #ifdef OPENOSC_APPLICATION
       session_(dmmSessionRecorder(fs)) {
 #else
       session_(fs) {
+#endif
 #endif
     attachBus(generator_, *this);
     StorageAdmission::attach(this); // NOR SPI transfers ask the capture to yield first.
@@ -68,7 +72,9 @@ bool DataAccess::select(MeasurementMode view) {
     // Leaving the DMM: its commands are cancelled; a stroke whose 20 went sends its 21 first, and until
     // that has left the switch is refused (Busy), nothing stopped yet.
     if (!dmm_.close(Board::milliseconds())) { status_ = DataStatus::Busy; return false; }
+#if !defined(OPENOSC_LITE)
     if (!serial_.stop()) { status_=DataStatus::HardwareError; return false; }
+#endif
     if (uart_.txStatus() == DataStatus::Busy) {
         status_ = DataStatus::Busy;
         return false;
@@ -93,9 +99,11 @@ bool DataAccess::select(MeasurementMode view) {
     if (exitToVoltage) frontend_.scopeMeterPower(true); // The Scope word keeps the meter's supply bit.
     if (activate(view)) {
         if (exitToVoltage) beginExitToVoltage();
+#if !defined(OPENOSC_LITE)
         // The mode changed: leaving or entering the DMM starts a new ampere-hour count (GitHub #132). A
         // refused switch keeps it; a clock change or a resume (activate alone) only ends its run (expire).
         if (view != previous) meter_.resetCharge();
+#endif
         return true;
     }
     const auto failure = status_;
@@ -110,7 +118,9 @@ bool DataAccess::select(MeasurementMode view) {
 }
 bool DataAccess::activate(MeasurementMode view) {
     active_ = false;
+#if !defined(OPENOSC_LITE)
     meter_.cancelHold(); // A mode's cycle belongs to the DMM screen it was armed on.
+#endif
     dmm_.abandon(); // select() let no stroke run into this (it refuses while one is owed).
     framer_.reset();
     captureFailed_ = false;
@@ -120,7 +130,9 @@ bool DataAccess::activate(MeasurementMode view) {
         active_ = true;
         if (!parallel_) return true;
     } else {
+#if !defined(OPENOSC_LITE)
         session_.stop(timeUs_, dmm::LogEnd::ModeChange); // Committed by poll().
+#endif
         watchdog_.deactivate();
     }
     restartTriggerEvents(); // A record captured before this entry is no trigger of it.
@@ -169,7 +181,9 @@ bool DataAccess::setParallel(bool enabled, MeasurementMode view) {
         parallel_ = true;
         if (measurement_ == MeasurementMode::Oscilloscope) {
             if (startMeter()) {
+#if !defined(OPENOSC_LITE)
                 meter_.resetCharge();
+#endif
                 return true;
             }
             watchdog_.deactivate();
@@ -196,7 +210,11 @@ bool DataAccess::setParallel(bool enabled, MeasurementMode view) {
         applyMeterPower(!watchdog_.off()); // Preserve the supply on the transition to the DMM word.
         return true;
     }
+#if defined(OPENOSC_LITE)
+    if (!dmm_.close(Board::milliseconds()) || uart_.txStatus() == DataStatus::Busy) return false;
+#else
     if (!dmm_.close(Board::milliseconds()) || uart_.txStatus() == DataStatus::Busy || !serial_.stop()) return false;
+#endif
     if (needsExitToVoltage()) {
         beginExitToVoltage();
     } else {
@@ -206,12 +224,16 @@ bool DataAccess::setParallel(bool enabled, MeasurementMode view) {
     }
     dmm_.abandon();
     watchdog_.deactivate();
+#if !defined(OPENOSC_LITE)
     meter_.cancelHold();
+#endif
     meter_.hold(false);
     meter_.expire(timeUs_ + 1);
+#if !defined(OPENOSC_LITE)
     meter_.resetCharge();
     logger_.finish();
     session_.stop(timeUs_, dmm::LogEnd::ModeChange);
+#endif
     parallel_ = false;
     measurement_ = remaining;
     return true;
@@ -299,14 +321,21 @@ bool DataAccess::acquireScopeWait(scope::FrameLease &lease,uint32_t timeoutMs) {
 bool DataAccess::sendDmmGroup(dmm::CommandGroup group) {
     if (unsigned(group) >= 5 || !active_ || !meterEnabled() || watchdog_.off() ||
         !dmm_.pressGroup(group, meter_.latest(), Board::milliseconds(), dmmActivatedAtUs_)) return false;
+#if !defined(OPENOSC_LITE)
     meter_.thermocouple(false, timeUs_);
     meter_.currentLoop(false, timeUs_);
+#endif
     meter_.reselect(); // No function is awaited: the packets show which one the key gave.
     return true;
 }
 bool DataAccess::selectDmmFunction(dmm::Function function) { // Also while off: it waits for packets.
     // Held off (dmm::LinkWatchdog::OffMs): its deadline runs from the power-on.
     const uint32_t waitMs = dmmActivatedAtUs_ > timeUs_ ? uint32_t(std::min<uint64_t>((dmmActivatedAtUs_ - timeUs_) / 1000, dmm::FunctionSelector::PowerOnWaitMs)) : 0;
+#if defined(OPENOSC_LITE)
+    if (function == dmm::Function::Temperature || function == dmm::Function::CurrentLoop ||
+        !active_ || !meterEnabled() ||
+        !dmm_.selectFunction(function, meter_.latest(), Board::milliseconds() + waitMs, dmmActivatedAtUs_)) return false;
+#else
     const bool thermocouple = function == dmm::Function::Temperature;
     const bool currentLoop = function == dmm::Function::CurrentLoop;
     const bool rtd = thermocouple && meter_.temperatureSettings().rtd();
@@ -317,11 +346,15 @@ bool DataAccess::selectDmmFunction(dmm::Function function) { // Also while off: 
         !dmm_.selectFunction(physical, meter_.latest(), Board::milliseconds() + waitMs, dmmActivatedAtUs_)) return false;
     meter_.thermocouple(thermocouple, timeUs_);
     meter_.currentLoop(currentLoop, timeUs_);
+#endif
     // Accepted (a refusal above changes nothing): the statistics period starts with this function.
     meter_.restart(function, timeUs_ + (uint64_t(dmm::FunctionSelector::DeadlineMs) + waitMs) * 1000);
+#if !defined(OPENOSC_LITE)
     sensorSwitch_.selected(rtd);
+#endif
     return true;
 }
+#if !defined(OPENOSC_LITE)
 void DataAccess::configureMeterTemperature(const dmm::TemperatureSettings &settings) {
     if (settings.valid() && settings.rtd() != meter_.temperatureSettings().rtd()) sensorSwitch_.changed();
     meter_.configureTemperature(settings, timeUs_);
@@ -333,10 +366,17 @@ void DataAccess::serviceTemperatureSensor() {
     if (action == Action::Select) selectDmmFunction(dmm::Function::Temperature);
     if (action == Action::Auto) requestDmmKey(dmm::KeyCommand::Action::Auto);
 }
+#endif
 bool DataAccess::pressDmmRange() {
+#if defined(OPENOSC_LITE)
+    if (!active_ || !meterEnabled() || watchdog_.off() ||
+#else
     if (!active_ || !meterEnabled() || watchdog_.off() || meter_.thermocouple() ||
+#endif
         !dmm_.pressRange(meter_.latest(), Board::milliseconds(), timeUs_, dmmActivatedAtUs_)) return false;
+#if !defined(OPENOSC_LITE)
     meter_.rangeCommand();
+#endif
     return true;
 }
 bool DataAccess::releaseDmmRange(bool sendRelease) { return dmm_.releaseRange(sendRelease, Board::milliseconds()); }
@@ -345,25 +385,35 @@ void DataAccess::closeDmmRange() { if (dmm_.rangeOpen()) dmm_.close(Board::milli
 bool DataAccess::requestDmmKey(dmm::KeyCommand::Action action) {
     if (!active_ || !meterEnabled() || watchdog_.off() ||
         !dmm_.requestKey(action, meter_.latest(), Board::milliseconds(), dmmActivatedAtUs_)) return false;
+#if !defined(OPENOSC_LITE)
     using Action = dmm::KeyCommand::Action;
     if (action == Action::NextRange || action == Action::Auto || action == Action::Manual) meter_.rangeCommand();
+#endif
     return true;
 }
 bool DataAccess::setDmmAuto(bool automatic) {
+#if defined(OPENOSC_LITE)
+    return requestDmmKey(automatic ? dmm::KeyCommand::Action::Auto : dmm::KeyCommand::Action::Manual);
+#else
     return !meter_.thermocouple() && requestDmmKey(automatic ? dmm::KeyCommand::Action::Auto : dmm::KeyCommand::Action::Manual);
+#endif
 }
 bool DataAccess::holdMeter(bool held) {
     if (!active_ || !meterEnabled()) return false;
     if (held && dmmFunctionPending()) return false;
     if (!held && meter_.latest().packetHold && !requestDmmKey(dmm::KeyCommand::Action::ReleaseHold)) return false;
+#if !defined(OPENOSC_LITE)
     if (!held) meter_.cancelHold();
+#endif
     return meter_.hold(held);
 }
+#if !defined(OPENOSC_LITE)
 bool DataAccess::armMeterHold() {
     if (!active_ || !meterEnabled() || meter_.userHeld() ||
         dmmFunctionPending()) return false;
     return meter_.armHold(timeUs_);
 }
+#endif
 bool DataAccess::relativeMeter(bool enabled) {
     if (!active_ || !meterEnabled()) return false;
     if (meter_.latest().peerRelative) {
@@ -374,9 +424,15 @@ bool DataAccess::relativeMeter(bool enabled) {
     return meter_.relative(enabled);
 }
 bool DataAccess::setDmmRange(unsigned index) {
+#if defined(OPENOSC_LITE)
+    if (!active_ || !meterEnabled() || watchdog_.off() ||
+#else
     if (!active_ || !meterEnabled() || watchdog_.off() || meter_.thermocouple() ||
+#endif
         !dmm_.setRange(index, meter_.latest(), Board::milliseconds(), dmmActivatedAtUs_)) return false;
+#if !defined(OPENOSC_LITE)
     meter_.rangeCommand(); // A new scale: a hold mode's window starts again.
+#endif
     return true;
 }
 bool DataAccess::stepDmmRange(int direction) {
@@ -388,6 +444,7 @@ bool DataAccess::stepDmmRange(int direction) {
     if (direction < 0 && index) --index;
     return setDmmRange(index);
 }
+#if !defined(OPENOSC_LITE)
 bool DataAccess::recordScope(ScopeRecorder::Format format) {
     revokeBackground(); // Revoked first: nothing waits for a background reader.
     if (zeroBusy()) return false;
@@ -401,6 +458,7 @@ bool DataAccess::recordScope(ScopeRecorder::Format format) {
     recordFormat_ = format;
     return true;
 }
+#endif
 void DataAccess::beginShutdown() {
     revokeBackground(); // Revoked first: nothing waits for a background reader.
     if (stopping_)
@@ -415,15 +473,20 @@ void DataAccess::beginShutdown() {
     dmmCloseDeadline_ = Board::milliseconds() + DmmCloseMs;
     generator_.reference(false);
     generator_.disable();
+#if !defined(OPENOSC_LITE)
     serial_.stop();
+#endif
     counters_.stop();
     stopCapture(true);
     if (!dmmClosing_) stopDmmUart();
     heldFrame_.release();
+#if !defined(OPENOSC_LITE)
     recordPending_ = false;
     logger_.finish();
     session_.stop(timeUs_, dmm::LogEnd::Shutdown);
+#endif
 }
+#if !defined(OPENOSC_LITE)
 dmm::Function DataAccess::meterFunction() const {
     return meter_.reported(meter_.recorded());
 }
@@ -438,6 +501,7 @@ dmm::ThermocoupleType DataAccess::thermocoupleType() const {
 dmm::TemperatureSensor DataAccess::temperatureSensor() const {
     return meter_.thermocouple() ? meter_.temperatureSettings().sensor : dmm::TemperatureSensor::Thermocouple;
 }
+#endif
 void DataAccess::serviceDmmClose(uint32_t now) {
     if (!exitToVoltage_.active()) dmm_.service(uart_, meter_.latest(), now);
     const bool pending = exitToVoltage_.active() ? uart_.txStatus() == DataStatus::Busy : dmm_.owes();

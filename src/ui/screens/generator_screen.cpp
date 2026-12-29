@@ -7,8 +7,13 @@
 namespace openosc::ui {
 namespace {
 // The cards' shape names: the menus' where they fit a card, shorter ones where not.
+#if defined(OPENOSC_LITE)
+constexpr TextId Shapes[] = {TextId::ShapeSine, TextId::ShapeSquare, TextId::ShapeTriangle, TextId::ShapeHalfSine, TextId::CardShapePositiveSine,
+                             TextId::ShapeSawtooth};
+#else
 constexpr TextId Shapes[] = {TextId::ShapeSine, TextId::ShapeSquare, TextId::ShapeTriangle, TextId::ShapeHalfSine, TextId::CardShapePositiveSine,
                              TextId::ShapeSawtooth, TextId::CardShapeArbitrary};
+#endif
 static_assert(sizeof Shapes / sizeof *Shapes == generator::ShapeCount);
 TextId shapeName(generator::Shape shape) { return unsigned(shape) < generator::ShapeCount ? Shapes[unsigned(shape)] : TextId::CardShapeInvalid; }
 } // namespace

@@ -86,19 +86,25 @@ void Painter::traces() {
             text(tr(TextId::PlotXyNeedsBoth), 8, 18, palette_.readout, 180);
             return;
         }
+#if !defined(OPENOSC_LITE)
         if (o.glow) glow(0);
+#endif
         xy(s.xy, model_.xyCount(), traceColor(0), o.channels[0].opacity, o.channels[0].width, o.style); // CH1's trace.
         return;
     }
+#if !defined(OPENOSC_LITE)
     if (model_.hasReference())
         trace(s.reference, palette_.reference, 160, 1, s.reference.sparsePoints ? Style::Points : Style::Vectors,
               model_.referenceOffset(), true);
+#endif
     // Each layer back to front: the selected channel last, over the other.
     const auto order = model_.traceOrder();
     const ColumnMap at = model_.columnMap(); // A new window clears the reference and the peaks.
+#if !defined(OPENOSC_LITE)
     if (o.glow)
         for (const unsigned c : order)
             if (c < 2 && !densityShown(c)) glow(c);
+#endif
     for (const unsigned c : order) {
         if (c == MathView::TraceIndex) {
             if (PluginChoice::builtInMath(o)) trace(s.traces[c], palette_.math, 220, 1, o.style, 0, false, at);
@@ -109,27 +115,42 @@ void Painter::traces() {
         const int offset = model_.positionOffset(c);
         if (o.peakHold)
             trace(s.peaks[c], color, 65U * channel.opacity / 255, 1, Style::Envelope, offset);
+#if defined(OPENOSC_LITE)
+        trace(s.traces[c], color, channel.opacity, channel.width, o.style, offset, false, at, model_.rowMap(c));
+#else
         // A graded channel is its density, the newest record included; with none yet (cleared by a
         // change of the view, or held before a record), its trace.
         if (densityShown(c)) density(c);
         else trace(s.traces[c], color, channel.opacity, channel.width, o.style, offset, false, at, model_.rowMap(c));
+#endif
     }
     if (PluginChoice::builtInMath(o) && !s.traces[MathView::TraceIndex].enabled) { // Why, for the advanced operations.
+#if defined(OPENOSC_LITE)
+        const TextId id = TextId::PlotMathUnavailable;
+        const int top = std::max(counterHeight_, noteHeight_);
+        const int width = model_.viewport().width - 16;
+#else
         const auto issue = model_.mathIssue();
         const TextId id = issue == MathIssue::Cutoff ? TextId::PlotMathCutoff :
                           issue == MathIssue::Period ? TextId::PlotMathPeriod : TextId::PlotMathUnavailable;
         const int top = std::max(counterHeight_, noteHeight_);
         const int width = model_.viewport().width - 16 - (model_.hasReference() && !top ? 28 : 0);
+#endif
         const char *hint = tr(id);
         if (ui::Elements::textWidth(hint, 12) > width) hint = tr(id, i18n::Variant::Short);
         text(hint, 8, 3 + top, palette_.math, width);
     }
+#if !defined(OPENOSC_LITE)
     if (model_.hasReference())
         text("REF", model_.viewport().width - 28, 3, palette_.reference, 28);
+#endif
     if (o.averaging > 1)
         text("AVG", 8, model_.viewport().height - 14 - bottomInset_, palette_.readout, 30);
+#if !defined(OPENOSC_LITE)
     filterTags();
+#endif
 }
+#if !defined(OPENOSC_LITE)
 // Channel > Filter: over the bottom left, a tag for each channel the projection filtered, the on-screen
 // CH1 above CH2. Applied: its filter in the channel's colour ("CH1 Low-pass 5kHz", or "CH1 LPF" without
 // Show filter details or the room for it). Refused: always the reason, on a fill of that colour, as the trace is unfiltered.
@@ -171,4 +192,5 @@ void Painter::filterTags() {
         y -= Row;
     }
 }
+#endif
 } // namespace openosc::plot

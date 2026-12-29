@@ -4,8 +4,12 @@
 #include <cmath>
 
 namespace openosc::plot {
+#if defined(OPENOSC_LITE)
+Source::Source(const scope::FrameView &frame, const Options &options, Statistics &statistics)
+#else
 Source::ChannelState Source::channels_[2];
 Source::Source(const scope::FrameView &frame, const Options &options, Statistics &statistics, const ChannelFilters *filters)
+#endif
     : frame_(frame), options_(options), statistics_(statistics) {
     valid_ = frame.valid();
     const auto &metadata = frame.metadata();
@@ -64,6 +68,7 @@ Source::Source(const scope::FrameView &frame, const Options &options, Statistics
     if (op_ == Math::Multiply || op_ == Math::Divide) scale_ = double(combination_.ratioQ24) / 16777216;
     if (op_ == Math::Multiply) { unitPerQ8_ = 32768 * u * u; unit_ = mixed && volts ? "W" : inputUnit("V\xc2\xb2", "A\xc2\xb2", "cnt\xc2\xb2"); }
     else if (op_ == Math::Divide) { unitPerQ8_ = 1.0 / 4096; unit_ = mixed ? inputUnit("\xce\xa9", "S", "") : ""; }
+#if !defined(OPENOSC_LITE)
     // Channel > Filter: a channel drawn (and read) with its filter on. prepareFilters decides whether it applies.
     if (filters)
         for (unsigned i = 0; i < 2; ++i) {
@@ -76,12 +81,14 @@ Source::Source(const scope::FrameView &frame, const Options &options, Statistics
             filter.input = i;
             filter.hz = f.cutoffHz();
         }
+#endif
 }
 const char *Source::inputUnit(const char *volts, const char *amperes, const char *codes) const {
     const auto &input = frame_.metadata().channels[reference_];
     return !input.calibrated ? codes : input.probeKind == scope::ProbeKind::Current ? amperes : volts;
 }
 namespace {
+#if !defined(OPENOSC_LITE)
 constexpr double Pi = 3.14159265358979323846;
 constexpr unsigned NotchTerms = 7; // The DC and the sine and cosine of the mains and its 2nd and 3rd harmonics.
 // The normal equations of the notch's fit, the first `n` of them solved in place (Gaussian elimination,
@@ -105,6 +112,7 @@ bool solve(double (&a)[NotchTerms][NotchTerms], double (&b)[NotchTerms], unsigne
     }
     return true;
 }
+#endif
 // Round directly to a trace code. A 64-bit library conversion for each sample is expensive on M7.
 inline int32_t roundedQ8(double value) {
     if (value >= Source::MathLimitQ8) return Source::MathLimitQ8;
@@ -129,6 +137,7 @@ int32_t Source::rawQ8(uint32_t index, unsigned channel) const {
 double Source::span(unsigned channel) const {
     return std::max(std::abs(-32768.0 - zeroQ8_[channel]), std::abs(32512.0 - zeroQ8_[channel]));
 }
+#if !defined(OPENOSC_LITE)
 // The span the projection reads ([first, last) points, `columnSamples` of them a column): the filters' warm-up,
 // the integral's start and divisor, the derivative's step, the notch's fit. False: no trace (mathIssue()).
 bool Source::prepareMath(uint32_t first, uint32_t last, double columnSamples, double edge) {
@@ -419,6 +428,7 @@ int32_t Source::step(uint32_t n) {
     }
     return roundedQ8(y);
 }
+#endif
 int32_t Source::mathAt(uint32_t index) {
     switch (op_) {
     case Math::Multiply: { // CH2 in CH1's codes without rounding it first: a coarser CH2 keeps its exact steps.
@@ -432,6 +442,12 @@ int32_t Source::mathAt(uint32_t index) {
         const double ratio = double(a) * 4096 / (second * scale_);
         return roundedQ8(ratio);
     }
+#if defined(OPENOSC_LITE)
+    default: break;
+    }
+    return 0;
+}
+#else
     case Math::Derivative: {
         const uint32_t lo = index >= half_ ? index - half_ : 0, hi = std::min(index + half_, count_ - 1);
         if (hi <= lo) return 0;
@@ -445,12 +461,15 @@ int32_t Source::mathAt(uint32_t index) {
     while (next_ <= index) { kept_[next_ % Kept] = step(next_); ++next_; }
     return kept_[index % Kept];
 }
+#endif
 double Source::mathDivisionQ8(int divisions) const {
     if (advanced_) { // Each operation's own reach: its inputs' spans, less their zeros; twice that for the derivative.
         double reach = span(input_);
         if (op_ == Math::Multiply) reach = span(0) * span(1) * std::fabs(double(combination_.ratioQ24) / 16777216) / 32768;
         else if (op_ == Math::Divide) reach = 32768; // A ratio of 8.
+#if !defined(OPENOSC_LITE)
         else if (op_ == Math::Derivative) reach = 65536;
+#endif
         reach *= options_.mathView.removeDc ? 2 : 1;
         const double half = divisions * .5;
         return std::max(1.0, reach / (half - .25));
@@ -480,6 +499,7 @@ __attribute__((noinline, cold)) uint8_t Source::resolved(uint8_t byte, uint32_t 
     return scope::AdcBusGlitch::resolve(byte, byteAt(index ? index - 1 : index + 1, channel),
                                         byteAt(index + 1 < count_ ? index + 1 : index - 1, channel));
 }
+#if !defined(OPENOSC_LITE)
 [[gnu::optimize("O2")]] void Source::read(uint32_t first, unsigned count, Values &values) const {
     if (frame_.pairs()) {
         int32_t *a = values[0], *b = values[1];
@@ -497,6 +517,7 @@ bool Source::sample(uint32_t index, int32_t (&v)[3]) {
     for (unsigned c = 0; c < 2; ++c) if (filtered_[c]) v[c] = filteredQ8(index, c);
     return true;
 }
+#endif
 bool Source::recorded(uint32_t index, int32_t (&v)[3]) {
     if (!valid_ || index >= count_)
         return false;

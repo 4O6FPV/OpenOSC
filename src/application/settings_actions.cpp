@@ -222,6 +222,10 @@ void ApplicationController::applySettings(const Preferences &chosen, uint32_t no
     prefs_.menuLeftStep = chosen.menuLeftStep;
     // Menu contrast (GitHub #44): the next menu draw takes it; the open Settings page is redrawn after this.
     prefs_.menuContrast = chosen.menuContrast; view_.menuContrast(prefs_.menuContrast);
+#if defined(OPENOSC_LITE)
+    prefs_.scope.appearance.scheme = chosen.scope.appearance.scheme;
+    view_.scopeAppearance(prefs_.scope.appearance);
+#endif
     // Language: every view is built again in it (as a theme change does); the open Settings page is
     // redrawn after this, the instrument screen when Settings closes. Saved with the rest (changed()).
     if (chosen.language != prefs_.language) {

@@ -580,7 +580,7 @@
     "controls_cursor_b_level": "Pegel Cursor b",
     "controls_math_coupling": "MATH-Kopplung",
     "controls_capture_reference": "CH{channel}-Referenz erfassen",
-    "controls_clear": "Verlauf und Referenz löschen",
+    "controls_clear": {"full": "Verlauf und Referenz löschen", "lite": "Verlauf löschen"},
     "controls_samples": "Abtastwerte",
     "controls_interpolation": "Interpolation",
     "controls_fft_source": "FFT-Quelle",

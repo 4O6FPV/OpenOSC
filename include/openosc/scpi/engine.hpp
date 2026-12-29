@@ -50,15 +50,19 @@ private:
     bool common(const Command &command);
     bool scopeStateCommand(const Command &command);
     bool scopeCommand(const Command &command);
+#if !defined(OPENOSC_LITE)
     bool analysisDataCommand(const Command &command);
     void openAnalysisBlock(const char *metadata, unsigned bytes);
+#endif
     bool channelCommand(const Command &command);
     bool waveformCommand(const Command &command);
     bool meterCommand(const Command &command) { return meterSystemCommand(command) || meterProfileCommand(command); }
     bool meterSystemCommand(const Command &command);  // SYSTem:DMM:... (meter.cpp).
     bool meterProfileCommand(const Command &command); // The DMM profile's own: CONF:..., MEAS?, READ?, FUNC?, AUTO, RANG...
     bool meterPrefixed(const Command &command);       // DMM:<profile command>, the profile command's name in parallel.
+#if !defined(OPENOSC_LITE)
     bool meterHoldCommand(const Command &command); // SYSTem:DMM:HOLD:MODE ... :STATe? (meter.cpp).
+#endif
     // The profile this session answers as (SYST:PROF?, unprefixed commands, *IDN? with the legacy identity):
     // the measurement, or while SYSTem:PARallel is on the one it had when parallel went on (SYST:MODE then
     // changes only the screen).
@@ -69,15 +73,24 @@ private:
     bool scopeRuns() const { return parallelLatched_ || !backend_.multimeter(); }
     void followParallel(); // Latches the profile when parallel goes on (here or in another session), drops it when off.
     bool generatorCommand(const Command &command);
+#if !defined(OPENOSC_LITE)
     bool arbitraryCommand(const Command &command); // SOURce:ARBitrary: and SOUR:FUNC ARB's frequency (arbitrary.cpp).
+#endif
     bool uploadCommand(const Command &command);    // MMEMory:UPLoad: (upload.cpp).
     // BlockSink (engine.cpp): a block goes to its command's stage as it comes. MMEM:UPL:DATA's to upload_
     // (upload.cpp), SOUR:ARB:DATA's to the backend's (arbitrary.cpp).
     int16_t blockBegin(const Command &command, uint32_t bytes) override;
     int16_t uploadBegin(const Command &command, uint32_t bytes);
+#if defined(OPENOSC_LITE)
+    void blockByte(uint8_t byte) override { if (upload_) upload_[uploadAt_++] = byte; } // Within uploadBegin's length.
+#else
     int16_t arbitraryBegin(const Command &command, uint32_t bytes);
     void blockByte(uint8_t byte) override { if (upload_) upload_[uploadAt_++] = byte; else backend_.arbitraryByte(this, byte); } // Within uploadBegin's length.
+#endif
     void blockAbort() override { dropBlock(); }
+#if defined(OPENOSC_LITE)
+    void dropBlock() { endUpload(); } // A taken block's stage, with the input that held it.
+#else
     void dropBlock() { endUpload(); backend_.arbitraryAbort(this); } // A taken block's stage, with the input that held it.
     // SOUR:ARB:DATA?: the loaded waveform as a definite block (Backend::arbitraryRead), pinned to its revision.
     bool arbitraryBinary_ = false;
@@ -87,9 +100,12 @@ private:
     bool decodeSettingsCommand(const Command &command);
     void decodeSwitch(const Command &command, bool state);
     void decodeApply(const decoding::Settings &settings); // Valid as a whole (else -221), then the backend's.
+#endif
     bool systemCommand(const Command &command); // Idle settings and MMEMory: (system.cpp), either profile.
     bool settingsCommand(const Command &command); // SYSTem:SET, SYSTem:SET?, SYSTem:SET:KEYS? (settings.cpp), either profile.
+#if !defined(OPENOSC_LITE)
     bool pluginCommand(const Command &command);
+#endif
     // Menus (GitHub #333, menu.cpp): <menu>:CONTrol[:OPTions], the layouts and colours, ANAL:ACT and
     // BODE:ACT, each in the profile whose menus they are. menuQuery: a header whose query takes the row
     // as its argument (dispatch's queryArgument).
@@ -113,7 +129,9 @@ private:
     // written it to the file, or the block is dropped.
     uint8_t *upload_ = nullptr; uint16_t uploadAt_ = 0;
     void endUpload() { if (upload_) releaseStage(&upload_); upload_ = nullptr; uploadAt_ = 0; }
+#if !defined(OPENOSC_LITE)
     void endDecode();                           // The CSV export lets go (reset, abort, done).
+#endif
     void dispatch(const Command &command);
     void reply(const char *format, ...);
     void number(double value);
@@ -175,14 +193,22 @@ private:
     // WAV:MEAS? and WAV:TONE? share the analysis workspace. Each session keeps its arguments
     // across retries while waiting for the workspace or the leased record.
     static constexpr uint32_t MeasureMs = 10000; // A job's bound (then -230); another session waits to its bound + 1 s.
+#if defined(OPENOSC_LITE)
+    enum class Analysis : uint8_t { Screen, Record };
+#else
     enum class Analysis : uint8_t { Screen, Record, Tone };
+#endif
     Analysis analysis_ = Analysis::Screen;
     bool measuring_ = false;
     uint16_t measureColumns_ = 0; // SCReen: the plot's columns, taken with the query's basis.
     uint32_t ownerUntil_ = 0; // A wait for another session's job ends here (0: none this query).
+#if !defined(OPENOSC_LITE)
     double toneHz_ = 0;
+#endif
     void stepMeasure();
+#if !defined(OPENOSC_LITE)
     void stepTone(const scope::FrameView &frame);
+#endif
     void endMeasure();
     static constexpr uint32_t EnvelopeBuckets = 1500, PreviewBuckets = 320, MaxPreviewBuckets = 1024;
     uint32_t waveBuckets_ = 0; // WAV:ENV?/VIEW? buckets of the query being served.
@@ -206,10 +232,12 @@ private:
     uint32_t generatorDeadline_ = 0;
     uint32_t readingSequence_ = 0, deadline_ = 0, now_ = 0, inputAt_ = 0, frameAt_ = 0, outputAt_ = 0;
     bool inputPending_ = false, inputHeld_ = false;
+#if !defined(OPENOSC_LITE)
     // DECode:DATA?: only the export's ticket and the block's progress (the stream itself is the
     // decoder's, in its workspace): measured first (waitingDecode_), then sent as a definite block.
     uint32_t decodeTicket_ = 0, decodeTotal_ = 0, decodeSent_ = 0;
     bool decodeBinary_ = false, waitingDecode_ = false;
+#endif
     bool screenBinary_ = false; // DISP:DATA?: the BMP from Backend::screenRead, screenAt_ of ScreenBytes sent.
     uint32_t screenTicket_ = 0; // This engine's DISP:DATA? lease of the preview buffer (0: none; Backend::screenEnd).
     void endScreen();

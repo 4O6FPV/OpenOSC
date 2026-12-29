@@ -36,6 +36,8 @@ A locale file:
 - `language.name` is the language's own name, as the Language list shows it.
 - A string is a text, or an object with `full` and optionally `short`, `compact` and `note`. A `note`
   explains the context for translators and is not included in the firmware.
+- When the FULL label names a feature omitted from LITE, use `lite` for the corresponding LITE label.
+  It replaces all length variants in LITE. Keep the same placeholders as in `full`.
 - Identifiers are `lower_snake_case`. Texts are UTF-8 in Unicode NFC form, with no byte order mark,
   no leading or trailing spaces, and no control characters except `\n` for a second line in a notice.
 - Ukrainian text uses `ʼ` (U+02BC) as its apostrophe.

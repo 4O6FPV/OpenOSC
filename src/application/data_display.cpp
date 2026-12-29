@@ -48,16 +48,22 @@ void ApplicationController::pauseHiddenCapture(uint32_t now, bool enumerating) {
         || (panel_ == Panel::InterleaveMatch && interleaveMatch_.step() == calibration::InterleaveMatchWizard::Step::Measuring)
 #endif
         || panel_ == Panel::GainMatch // Live capture is the wizard's source.
+#if !defined(OPENOSC_LITE)
         || (recorder_ && recorderLive() && state_.mode == MeasurementMode::Oscilloscope)
         || bodeRunning() // A sweep takes records behind its own plot.
+#endif
         || pluginReadsScope()
         ;
     if (uiReady_ && view_.overlayActive() && !wirelessIdle && !data_.zeroBusy() && !measuring && !autoBusy() &&
         data_.scopeRequest().trigger.mode == scope::TriggerMode::Auto) hiddenAt_ = now;
     const bool settling = (!measuring && !wirelessIdle && uint32_t(now - hiddenAt_) < OverlaySettleMs) || enumerating;
     const bool pause = state_.mode == MeasurementMode::Oscilloscope ? settling : data_.parallel() && enumerating;
+#if defined(OPENOSC_LITE)
+    data_.pauseCapture(pause && data_.fullRateCapture(), now);
+#else
     const bool readingFile = recorder_ && !recorderLive() && !data_.scopeRecording();
     data_.pauseCapture(readingFile || (pause && data_.fullRateCapture()), now);
+#endif
 }
 // The level belongs to the next capture; its marker sits on the scale of the record on screen.
 void ApplicationController::showTrigger(const scope::FrameMetadata *shown) {
@@ -75,10 +81,16 @@ void ApplicationController::showTrigger(const scope::FrameMetadata *shown) {
 // calibration Cancel; the image list Deletes (when there is an image) and goes Back, the preview also
 // changes its size (F2); the generator's panels keep their own keys. Nothing in front: the screen's.
 void ApplicationController::refreshSoftKeys() {
+#if !defined(OPENOSC_LITE)
     if (recorder_) return;
+#endif
     if (!uiReady_) return;
     // The live screen owns its cards. Avoid building a default key set on every frame.
+#if defined(OPENOSC_LITE)
+    if (!remote_ && !state_.settingsOpen && panel_ == Panel::None) {
+#else
     if (!remote_ && !state_.settingsOpen && panel_ == Panel::None && !decoderScreen()) {
+#endif
         view_.softKeys(nullptr);
         return;
     }
@@ -90,6 +102,7 @@ void ApplicationController::refreshSoftKeys() {
     else if (panel_ == Panel::Confirmation) keys = Keys::cancel("");
     else if (panel_ == Panel::Zero) keys = editing ? Keys::list(true) : Keys::cancel(TextId::CalibrationKey);
     else if (panel_ == Panel::InterleaveMatch || panel_ == Panel::GainMatch) keys = Keys::cancel("");
+#if !defined(OPENOSC_LITE)
     else if (panel_ == Panel::Bode && view_.bode().visible()) {
         // Run waits for a restore still unconfirmed (a ZT706S acknowledge): no sweep over it.
         keys.keys[0] = bodeRunning() ? ui::SoftKey{TextId::MsgStop, TextId::MsgSweep, true} : ui::SoftKey{TextId::MsgRun, TextId::MsgSweep, !bodeRestoring()};
@@ -101,17 +114,24 @@ void ApplicationController::refreshSoftKeys() {
         keys.keys[2] = ui::SoftKey{next, TextId::MsgView, true};
         keys.keys[3] = {TextId::MsgExit, TextId::MsgBode, true};
     }
+#endif
     else if (panel_ == Panel::Images) keys = imageSoftKeys();
+#if !defined(OPENOSC_LITE)
     else if (panel_ == Panel::Captures) keys = captureSoftKeys();
     else if (panel_ == Panel::Sessions) keys = sessionSoftKeys();
     else if (panel_ == Panel::QcFiles) keys = qcFilesSoftKeys();
     else if (panel_ == Panel::QcStatistics) keys = qcStatisticsSoftKeys();
     else if (panel_ == Panel::AwgFiles) keys = awgSoftKeys();
+#endif
     else if (panel_ == Panel::Generator || panel_ == Panel::Frequency) {
         using Generator = ui::GeneratorKeys::Panel;
         ui::GeneratorKeys generator;
         if (panel_ == Panel::Frequency) generator = {Generator::Frequency, true, frequencyEditor_.unit()};
+#if defined(OPENOSC_LITE)
+        else generator = {generatorEditor_.wave() ? Generator::Wave : Generator::Params, editing, nullptr};
+#else
         else generator = {generatorEditor_.wave() ? Generator::Wave : generatorEditor_.page() == ui::GeneratorEditor::Page::Program ? Generator::Program : Generator::Params, editing, nullptr};
+#endif
         view_.softKeys(&view_.generatorKeys(generator));
         return;
 #if defined(__arm__)
@@ -120,6 +140,7 @@ void ApplicationController::refreshSoftKeys() {
 #if OPENOSC_PLUGINS
     } else if (panel_ == Panel::Plugins) { keys = pluginSoftKeys();
 #endif
+#if !defined(OPENOSC_LITE)
     } else if (panel_ == Panel::Themes) { // F1 deletes the theme framed; F3 puts back the one in force, F4 keeps the one shown.
         keys = Keys::list(false);
         if (themeBrowser_ && !themeBrowser_->loading) {
@@ -128,7 +149,9 @@ void ApplicationController::refreshSoftKeys() {
             keys.keys[2] = {TextId::Cancel, "", true};
             keys.keys[3] = {TextId::ThemeKeep, "", true};
         }
+#endif
     } else if (panel_ != Panel::None) keys = Keys::list(editing);
+#if !defined(OPENOSC_LITE)
     else { // Decoder: Protocol, View, Jump (HOLD only), then Off or Detail back.
         static constexpr TextId views[] = {TextId::DecodeViewWave, TextId::DecodeViewSplit, TextId::MsgTable};
         const auto &d = decoder_.settings();
@@ -137,6 +160,7 @@ void ApplicationController::refreshSoftKeys() {
         keys.keys[2] = {TextId::MsgJump, data_.scopeHeld() ? ui::TextRef("HOLD") : ui::TextRef(TextId::MsgHoldOnly), data_.scopeHeld()};
         keys.keys[3] = decoderDetail_ ? ui::SoftKey{TextId::Back, TextId::MsgTable, true} : ui::SoftKey{TextId::Off, TextId::AnalyzeDecoder, true};
     }
+#endif
     if (!remote_ && !state_.settingsOpen) meterSoftKeys(keys); // DMM Measurement's first page: F1 Log, F2 Digits.
     if (!remote_ && !state_.settingsOpen) scopeSoftKeys(keys); // Channel, Trigger, Analyze: F1 Measure, F2 Probe, Level 50%, Cursors.
     if (!remote_ && !state_.settingsOpen && (atScopeMenuRoot() || atMeterMenuRoot())) keys.keys[2] = {TextId::SettingsPath, "", true}; // F3 Settings.
@@ -152,18 +176,22 @@ ui::SoftKeys ApplicationController::imageSoftKeys() const {
     keys.keys[3] = {TextId::Back, "", true};
     return keys;
 }
+#if !defined(OPENOSC_LITE)
 void ApplicationController::meterHoldWord(char *output, size_t capacity) const {
     const auto &meter = data_.meter();
     if (meter.held()) { if (capacity) output[0] = 0; return; } // The manual or the DMM's own HOLD: "HOLD".
     meter.holdCycle().indicator(data_.nowUs(), output, capacity);
 }
+#endif
 // While the display waits on DMA2D (RenderIdle, no LVGL): the newest frame not yet shown, looked
 // at without being taken, has its columns reduced into the ColumnCache the projection then uses.
 void ApplicationController::prepareColumns() {
     if (!rendering_ || state_.mode != MeasurementMode::Oscilloscope || panel_ != Panel::None || state_.settingsOpen || !uiReady_ ||
         data_.scopeHeld() || !view_.traceDrawn()) return;
     const auto &model = view_.waveform().model();
+#if !defined(OPENOSC_LITE)
     if (model.storage().persistence.phosphor() && model.phosphorMask()) return;
+#endif
     if (!ahead_.valid()) {
         if (!data_.acquireScope(ahead_, false)) return;
     }
@@ -187,19 +215,30 @@ void ApplicationController::nominalNotice(uint32_t now) {
 // Bode (#72): the sweep's own service takes its records. Settings and these panels: no readouts, no
 // decoder, no trace meanwhile.
 bool ApplicationController::scopeDataPaused() const {
+#if defined(OPENOSC_LITE)
+    return state_.settingsOpen || panel_ == Panel::Images || panel_ == Panel::Zero ||
+           panel_ == Panel::InterleaveMatch || panel_ == Panel::GainMatch;
+#else
     return state_.settingsOpen || panel_ == Panel::Images || panel_ == Panel::Captures || panel_ == Panel::Sessions || panel_ == Panel::QcFiles ||
            panel_ == Panel::AwgFiles || panel_ == Panel::Zero || panel_ == Panel::InterleaveMatch ||
            panel_ == Panel::GainMatch || panel_ == Panel::Bode;
+#endif
 }
 bool ApplicationController::liveTrace() const {
     if (state_.mode != MeasurementMode::Oscilloscope || panel_ != Panel::None || state_.settingsOpen || !view_.traceDrawn() ||
+#if defined(OPENOSC_LITE)
+        data_.scopeHeld() || data_.scopeRequest().rolling() || autoBusy() || data_.zeroBusy())
+#else
         data_.scopeHeld() || data_.scopeRequest().rolling() || decoder_.settings().enabled || autoBusy() || data_.zeroBusy())
+#endif
         return false;
     const auto &options = view_.waveform().options();
     return options.mode == plot::Mode::Time && !options.graded() && !options.persistenceMs;
 }
 void ApplicationController::displayData(uint32_t now) {
+#if !defined(OPENOSC_LITE)
     if (recorder_) return;
+#endif
     refreshSoftKeys();
     nominalNotice(now);
     const bool rolled = uint32_t(now-fpsAt_) >= 1000; // FPS over each second, whatever is shown.
@@ -224,10 +263,18 @@ void ApplicationController::displayData(uint32_t now) {
     // The DAC stream halves the capture's maximum rate: said once as it starts (output on, PWM to DAC,
     // a Dedicated square below 1 kHz, a startup restore); the Scope's GEN note keeps ", ADC max /2".
     const bool captureHalved = data_.generatorLoadsBus();
+#if defined(OPENOSC_LITE)
+    if (captureHalved && !captureHalvedNoticed_ && uiReady_)
+#else
     if (captureHalved && !captureHalvedNoticed_ && uiReady_ && panel_ != Panel::Bode)
+#endif
         view_.notify(Tooltip::Advisory, tr(TextId::MsgGenOnDacScopeMaxSampleRate), now);
     captureHalvedNoticed_ = captureHalved;
+#if defined(OPENOSC_LITE)
+    if (state_.mode == MeasurementMode::Oscilloscope) {
+#else
     if (state_.mode == MeasurementMode::Oscilloscope && panel_ != Panel::Bode) {
+#endif
         view_.scopeTriggerState(data_.scopeRequest().trigger.mode, data_.scopeWaiting());
         view_.scopeCounters(data_.scopeCounters());
         view_.scopeAutoSetup(autoBusy());
@@ -259,6 +306,7 @@ void ApplicationController::displayData(uint32_t now) {
     if (live) tracePacing_.follow(display_.presented(), display_.refreshOwed(), now);
     const bool early = live && tracePacing_.next(data_.scopeFrameSequence());
     if (uint32_t(now - dataAt_) < interval && !early) {
+#if !defined(OPENOSC_LITE)
         // Without a trace the decoder is a Roll record's only reader. The store copies each Roll snapshot in
         // the background on the same 16 ms cadence and withdraws one nobody read, so a feed tied to the
         // refresh can miss every record (GitHub #549). An idle decoder takes each accepted record at once;
@@ -267,18 +315,27 @@ void ApplicationController::displayData(uint32_t now) {
             decoder_.settings().enabled && data_.scopeRequest().rolling() && !data_.scopeHeld() && !decoder_.running() &&
             data_.scopeFrameSequence() != decoderOffered_)
             feedDecoder();
+#endif
         return;
     }
     if (scopeDataPaused()) {
         readouts_.suspend(data_); // Not serviced while this lasts: no background lease is kept.
         dataAt_ = now;
         if (state_.mode == MeasurementMode::Oscilloscope) {
+#if defined(OPENOSC_LITE)
+            view_.captureStatus(data_.status(), data_.scopeHeld());
+#else
             if (panel_ != Panel::Bode) view_.captureStatus(data_.status(), data_.scopeHeld());
+#endif
         } else if (state_.mode == MeasurementMode::Multimeter) {
             const auto &meter = data_.meter();
+#if defined(OPENOSC_LITE)
+            view_.multimeterStatus(visibleReading(meter.displayed(), meterSelecting()), meter.holding(), meter.status(data_.nowUs(), 2000000), meter.relative().active());
+#else
             char word[sizeof lastMeterHoldWord_];
             meterHoldWord(word, sizeof word);
             view_.multimeterStatus(visibleReading(meter.displayed(), meterSelecting()), meter.holding(), meter.status(data_.nowUs(), 2000000), meter.relative().active(), word);
+#endif
         } else view_.generatorStatus(data_.generator().snapshot());
         return;
     }
@@ -335,13 +392,18 @@ void ApplicationController::displayData(uint32_t now) {
             view_.scopeGenerator(data_.generator().snapshot(), captureHalved);
             // No projection and no readouts without a trace; the decoder still takes the record.
             readouts_.suspend(data_); dataAt_=now;
+#if !defined(OPENOSC_LITE)
             if (!pluginStream() && decoder_.settings().enabled) feedDecoder();
-            else if (panel_ == Panel::Companion && (inactiveWirelessPage() || data_.frameHosts().demanding(now))) {
+            else
+#endif
+            if (panel_ == Panel::Companion && (inactiveWirelessPage() || data_.frameHosts().demanding(now))) {
                 // The menu has no display reader. A single-slot capture can reuse the arena once the
                 // host has taken its record, passed over it with RUN, or stopped asking for it.
                 data_.skipScopeDisplayFrame();
             } else if (pluginRecordDone()) data_.skipScopeDisplayFrame(); // As the panel above: the next one, please.
+#if !defined(OPENOSC_LITE)
             showDecoder(now);
+#endif
             if (view_.overlayActive()) { // Its status pill stays on show: RUN or HOLD changed from the menu (#757).
                 view_.captureStatus(data_.status(), data_.scopeHeld());
                 return;
@@ -361,7 +423,11 @@ void ApplicationController::displayData(uint32_t now) {
         // is projected at once.
         const bool keep = live && tracePacing_.pending() && !dataRefresh_ && !shown.needsFrame() &&
                           lastScopeHold_ == data_.scopeHeld() && lastScopeStatus_ == data_.status();
+#if defined(OPENOSC_LITE)
+        if (!keep && (data_.acquireScope(frame) || (shown.needsFrame() && shown.hasFrame() && data_.acquireShownScope(frame, shown.metadata())))) {
+#else
         if (!keep && (scopeFrame(frame) || (shown.needsFrame() && shown.hasFrame() && data_.acquireShownScope(frame, shown.metadata())))) {
+#endif
             const auto sequence = frame.view().metadata().sequence;
             if (dataRefresh_ || lastScopeSequence_ != sequence || lastScopeHold_ != data_.scopeHeld() ||
                 lastScopeStatus_ != data_.status() || view_.waveform().needsFrame()) {
@@ -390,7 +456,9 @@ void ApplicationController::displayData(uint32_t now) {
         }
         // The delay and zoom factor depend on the record actually displayed, including the first frame.
         view_.scopeGenerator(data_.generator().snapshot(), captureHalved);
+#if !defined(OPENOSC_LITE)
         showDecoder(now); // After the trace took its record: the annotations and the table are of it.
+#endif
 #if OPENOSC_PLUGINS
         // As are a plugin's curve, marks and numbers. An open list that names it follows its start and stop.
         if (PluginDisplay::instance().scope(view_, data_.scopeHeld(), now) && (panel_ == Panel::Measurements || panel_ == Panel::Display))
@@ -402,17 +470,29 @@ void ApplicationController::displayData(uint32_t now) {
         dataAt_ = now;
         const auto &meter = data_.meter();
         const auto status = meter.status(data_.nowUs(), 2000000);
+#if !defined(OPENOSC_LITE)
         // The hold mode's word on the pill: its change is the capture's confirmation (WAIT -> HOLD,
         // A-WAIT -> A-HOLD, a new reading under A-HOLD), nothing over the reading or the keys, no
         // sound; a countdown second redraws only the pill.
         char word[sizeof lastMeterHoldWord_];
         meterHoldWord(word, sizeof word);
+#endif
         const auto selecting = meterSelecting(); // Its sign over an empty reading.
         const auto &reading = visibleReading(meter.displayed(), selecting);
         const auto &gauge = visibleReading(meter.gaugeReading(), selecting);
+#if !defined(OPENOSC_LITE)
         const double charge = meter.charge().coulombs(); // The charge remains live when the main digits are held.
+#endif
         // The voltage on the probes now, whatever the digits hold (a HOLD, a selection under way).
         const bool warning = meterWarning_.update(prefs_.meter.voltageWarning, meter.latest());
+#if defined(OPENOSC_LITE)
+        if (dataRefresh_ || lastMeterSequence_ != reading.sequence || lastMeterGaugeSequence_ != gauge.sequence ||
+            lastMeterSelecting_ != selecting || lastMeterHold_ != meter.holding() || lastMeterStatus_ != status || lastMeterWarning_ != warning) {
+            const auto &settings = prefs_.meter;
+            const ui::MeterContext context{&meter.statistics(), &meter.relative(), settings.display, bool(settings.statistics),
+                                           settings.shownFace(), settings.shownPalette(), bool(settings.bar), selecting,
+                                           settings.barUnit, settings.largeReading, warning, settings.voltageWarningColor};
+#else
         const bool currentLoop = meter.currentLoop();
         if (dataRefresh_ || lastMeterSequence_ != reading.sequence || lastMeterGaugeSequence_ != gauge.sequence || lastMeterSelecting_ != selecting ||
             lastMeterHold_ != meter.holding() || lastMeterStatus_ != status || lastMeterCharge_ != charge || lastMeterWarning_ != warning ||
@@ -435,32 +515,45 @@ void ApplicationController::displayData(uint32_t now) {
                     context.qcLabel = qcVerdict_ == dmm::QcVerdict::Pass ? "OK" : tr(reading.primary.si < low ? TextId::LevelLow : TextId::LevelHigh);
             }
             if (qc_.enabled) { qcPrepare(reading); context.qcLimits = qcLimits_; context.qcCounts = qcCounts_; context.qcTag = qcTag_; }
+#endif
 #if OPENOSC_PLUGINS
             pluginReading(context);
             PluginDisplay::instance().meter(context, meter.holding() || status == DataStatus::Ok);
 #endif
             view_.multimeter(reading, meter.holding(), status, context);
+#if !defined(OPENOSC_LITE)
             lastQcVerdict_ = qcVerdict_; lastQcChecks_ = qcPasses_ + qcFails_;
+#endif
             lastMeterSelecting_ = selecting;
             lastMeterSequence_ = reading.sequence;
             lastMeterGaugeSequence_ = gauge.sequence;
             lastMeterStatus_ = status;
             lastMeterHold_ = meter.holding();
+#if !defined(OPENOSC_LITE)
             lastMeterCharge_ = charge;
+#endif
             lastMeterWarning_ = warning;
+#if defined(OPENOSC_LITE)
+        }
+#else
             lastMeterCurrentLoop_ = currentLoop;
         } else if (std::strcmp(word, lastMeterHoldWord_))
             view_.multimeterStatus(reading, meter.holding(), status, meter.relative().matches(reading), word);
         std::snprintf(lastMeterHoldWord_, sizeof lastMeterHoldWord_, "%s", word);
         showTemperatureLine(reading, status);
+#endif
     } else {
         dataAt_ = now;
         const auto output = data_.generator().snapshot();
+#if defined(OPENOSC_LITE)
+        if (dataRefresh_ || output.enabled != lastGenerator_.enabled ||
+#else
         // A running sweep moves the frequency shown (its plan's actualHz, refreshed about every 100 ms).
         const bool sweeping = output.enabled && output.requested.program.sweeping() &&
             (output.applied.actualHz.numerator != lastGenerator_.applied.actualHz.numerator ||
              output.applied.actualHz.denominator != lastGenerator_.applied.actualHz.denominator);
         if (dataRefresh_ || sweeping || output.enabled != lastGenerator_.enabled ||
+#endif
             output.status != lastGenerator_.status) {
             view_.generator(output);
             lastGenerator_ = output;

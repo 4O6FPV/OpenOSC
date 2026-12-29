@@ -1,6 +1,8 @@
 #pragma once
 #include "openosc/measurement/dmm/function.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/measurement/dmm/temperature_axis.hpp"
+#endif
 #include "openosc/ui/screens/instrument_screen.hpp"
 #include "openosc/ui/screens/meter_context.hpp"
 #include "openosc/ui/components/meter_style.hpp"
@@ -83,17 +85,25 @@ private:
     int signBaseline() const;
     void centre(); // Digital: the digits (and the AC frequency) centred under the sign row.
     void meta(); // Digital: the meta group left of the unit above the digits (or at the edge), the jacks clear of it.
+#if defined(OPENOSC_LITE)
+    void cards(dmm::Function function, bool beeper, bool currentInput, unsigned focus, const char *unit);
+#else
     void cards(dmm::Function function, bool beeper, bool currentInput, unsigned focus, const char *unit, MeterF4 f4 = {});
+#endif
     unsigned face_ = 0, palette_ = 0;
     MeterAppearance appearance_;
     MeterLook look_; // In force on the body.
     bool analog_ = false, held_ = false, styled_ = false;
     bool statistics_ = true; // The measurements block has its statistics' rows (or the trend).
+#if defined(OPENOSC_LITE)
+    bool bar_ = true, largeReading_ = true;
+#else
     bool recording_ = false;
     bool bar_ = true, largeReading_ = true, trend_ = false, browsing_ = false, currentLoop_ = false;
     bool qcBand_ = false; // QC check's verdict band: the layout keeps it room (the bar's place) with the bar off too.
     dmm::CurrentLoopSettings loopSettings_; // The bar's and dial's span with currentLoop_ (GitHub #276).
     dmm::TemperatureAxis temperatureAxis_;
+#endif
     DataStatus shownState_ = DataStatus::NoData; // Of the reading shown (its row is placed again on a layout).
     bool standalone_ = false; // Centred without a unit (OL, or OPEN in scaled-primary 4-20 mA mode).
     lv_area_t readingBox_{}; // The reading row's box (MeterReading::showRow): the theme's, in its block.
@@ -101,7 +111,9 @@ private:
     int readingBottom_ = 0, readingY_ = 0, unitY_ = 0, readingBaseline_ = 0; // centre(): the block's end, showRow's places.
     bool unitMoves_ = false; // The unit beside the digits (or none), not in the sign row.
     int signY_ = 0, holdY_ = 0; // holdY_: analog, HOLD's label's top (screen y). // Digital: the sign row's top (screen y): the sign, the jacks, the meta group, the large unit.
+#if !defined(OPENOSC_LITE)
     char mark_ = 0; // The reading's mark on a face with an indicator tube (MeterReading::show).
+#endif
     int digits_ = ScreenLayout::Digits; // Digital: the size the reading block holds (ScreenLayout::digitsFor).
     DigitalArrangement digital_;
     AnalogArrangement analogOrder_;

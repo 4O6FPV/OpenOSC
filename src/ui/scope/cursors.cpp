@@ -21,6 +21,7 @@ CursorReadout Model::cursors() const {
     if (!valid_ || options_.mode == Mode::XY || options_.mode == Mode::Waterfall || options_.mode == Mode::Eye)
         return out;
     const auto &cursor = options_.cursors;
+#if !defined(OPENOSC_LITE)
     if (options_.mode==Mode::Spectrum) {
         if (cursor.time && spectrum().valid) {
             out.lineA=spectrumFrequency(cursor.xA);
@@ -50,6 +51,7 @@ CursorReadout Model::cursors() const {
         }
         return out;
     }
+#endif
     if (cursor.time && (options_.mode == Mode::Time || options_.mode == Mode::SpectrumOverlay)) {
         const double start = double(viewport_.startQ16 - storage_.drawn.zeroQ16), span = double(viewport_.spanQ16);
         const double second = 1000 * 65536 * metadata_.samplesPerSecond.value();

@@ -1874,7 +1874,7 @@
         "controls_cursor_b_level": "Cursor b level",
         "controls_math_coupling": "MATH coupling",
         "controls_capture_reference": "Capture CH{channel} reference",
-        "controls_clear": "Clear history and reference",
+        "controls_clear": {"full": "Clear history and reference", "lite": "Clear history"},
         "controls_samples": "Samples",
         "controls_interpolation": "Interpolation",
         "controls_fft_source": "FFT source",

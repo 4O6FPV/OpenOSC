@@ -10,6 +10,7 @@ public:
     enum class Row : uint8_t { Shape, Duty, Level, Amplitude, Offset, MinimumCode, MaximumCode, Preset, Frequency, Drive, Layout, File,
                                Program, Sweep, Burst, SweepStart, SweepStop, SweepTime, Direction, BurstCycles, BurstIdle, FullScale };
     enum class Page : uint8_t { Wave, Parameters, Program };
+#if !defined(OPENOSC_LITE)
     // The loaded Arbitrary waveform as the panel shows it (generator::Snapshot) and the file it came
     // from (empty: none, or not a file).
     struct Arbitrary {
@@ -18,6 +19,7 @@ public:
         uint32_t revision = 0;
         const char *file = "";
     };
+#endif
     // ZT703S presets: main OUTPUT's frequencies, then its reference (TIM13 1 kHz square, 50 %).
     static constexpr uint32_t Presets[] = {10, 50, 100, 500, 1000, 2000, 5000};
     static constexpr unsigned PresetCount = sizeof Presets / sizeof *Presets, Reference = PresetCount;
@@ -26,17 +28,25 @@ public:
     void begin(const generator::Settings &settings, Page page, uint32_t timerHz = 0) {
         draft_ = {settings, false, false}; page_ = page; timerHz_ = timerHz;
     }
+#if !defined(OPENOSC_LITE)
     void arbitrary(const Arbitrary &loaded) { arbitrary_ = loaded; }
     const uint16_t *previewSamples(unsigned &points, uint32_t &revision) const override {
         points = arbitrary_.points; revision = arbitrary_.revision; return arbitrary_.samples;
     }
+#endif
     const generator::Settings &settings() const { return draft_.settings; }
     Page page() const { return page_; }
+#if !defined(OPENOSC_LITE)
     bool pairedHeader() const override { return page_ == Page::Program; }
+#endif
     bool wave() const { return page_ == Page::Wave; }
+#if defined(OPENOSC_LITE)
+    const char *title() const override { return tr(wave() ? TextId::WaveformTitle : TextId::ParametersTitle); }
+#else
     const char *title() const override {
         return tr(page_ == Page::Wave ? TextId::WaveformTitle : pairedHeader() ? TextId::GeneratorProgram : TextId::ParametersTitle);
     }
+#endif
     int softKey() const override { return wave() ? 0 : 2; } // F1 Wave, F3 Params.
     const generator::Settings *preview() const override { return &draft_.settings; }
     void previewChoice(unsigned row, unsigned option, generator::Settings &picture) const override;
@@ -73,6 +83,8 @@ private:
     Draft draft_, checkpoint_;
     Page page_ = Page::Wave;
     uint32_t timerHz_ = 0;
+#if !defined(OPENOSC_LITE)
     Arbitrary arbitrary_;
+#endif
 };
 } // namespace openosc::ui

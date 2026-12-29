@@ -84,16 +84,22 @@ bool WaveformWidget::configure(const plot::Options &options) {
         lv_obj_invalidate(object_);
     return true;
 }
+#if !defined(OPENOSC_LITE)
 void WaveformWidget::filters(const plot::ChannelFilters &filters) {
     if (model_.filters(filters) && object_) lv_obj_invalidate(object_);
 }
+#endif
 void WaveformWidget::clear() {
     model_.clear();
     if (object_)
         lv_obj_invalidate(object_);
 }
 void WaveformWidget::held(bool value) {
+#if defined(OPENOSC_LITE)
+    model_.hold(value);
+#else
     model_.hold(value, lv_tick_get());
+#endif
     if (value && !held_) {
         frozenAt_ = lv_tick_get();
         if (model_.agePersistence(frozenAt_) && object_) lv_obj_invalidate(object_);
@@ -190,11 +196,13 @@ void WaveformWidget::counter(const char *text, uint32_t color) {
     // Math and eye labels move with the counter, including on a held trace.
     if (wasVisible != bool(*text) && textsBelowCounter(options())) lv_obj_invalidate(object_);
 }
+#if !defined(OPENOSC_LITE)
 bool WaveformWidget::followSensitivity(const scope::FrameMetadata &next) {
     if (!model_.followSensitivity(next)) return false;
     if (object_) lv_obj_invalidate(object_);
     return true;
 }
+#endif
 bool WaveformWidget::previewWindow() {
     if (!model_.previewWindow()) return false;
     if (object_) lv_obj_invalidate(object_);
@@ -219,10 +227,15 @@ void WaveformWidget::setFrame(const scope::FrameView &frame) {
     model_.project(frame, plot::PlotFrame::plotWidth(lv_obj_get_width(object_)),
                    plot::PlotFrame::plotHeight(lv_obj_get_height(object_)),
                    held_ ? frozenAt_ : lv_tick_get(), held_ ? nullptr : cache_);
+#if defined(OPENOSC_LITE)
+    if (dirty || model_.needsFrame() || before != model_.statistics().projections) lv_obj_invalidate(object_);
+#else
     const auto rows = model_.takeWaterfallRows();
     if (dirty || model_.needsFrame() || before != model_.statistics().projections)
         if (dirty || !invalidateRows(rows)) lv_obj_invalidate(object_);
+#endif
 }
+#if !defined(OPENOSC_LITE)
 bool WaveformWidget::invalidateRows(const plot::WaterfallHistory::Change &change) {
     if (change.whole || !change.rows) return false;
     const unsigned height = model_.waterfall().height();
@@ -239,6 +252,7 @@ bool WaveformWidget::invalidateRows(const plot::WaterfallHistory::Change &change
     }
     return true;
 }
+#endif
 void WaveformWidget::service(uint32_t now) {
     if (pulsing_) { // Its beats: one margin repaint each, none once it ends.
         const uint32_t elapsed = now - pulseAt_;
@@ -247,14 +261,19 @@ void WaveformWidget::service(uint32_t now) {
     }
     const auto &options = model_.options();
     const bool finiteTrail = options.persistenceMs && options.persistenceMs != plot::InfinitePersistence;
+#if defined(OPENOSC_LITE)
+    if (!object_ || held_ || !finiteTrail || !model_.hasFrame())
+#else
     const bool fadingEye = options.mode == plot::Mode::Eye && options.eye().history; // Its own half-life (EyeOptions::history).
     if (!object_ || held_ || (!finiteTrail && !options.hasDensityDuration() && !fadingEye) || !model_.hasFrame())
+#endif
         return;
     if (uint32_t(now - fadeAt_) < 50)
         return;
     fadeAt_ = now;
     if (model_.agePersistence(now) && lv_obj_is_visible(object_)) lv_obj_invalidate(object_);
 }
+#if !defined(OPENOSC_LITE)
 bool WaveformWidget::captureReference(unsigned channel) {
     if (!model_.captureReference(channel))
         return false;
@@ -267,6 +286,7 @@ void WaveformWidget::clearReference() {
     if (object_)
         lv_obj_invalidate(object_);
 }
+#endif
 void WaveformWidget::clearHistory() {
     model_.clearHistory();
     if (object_)

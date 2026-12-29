@@ -55,10 +55,15 @@ public:
     const OutputPlan &plan() const { return plan_; }
     // `timerHz`: the APB1 timer clock TIM6 runs at, which the DAC limits follow (DacCapabilities). Read
     // at the boundaries (configure, enable, retime, the reference's start), not by each snapshot.
+#if defined(OPENOSC_LITE)
+    Snapshot snapshot() const { return {settings_, plan_, status_, enabled_, timerHz_, faults_, fault_}; }
+#else
     Snapshot snapshot() const {
         return {settings_, plan_, status_, enabled_, timerHz_, faults_, fault_, banks_.points(), banks_.source(), banks_.revision(), banks_.samples()};
     }
+#endif
     uint32_t timerHz() const { return timerHz_; }
+#if !defined(OPENOSC_LITE)
     // The Arbitrary waveform (GitHub #175, docs/AWG.md). One owner at a time stages a new waveform
     // (beginArbitrary, putArbitrary) in a bank nothing plays from; commitArbitrary makes it the loaded
     // one and, while Arbitrary plays, plays it at once (a start that fails brings the previous waveform
@@ -74,13 +79,18 @@ public:
     void abortArbitrary(const void *owner) { banks_.abort(owner); }
     bool holdsArbitrary(const void *owner) const { return banks_.holds(owner); }
     const uint16_t *arbitrarySamples() const { return banks_.samples(); } // points() codes; null: none.
+#endif
 
 private:
+#if !defined(OPENOSC_LITE)
     void stepSweep();
     uint32_t sweepLast_ = 0, sweepElapsed_ = 0, sweepShown_ = 0;
+#endif
     bool readClock();
     bool replan(const Settings &settings); // configure() without its same-settings shortcut.
+#if !defined(OPENOSC_LITE)
     unsigned playing() const { return enabled_ && !plan_.pwm ? activeBank_ : ArbitraryBanks::None; }
+#endif
     bool apply();
     bool halt();
     void releaseStopped();
@@ -93,7 +103,9 @@ private:
     Settings settings_;
     OutputPlan plan_;
     unsigned activeBank_ = 0;
+#if !defined(OPENOSC_LITE)
     ArbitraryBanks banks_;
+#endif
     bool configured_ = false, enabled_ = false;
     PeripheralLease referenceLease_; // The jack alone, while the reference drives it or it is held low.
     bool referenceOn_ = false, parked_ = false;

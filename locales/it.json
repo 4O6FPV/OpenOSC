@@ -1438,7 +1438,7 @@
         "controls_cursor_b_level": "Livello cursore b",
         "controls_math_coupling": "Accoppiamento MATH",
         "controls_capture_reference": "Acquisisci riferimento CH{channel}",
-        "controls_clear": "Cancella storico e riferimento",
+        "controls_clear": {"full": "Cancella storico e riferimento", "lite": "Cancella storico"},
         "controls_samples": "Campioni",
         "controls_interpolation": "Interpolazione",
         "controls_fft_source": "Sorgente FFT",

@@ -37,7 +37,9 @@ int main() {
     BatteryMonitor battery;
     battery.initialize(); // Also configures the shared ADC12 clock.
     McuTemperature mcuTemperature;
+#if !defined(OPENOSC_LITE)
     const auto startupTemperature = mcuTemperature.captureStartup();
+#endif
     LvglDisplay display;
     const bool bootDisplayReady = display.showBootSplash(bootFrame);
     boot_diagnostics.factoryCrc = Crc32::compute(reinterpret_cast<const void*>(layout::FactoryBase), layout::FactoryBytes);
@@ -91,7 +93,9 @@ int main() {
     // and capture buffers are separate), so it lives in DTCM and AXI keeps room for the arena.
     alignas(DataAccess) static uint8_t dataStorage[sizeof(DataAccess)];
     DataAccess& data = *new (dataStorage) DataAccess(fs);
+#if !defined(OPENOSC_LITE)
     data.meter().startupJunction(startupTemperature);
+#endif
     ApplicationController controller(display, nor, fs, preferences, themes, screenshots, data, battery, mcuTemperature);
     controller.bootGuard(guard, start);
     controller.run();

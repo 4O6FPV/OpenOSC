@@ -26,6 +26,7 @@ void ApplicationView::restoreMenuOrder() {
     lv_obj_move_to_index(menu_, previewMenuIndex_);
     previewMenuIndex_ = -1;
 }
+#if !defined(OPENOSC_LITE)
 void ApplicationView::sessions(const ui::ImageList &list, const char *title) {
     if (title) menuFrame(title);
     else menuFrame(TextId::SessionsTitle);
@@ -54,4 +55,5 @@ void ApplicationView::sessionsClosed() {
     sessionTrendLive_ = false;
     sessionTrend_ = nullptr;
 }
+#endif
 } // namespace openosc

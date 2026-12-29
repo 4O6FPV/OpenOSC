@@ -22,6 +22,10 @@ void ApplicationController::dismissDisabledAdjustment() {
                                             const char *suffix, unsigned channel) {
     char number[32];
     char text[40];
+#if defined(OPENOSC_LITE)
+    if (!plot::Format::adjustment(value, unit, number, sizeof number)) return false;
+    std::snprintf(text, sizeof text, "%s%s", number, suffix);
+#else
     if (!std::strcmp(unit, "dBFS") || !std::strcmp(unit, "dBV") || !std::strcmp(unit, "dBu")) {
         if (!Decimal::fixed(value, 2, number, sizeof number)) return false;
         std::snprintf(text, sizeof text, "%s %s", number, unit);
@@ -29,6 +33,7 @@ void ApplicationController::dismissDisabledAdjustment() {
         if (!plot::Format::adjustment(value, unit, number, sizeof number)) return false;
         std::snprintf(text, sizeof text, "%s%s", number, suffix);
     }
+#endif
     return channel < 2 ? scopeChannelAdjustment(channel, title, text, now) : view_.showAdjustment(title, text, now);
 }
 
@@ -133,18 +138,30 @@ void ApplicationController::dismissDisabledAdjustment() {
     const auto &model = view_.waveform().model();
     const auto &options = model.options();
     if (!model.hasFrame() || line == plot::CursorLine::None) return;
+#if defined(OPENOSC_LITE)
+    const char *title = plot::CursorControl::lineName(line, false);
+#else
     const bool spectrum = options.mode == plot::Mode::Spectrum;
     if (spectrum && !model.spectrumCurrent()) return;
     const char *title = plot::CursorControl::lineName(line, spectrum);
+#endif
     const auto readout = model.cursors();
     if (line == plot::CursorLine::TimeA || line == plot::CursorLine::TimeB) {
         const double value = line == plot::CursorLine::TimeA ? readout.lineA : readout.lineB;
+#if defined(OPENOSC_LITE)
+        if (readout.timeValid) scopeAdjustment(title, value, "s", now);
+#else
         if (readout.timeValid || readout.frequencyValid) scopeAdjustment(title, value, readout.frequencyValid ? "Hz" : "s", now);
+#endif
         return;
     }
     const double value = line == plot::CursorLine::LevelA ? readout.levelA : readout.levelB;
+#if defined(OPENOSC_LITE)
+    if (readout.codesValid) scopeAdjustment(title, value, readout.levelUnit, now, "", options.cursors.channel);
+#else
     if (readout.decibelsValid) scopeAdjustment(title, value, readout.levelUnit, now);
     else if (readout.codesValid)
         scopeAdjustment(title, value, readout.levelUnit, now, "", spectrum ? options.spectrum.channel : options.cursors.channel);
+#endif
 }
 } // namespace openosc

@@ -1668,6 +1668,7 @@
         "controls_math_coupling": "Звʼязок MATH",
         "controls_capture_reference": "Зафіксувати еталон CH{channel}",
         "controls_clear": {
+            "lite": "Очистити історію",
             "full": "Очистити історію та еталон",
             "short": "Очистити історію"
         },

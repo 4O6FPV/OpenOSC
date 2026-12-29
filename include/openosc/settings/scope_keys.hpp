@@ -50,7 +50,11 @@ struct ScopeKeys {
     static constexpr unsigned shortcutIndex(Shortcut s, bool interleave = InterleaveControl) { // An available one.
         return unsigned(s) - (!interleave && s > Shortcut::Interleave ? 1U : 0U);
     }
+#if defined(OPENOSC_LITE)
+    static constexpr Shortcut destination(unsigned key) { return Defaults[key]; } // Fixed.
+#else
     Shortcut destination(unsigned key) const { return available(holds[key]) ? holds[key] : Defaults[key]; }
+#endif
     bool valid() const {
         for (const auto shortcut : holds) if (!available(shortcut)) return false;
         return automatic < Auto::Count;

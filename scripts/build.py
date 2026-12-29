@@ -86,6 +86,9 @@ env.BuildSources(env.subst("$BUILD_DIR/vendor/fatfs"), str(root / "vendor/fatfs"
                  src_filter=["+<ff.c>", "+<ffunicode.c>"])
 
 if image_kind == "application":
+    lite = env.GetProjectOption("custom_openosc_lite", "no") == "yes"
+    if lite:
+        env.Append(CPPDEFINES=[("OPENOSC_LITE", 1), ("OPENOSC_PLUGINS", 0)])
     import cmsis_dsp  # noqa: E402
     import arabic_script  # noqa: E402
     import font_pack  # noqa: E402
@@ -94,7 +97,7 @@ if image_kind == "application":
     fonts = generated / "fonts"
     catalog = generated / "i18n"
     try:
-        locales = i18n.build_locales(os.environ)
+        locales = i18n.build_locales(os.environ, lite=lite)
         if gd32:
             # The replacement MCU uses 400 MHz for USB/fallback and 600 MHz for the guarded profile.
             for locale in locales:
@@ -124,17 +127,19 @@ if image_kind == "application":
     env.Append(CPPPATH=[str(fonts), str(root / "vendor/lvgl")]) # lvgl.h for these files as for the project's.
     env.BuildSources(env.subst("$BUILD_DIR/generated_fonts"), str(fonts), src_filter=["+<*.c>"])
     env.Append(CPPPATH=[str(cmsis_dsp.INCLUDE)], CPPDEFINES=cmsis_dsp.DEFINES)
-    dsp_root = root / "vendor/cmsis_dsp/Source"
-    env.BuildSources(env.subst("$BUILD_DIR/vendor/cmsis_dsp"), str(dsp_root),
-                     src_filter=["-<*>"] + [f"+<{p.relative_to(dsp_root).as_posix()}>" for p in cmsis_dsp.SOURCES])
+    if not lite:
+        dsp_root = root / "vendor/cmsis_dsp/Source"
+        env.BuildSources(env.subst("$BUILD_DIR/vendor/cmsis_dsp"), str(dsp_root),
+                         src_filter=["-<*>"] + [f"+<{p.relative_to(dsp_root).as_posix()}>" for p in cmsis_dsp.SOURCES])
     zlib_root = root / "vendor/zlib/src"
     env.Append(CPPPATH=[str(zlib_root)], CPPDEFINES=["Z_SOLO", "NO_GZIP"])
     env.BuildSources(env.subst("$BUILD_DIR/vendor/zlib"), str(zlib_root))
-    import plugin_runtime  # noqa: E402
-    try:
-        plugin_runtime.add(env, env.subst("$PROJECT_WORKSPACE_DIR"))
-    except plugin_runtime.EngineError as error:
-        sys.exit(f"Plugins: {error}")
+    if not lite:
+        import plugin_runtime  # noqa: E402
+        try:
+            plugin_runtime.add(env, env.subst("$PROJECT_WORKSPACE_DIR"))
+        except plugin_runtime.EngineError as error:
+            sys.exit(f"Plugins: {error}")
     env.BoardConfig().update("upload.maximum_size", board.max_payload)
     env.Append(LINKFLAGS=[f"-Wl,--defsym=__openosc_flash_end=0x{board.flash_end:08X}"])
     env.Append(LIBS=["m"])
@@ -148,7 +153,8 @@ if image_kind == "application":
         spec.loader.exec_module(module)
         image = Path(str(target[0]))
         vector_table.check(image.with_suffix(".elf"), image)
-        output = image.with_name(module.image_name(board))
+        name = f"OpenOSC-Firmware-LITE-{board.name}.OSC" if lite else module.image_name(board)
+        output = image.with_name(name)
         marked = module.add_trailer(image.read_bytes(), board)
         image.write_bytes(marked)
         pack = (fonts / "font_pack.bin").read_bytes() # The pack this image was compiled against.

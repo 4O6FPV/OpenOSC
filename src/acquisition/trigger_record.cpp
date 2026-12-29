@@ -107,7 +107,11 @@ FrameView TriggerRecord::select(const FrameView &ring, const TriggerSettings &se
         // Auto rearms after a rejected comparator event. Video also waits its full budget when a
         // window has no sync at all, since the usual comparator timeout can be shorter than a field.
         if (automatic) {
+#if defined(OPENOSC_LITE)
+            if (!untriggered && comparatorEvent) return {};
+#else
             if (!untriggered && (comparatorEvent || settings.type == TriggerType::Video)) return {};
+#endif
             return ring.slice(samples - count, count).withTrigger(false, 0).withPretrigger(pre);
         }
         if (!forced && (videoSearch || !windows[1].found)) return {};

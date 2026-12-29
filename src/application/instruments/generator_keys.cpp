@@ -7,6 +7,12 @@
 #include <algorithm>
 
 namespace openosc {
+#if defined(OPENOSC_LITE)
+// The boot's restore of the last output (awg_restore.cpp also reloads the AWG table in FULL).
+bool ApplicationController::restoreStartupOutput(const PreferencesResult &applied) {
+    return GeneratorStartup::restores(prefs_, applied.generator) && requestGeneratorOutput(true, 0);
+}
+#endif
 void ApplicationController::generatorKeys(uint32_t keys, uint32_t now) {
     using Caps = generator::Capabilities;
     auto &output = data_.generator();

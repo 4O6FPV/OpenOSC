@@ -4,7 +4,9 @@
 #include "openosc/measurement/dmm/display_prefix.hpp"
 #include "openosc/measurement/dmm/resolution.hpp"
 #include "openosc/ui/components/meter_bar.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/ui/components/meter_qc_banner.hpp"
+#endif
 
 namespace openosc::ui {
 // The range mode (AUTO/MANUAL), the range and the secondary reading: one group at the right of the
@@ -46,9 +48,13 @@ public:
     // Names, the three values, the range/secondary texts, the separator and the bar's base (MeterLook).
     void palette(const MeterLook &look);
     // The analog dial shows the magnitude: no bar.
+#if defined(OPENOSC_LITE)
+    void bar(bool shown) { bar_.visible(shown); }
+#else
     void bar(bool shown) { barShown_ = shown; bar_.visible(shown && !qc_.active()); }
     // The QC check's verdict band takes the bar's place (digital displays); inactive: the bar again.
     void qc(const MeterQcBanner::View &view) { qc_.show(view); bar_.visible(barShown_ && !qc_.active()); }
+#endif
     void barUnit(bool shown) { bar_.unit(shown); } // MeterBar::unit.
     // The analog layout: the reference, range mode and secondary reading on one 14 px meta row at
     // `metaY` (right of the function sign, CompactMetaX on), MIN/MAX/AVG on their row at `statsY`
@@ -65,6 +71,14 @@ public:
     // The bar's rows from BarTop; without statistics from the block's top (the screen spaces the blocks).
     // The block: ScreenLayout::DigitalMeasurements rows (the reading block above holds the AC frequency's row).
     static constexpr int BarTop = 45, BarTopAlone = 0, Height = 79;
+#if defined(OPENOSC_LITE)
+    // `primaryUnit`: the unit shown beside the main digits (MeterText::unit's form; null or empty: none shown).
+    void update(const dmm::Result &result, const dmm::Statistics *statistics, uint32_t accent, double reference = 0,
+                bool relative = false, bool peerRelative = false, const char *primaryUnit = nullptr);
+    void bar(const dmm::Result &result, DataStatus status, uint32_t accent, const dmm::RelativeReading *relative = nullptr) {
+        bar_.update(result, status, accent, relative);
+    }
+#else
     // `charge`: the ampere-hour counter's text for the secondary slot when the reading has no secondary
     // value of its own (DC current; null or empty: none). `primaryUnit`: the unit shown beside the
     // main digits (MeterText::unit's form; null or empty: none shown). `dbmOhms`: the resistance
@@ -78,12 +92,15 @@ public:
              const dmm::CurrentLoopSettings *currentLoop = nullptr) {
         bar_.update(result, status, accent, relative, axis, currentLoop);
     }
+#endif
     // MIN, MAX, AVG (tests).
     lv_obj_t *statistic(unsigned column) const { return values_[column]; }
     lv_obj_t *statisticName(unsigned column) const { return names_[column]; }
     lv_obj_t *rangeMode() const { return range_; } // AUTO / MANUAL (tests).
     lv_obj_t *secondary() const { return secondary_; } // The secondary reading, the AC frequency (tests).
+#if !defined(OPENOSC_LITE)
     lv_obj_t *dbm() const { return dbm_; }
+#endif
     lv_obj_t *reference() const { return reference_; } // The range ("6.6 V", "Temperature") (tests).
     lv_obj_t *relativeReference() const { return relative_; } // "REL ref 1.234 V", empty without REL (tests).
     const MeterBar &barGraph() const { return bar_; } // Its numbers (tests).
@@ -104,11 +121,17 @@ private:
     int metaY_ = 0, statsY_ = 0, originX_ = 0, rowY_ = 0, rowHeight_ = MetaHeight, rowBaseline_ = 0, rowRight_ = Width, metaLeft_ = Width;
     int secondaryLeft_ = 0, secondaryRight_ = Width, secondaryY_ = 0;
     bool secondaryCentred_ = false;
+#if defined(OPENOSC_LITE)
+    lv_obj_t *root_ = nullptr, *range_ = nullptr, *secondary_ = nullptr;
+#else
     lv_obj_t *root_ = nullptr, *range_ = nullptr, *secondary_ = nullptr, *dbm_ = nullptr;
+#endif
     lv_obj_t *names_[Columns] = {}, *values_[Columns] = {};
     MeterBar bar_;
+#if !defined(OPENOSC_LITE)
     MeterQcBanner qc_;
     bool barShown_ = true;
+#endif
     lv_obj_t *reference_ = nullptr, *relative_ = nullptr;
     dmm::Resolution resolution_; // Of the last valid reading: an overload keeps the period's format.
     dmm::DisplayPrefix prefix_; // The same reading's (invalid: not a resistance or capacitance).

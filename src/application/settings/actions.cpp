@@ -17,16 +17,24 @@ namespace openosc {
 void ApplicationController::reloadPreferences(uint32_t now) {
     leaveConfirmation(now);
     const bool discarded = saves_.settingsPending() || saves_.themePending();
+#if defined(OPENOSC_LITE)
+    if (!preferences_.load()) {
+#else
     const bool keepAwg = data_.generator().arbitrarySamples() != nullptr;
     if (!preferences_.load(keepAwg)) {
+#endif
         view_.notify(Tooltip::Critical, preferences_.error(), now);
         return;
     }
     saves_.dropTheme();
     prefs_ = preferences_.values();
+#if !defined(OPENOSC_LITE)
     const bool pendingAwg = keepAwg && saves_.settingsPending();
+#endif
     saves_.dropSettings();
+#if !defined(OPENOSC_LITE)
     if (pendingAwg) changed(now); // Include the still-loaded table's source in the next shutdown save.
+#endif
     applyPreferences();
     const auto applied = applyDataPreferences();
     if (prefs_.useBuiltinTheme()) themes_.loadBuiltin();
@@ -98,7 +106,9 @@ void ApplicationController::settingsAction(ui::SettingsAction action, uint32_t n
         confirmOperation(ui::Confirmation(tr(TextId::MsgReloadSettingsTitle), tr(TextId::MsgReload), tr(TextId::MsgReloadSettingsReplaces)),
                          &ApplicationController::reloadPreferences);
         break;
+#if !defined(OPENOSC_LITE)
     case ui::SettingsAction::Themes: openThemes(now); break;
+#endif
     case ui::SettingsAction::Storage:
         fs_.refreshFree();
         settingsInfo_ = {nor_.geometry().jedecId, nor_.geometry().capacity, fs_.freeBytes(),
@@ -111,13 +121,16 @@ void ApplicationController::settingsAction(ui::SettingsAction action, uint32_t n
         confirmOperation(ui::Confirmation(tr(TextId::MsgRestoreSettings),tr(TextId::MsgRestoreAndRestart)),&ApplicationController::restoreSettings);
         break;
     case ui::SettingsAction::Images: openImages(now); break;
+#if !defined(OPENOSC_LITE)
     case ui::SettingsAction::ClearCsvLogs: confirmClearLogs(dmm::LogFileKind::Csv, now); break;
     case ui::SettingsAction::ClearSessions: confirmClearLogs(dmm::LogFileKind::Session, now); break;
+#endif
     case ui::SettingsAction::ClearImages:
         if (shots_.busy()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishScreenshotFirst),now); break; }
         if (!clearNotice(images_, false, now)) break; // Nothing to delete, or the folder unread (said).
         confirmOperation(ui::Confirmation(tr(TextId::MsgClearScreenshots),tr(TextId::MsgDeleteAllScreenshots),confirmationText_),&ApplicationController::clearImages);
         break;
+#if !defined(OPENOSC_LITE)
     case ui::SettingsAction::Captures: openCaptures(now); break;
     case ui::SettingsAction::ClearCaptures:
         if (data_.scopeRecording()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishWaveformSaveFirst),now); break; }
@@ -129,6 +142,7 @@ void ApplicationController::settingsAction(ui::SettingsAction action, uint32_t n
         }
         confirmOperation(ui::Confirmation(tr(TextId::MsgClearWaveforms),tr(TextId::MsgDeleteAllWaveforms),confirmationText_),&ApplicationController::clearCaptures);
         break;
+#endif
     case ui::SettingsAction::UsbRemote:
         if (!prefs_.usbController) view_.notify(Tooltip::Unavailable, tr(TextId::MsgEnableUsbControllerFirst), now); // No link to be remote over.
         else if (usbAutoOff()) view_.notify(Tooltip::Unavailable, tr(TextId::MsgUsbAutoNoComputerFound), now); // No attempt from here.
@@ -140,11 +154,15 @@ void ApplicationController::settingsAction(ui::SettingsAction action, uint32_t n
     case ui::SettingsAction::CalibrateInterleaveMatch: openInterleaveMatch(now); break;
 #endif
     // Display > Appearance and Keys & tips: each instrument's own editor; its Back returns to this row.
+#if !defined(OPENOSC_LITE)
     case ui::SettingsAction::ScopeLayout: openScopeWaveforms(ScopeWaveforms::Layout); break;
     case ui::SettingsAction::ScopeColors: openScopeWaveforms(ScopeWaveforms::Colors); break;
     case ui::SettingsAction::MeterAppearance: openMeterAppearanceFromSettings(); break;
+#endif
     case ui::SettingsAction::MeterFunctionKeys: openMeterFunctionsFromSettings(); break;
+#if !defined(OPENOSC_LITE)
     case ui::SettingsAction::GeneratorLayout: openGeneratorLayout(true); break;
+#endif
     case ui::SettingsAction::Close: leaveSettings(); break;
     default: break;
     }

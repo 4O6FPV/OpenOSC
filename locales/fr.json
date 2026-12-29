@@ -1565,7 +1565,7 @@
         "controls_cursor_b_level": "Niveau curseur b",
         "controls_math_coupling": "Couplage MATH",
         "controls_capture_reference": "Acquérir référence CH{channel}",
-        "controls_clear": "Effacer historique et référence",
+        "controls_clear": {"full": "Effacer historique et référence", "lite": "Effacer historique"},
         "controls_samples": "Échantillons",
         "controls_interpolation": "Interpolation",
         "controls_fft_source": "Source FFT",

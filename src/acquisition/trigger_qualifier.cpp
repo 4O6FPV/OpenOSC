@@ -10,6 +10,9 @@ TriggerQualifier::Limit TriggerQualifier::limit(uint32_t ns, Rational rate) {
     return {product / divisor, product % divisor != 0};
 }
 TriggerQualifier::TriggerQualifier(const TriggerSettings &s, Rational rate)
+#if defined(OPENOSC_LITE)
+    : type_(s.type), condition_(s.condition), rate_(rate) {
+#else
     : type_(s.type), condition_(s.condition), rate_(rate), event_(s.videoEvent) {
     if (s.type == TriggerType::Video) {
         const bool ntsc = s.videoStandard == VideoStandard::Ntsc;
@@ -24,6 +27,7 @@ TriggerQualifier::TriggerQualifier(const TriggerSettings &s, Rational rate)
         else if (n >= 4) { lineField_ = 1; lineHalves_ = 2 * (n - 4); }
         else { lineField_ = 2; lineHalves_ = 2 * (n + 525) - 533; }
     }
+#endif
     const bool window = s.condition == TriggerCondition::Inside || s.condition == TriggerCondition::Outside;
     minimum_ = limit(window ? std::min(s.minimumNs, s.maximumNs) : s.minimumNs, rate);
     maximum_ = limit(window ? std::max(s.minimumNs, s.maximumNs) : s.maximumNs, rate);
@@ -47,6 +51,7 @@ bool TriggerQualifier::qualifies(uint64_t points) const {
     }
     return false;
 }
+#if !defined(OPENOSC_LITE)
 bool TriggerQualifier::videoPulse() {
     if (!resolved_) return false; // The sample rate is too low to tell the pulse widths apart.
     const uint32_t s = start_;
@@ -82,9 +87,11 @@ bool TriggerQualifier::videoPulse() {
     lastBroad_ = broad;
     return hit; // The trigger point is end_, the pulse's trailing edge, where the comparator fires.
 }
+#endif
 bool TriggerQualifier::feed(int16_t code) {
     const int o = sign_ * code;
     const uint32_t i = at_++;
+#if !defined(OPENOSC_LITE)
     if (type_ == TriggerType::Video) {
         switch (phase_) {
         case Phase::Idle:
@@ -105,6 +112,7 @@ bool TriggerQualifier::feed(int16_t code) {
         phase_ = Phase::Idle; armed_ = true;
         return videoPulse();
     }
+#endif
     if (type_ == TriggerType::Transition) {
         switch (phase_) {
         case Phase::Idle:

@@ -15,7 +15,9 @@ void ApplicationController::scopeEditorKeys(uint32_t keys, uint32_t now) {
         showScopeMenu(); // What is in force.
         return;
     }
+#if !defined(OPENOSC_LITE)
     if (cutoffKeypadOpen_) { cutoffKeys(keys, now); return; } // Channel > Filter > Cutoff.
+#endif
     if (scopeMenuKeys(keys, now)) return; // F1 Measure, F2 Probe.
     // F2 Probe's list (a host's write may have closed it already: then the Probe row stays).
     const bool probe = probeShortcut_ && navigator_.mode() == ui::PropertyNavigator::Mode::Choice;
@@ -28,7 +30,9 @@ void ApplicationController::scopeEditorKeys(uint32_t keys, uint32_t now) {
         return;
     }
     const auto key = fieldKeys(keys, menu, now);
+#if !defined(OPENOSC_LITE)
     if (key == FieldKey::Action && menu.map(navigator_.row()) == ui::ChannelEditor::Cutoff) { openCutoffKeypad(); return; }
+#endif
     if (key == FieldKey::Open) { // Trace or Digital adjustments: its page from its first row.
         scopePage_ = uint8_t(ui::ChannelMenu::opens(menu.map(navigator_.row())));
         navigator_.reset();
@@ -65,6 +69,7 @@ bool ApplicationController::applyScopeEditor(const ui::ScopeEditor &editor, uint
     dataRefresh_ = true;
     return true;
 }
+#if !defined(OPENOSC_LITE)
 // Channel > Filter > Cutoff: the keypad on the selected channel's cutoff in force.
 void ApplicationController::openCutoffKeypad() {
     cutoffKeypad_.begin(channelEditor_.filter().cutoffHz());
@@ -106,6 +111,7 @@ void ApplicationController::toggleScopeCoupling(uint32_t now) {
     channelEditor_.adjust(ui::ChannelEditor::Coupling, 1);
     if (applyScopeEditor(channelEditor_, now)) scopeCouplingAdjustment(selectedChannel_, now);
 }
+#endif
 // A committed Channel/Acquisition field (applyScopeEditor). Refused, the editor shows the request in
 // force again and the scale/position selection stays.
 void ApplicationController::commitScopeEditor(ui::ScopeEditor &editor, uint32_t now) {
@@ -115,12 +121,14 @@ void ApplicationController::commitScopeEditor(ui::ScopeEditor &editor, uint32_t 
         showScopeMenu();
         return;
     }
+#if !defined(OPENOSC_LITE)
     // Channel > Filter: the panel's keys alone edit it, on the filters in force (channelMenu()). The editor's
     // copy is stale anywhere else: a coupling shortcut and CHAN<n>:CONT leave the filters as they are.
     if (&editor == &channelEditor_ && channelEditor_.filters() != view_.waveform().filters()) {
         view_.waveform().filters(channelEditor_.filters());
         queuePlotSave(now);
     }
+#endif
     // The channel the panel edits is the scale/position channel too, as DISPLAY's Channel row: a
     // selection of the UI, no capture change. A channel switched off hands it to the one left on;
     // the FFT and cursor channels follow what is shown (data_display.cpp), the trigger source the editor.

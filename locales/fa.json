@@ -907,6 +907,7 @@
             "full": "گرفتن مرجع CH{channel}"
         },
         "controls_clear": {
+            "lite": "پاک کردن تاریخچه",
             "full": "پاک کردن تاریخچه و مرجع"
         },
         "controls_clock_correction": {

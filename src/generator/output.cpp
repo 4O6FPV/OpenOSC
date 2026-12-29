@@ -79,7 +79,11 @@ bool Output::readClock() {
     timerHz_ = hz;
     return moved;
 }
+#if defined(OPENOSC_LITE)
+Output::Output(PeripheralResources &resources) : resources_(resources) {}
+#else
 Output::Output(PeripheralResources &resources) : resources_(resources), banks_(tables) {}
+#endif
 bool Output::configure(const Settings &settings) {
     if (readClock()) configured_ = false; // Planned at another clock: not the same any more.
     // Editing an inactive section must not interrupt the DAC or restart a sweep.
@@ -91,6 +95,15 @@ bool Output::configure(const Settings &settings) {
     return replan(settings);
 }
 bool Output::replan(const Settings &settings) {
+#if defined(OPENOSC_LITE)
+    OutputPlan plan;
+    if (!OutputPlan::calculate(settings, timerHz_, plan))
+        return false;
+    // With no loaded waveform the other table is always free, whatever plays from this one.
+    const unsigned next = activeBank_ ^ 1U;
+    if (!plan.pwm && !WaveTable::build(settings, tables[next], plan.count))
+        return false;
+#else
     const bool arbitrary = settings.arbitrary();
     if (arbitrary && !banks_.loaded()) {
         // Selected with no waveform (after a reset): kept as asked, off until one is committed. Not
@@ -111,10 +124,13 @@ bool Output::replan(const Settings &settings) {
     if (table) banks_.claim(next);
     if (table && !inPlace && !WaveTable::build(settings, tables[next], plan.count))
         return false;
+#endif
     const bool wasEnabled = enabled_;
     if (wasEnabled && !halt())
         return false;
+#if !defined(OPENOSC_LITE)
     if (inPlace) WaveTable::build(settings, tables[next], plan.count);
+#endif
     const auto previousSettings = settings_;
     const auto previousPlan = plan_;
     const auto previousBank = activeBank_;
@@ -128,7 +144,9 @@ bool Output::replan(const Settings &settings) {
         const auto failure = status_;
         if (!halt()) return false;
         settings_ = previousSettings; plan_ = previousPlan; activeBank_ = previousBank; configured_ = wasConfigured;
+#if !defined(OPENOSC_LITE)
         if (inPlace && wasConfigured) WaveTable::build(previousSettings, tables[previousBank], previousPlan.count);
+#endif
         if (wasConfigured && apply()) status_ = failure;
         else status_ = DataStatus::HardwareError;
         releaseStopped();
@@ -174,12 +192,14 @@ bool Output::apply() {
             return false;
         }
         floatJack();
+#if !defined(OPENOSC_LITE)
         if (settings_.program.sweeping()) {
             sweepLast_ = sweepShown_ = Board::milliseconds();
             sweepElapsed_ = 0;
             // An ON after OFF always starts at the first endpoint.
             stepSweep();
         }
+#endif
         TIM6->CR1 = 0;
         TIM6->PSC = plan_.timer.prescaler;
         TIM6->ARR = plan_.timer.reload;
@@ -217,12 +237,18 @@ bool Output::enable() {
     if (readClock()) configured_ = false;
     // A refused ON (Unsupported, Busy, a failed start) keeps the jack quiet until an explicit OFF.
     referenceHeld_ = true;
+#if !defined(OPENOSC_LITE)
     if (settings_.arbitrary() && !banks_.loaded()) { status_ = DataStatus::NoData; return false; } // Nothing to play.
+#endif
     if (!configured_ && !configure(settings_)) {
         // Only a setting kept from another clock (a run-mode change, the boot's restore) gets here:
         // configure() refuses a new one before it is kept.
         OutputPlan probe;
+#if defined(OPENOSC_LITE)
+        if (settings_.valid() && !OutputPlan::calculate(settings_, timerHz_, probe)) {
+#else
         if (settings_.valid() && !OutputPlan::calculate(settings_, timerHz_, probe, banks_.points())) {
+#endif
             status_ = DataStatus::Unsupported;
             stopped(OutputFault::Limit);
         }
@@ -236,6 +262,7 @@ bool Output::enable() {
     releaseStopped();
     return false;
 }
+#if !defined(OPENOSC_LITE)
 ArbitraryBanks::Stage Output::beginArbitrary(const void *owner, ArbitraryBanks::Table *scratch) {
     const auto stage = banks_.begin(owner, activeBank_, playing(), scratch);
     // The table kept for a later ON of another shape may be the stage's bank: built again then.
@@ -264,6 +291,7 @@ Output::Commit Output::commitArbitrary(const void *owner, unsigned points, Arbit
     banks_.rollback(undo);
     return Commit::Refused;
 }
+#endif
 // After a start that did not go through: once this output's own DAC stream is confirmed stopped,
 // the jack and its DMA go back (the DMM serial output may take them). A halt whose BDMA would not
 // disable keeps them: that stream may still be running.
@@ -324,6 +352,7 @@ void Output::reference(bool allowed, bool parkIdle) {
     }
 #endif
 }
+#if !defined(OPENOSC_LITE)
 // Keep the waveform bank playing. Use a bounded calculation in the foreground loop:
 // the smallest prescaler that fits, then the nearest period. At low rates this
 // avoids searching thousands of timer pairs per step.
@@ -351,6 +380,7 @@ void Output::stepSweep() {
         } else TIM6->ARR = timer.reload;
     }
 }
+#endif
 
 // A DAC underrun stops the DMA requests for good (the stream must be set up again), a BDMA transfer
 // error stops the channel: the output is halted, OFF, HardwareError, and the stop counted once
@@ -365,6 +395,7 @@ void Output::service() {
         status_ = DataStatus::HardwareError;
         referenceHeld_ = true;
         stopped(fault);
+#if !defined(OPENOSC_LITE)
     } else if (enabled_ && settings_.program.sweeping()) {
         const uint32_t now = Board::milliseconds();
         const uint32_t delta = now - sweepLast_;
@@ -372,6 +403,7 @@ void Output::service() {
         sweepLast_ = now;
         sweepElapsed_ = (sweepElapsed_ + delta) % (settings_.program.tenths * 200U);
         stepSweep();
+#endif
     }
 }
 } // namespace openosc::generator

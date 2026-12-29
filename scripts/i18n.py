@@ -59,6 +59,7 @@ class Entry:
     variants: dict            # variant -> text (only the ones the file gives)
     note: str = ""
     args: list = None         # en.json: the placeholders in the order format() takes them
+    lite: str = None          # Replacement when a feature named in the text is absent in LITE.
 
 
 @dataclass
@@ -144,7 +145,7 @@ def load_locale(path, complete):
             value = {"full": value}
         if not isinstance(value, dict) or "full" not in value:
             raise LocaleError(f"{where}: a text or an object with \"full\" is required")
-        unknown = set(value) - set(VARIANTS) - {"note", "args"}
+        unknown = set(value) - set(VARIANTS) - {"note", "args", "lite"}
         if unknown:
             raise LocaleError(f"{where}: unknown field(s) {', '.join(sorted(unknown))}")
         variants = {v: value[v] for v in VARIANTS if v in value}
@@ -156,7 +157,9 @@ def load_locale(path, complete):
         args = value.get("args")
         if args is not None and (not isinstance(args, list) or not all(isinstance(a, str) for a in args)):
             raise LocaleError(f"{where}.args: a list of placeholder names is required")
-        locale.entries[key] = Entry(variants, note, args)
+        if "lite" in value:
+            check_text(value["lite"], f"{where}.lite")
+        locale.entries[key] = Entry(variants, note, args, value.get("lite"))
     return locale
 
 
@@ -203,7 +206,7 @@ def release_locales(language):
     return selected_locales([language])
 
 
-def build_locales(environment):
+def build_locales(environment, *, lite=False):
     """The languages of an STM32 application image.
 
     OPENOSC_RELEASE_LANGUAGE=<code>: a release image, English and that language.
@@ -212,9 +215,15 @@ def build_locales(environment):
     release, listed = environment.get("OPENOSC_RELEASE_LANGUAGE"), environment.get("OPENOSC_LANGUAGES")
     if release and listed:
         raise LocaleError("set OPENOSC_RELEASE_LANGUAGE or OPENOSC_LANGUAGES, not both")
-    if release:
-        return release_locales(release)
-    return selected_locales([code.strip() for code in (listed or "").split(",") if code.strip()])
+    locales = release_locales(release) if release else selected_locales(
+        [code.strip() for code in (listed or "").split(",") if code.strip()])
+    if lite:
+        for locale in locales:
+            for entry in locale.entries.values():
+                if entry.lite is not None:
+                    # Shorter FULL labels can also refer to the removed feature.
+                    entry.variants = {"full": entry.lite}
+    return locales
 
 
 def order(entry, key):
@@ -250,7 +259,10 @@ def validate(locales):
             if locale is not english and entry.args is not None:
                 problems.append(f"{locale.path.name}: {key}: \"args\" belongs to en.json only")
             expected = sorted(placeholders(english.entries[key].variants["full"], key))
-            for variant, text in entry.variants.items():
+            variants = dict(entry.variants)
+            if entry.lite is not None:
+                variants["lite"] = entry.lite
+            for variant, text in variants.items():
                 try:
                     found = placeholders(text, f"{locale.path.name}: {key}.{variant}")
                 except LocaleError as error:

@@ -86,7 +86,9 @@ public:
                           BatteryMonitor &battery, McuTemperature &mcuTemperature)
         : battery_(battery), mcuTemperature_(mcuTemperature), display_(display), nor_(nor), fs_(fs),
           preferences_(preferences), themes_(themes), shots_(shots), data_(data), images_(fs), imageReader_(fs) {}
+#if !defined(OPENOSC_LITE)
     ~ApplicationController() { if (qcProfiles_) lv_free(qcProfiles_); }
+#endif
     // The 360 MHz guard and what the boot made of it (main.cpp, before run()).
     void bootGuard(BootGuard &guard, const BootGuard::Start &start) { guard_ = &guard; bootStart_ = start; }
     [[noreturn]] void run();
@@ -164,6 +166,7 @@ private:
     void deleteImage(uint32_t now);
     void clearImages(uint32_t now);
     void closeImages();
+#if !defined(OPENOSC_LITE)
     // Settings > Files & USB > Waveforms and Clear waveforms (GitHub #186, captures.cpp): the waveform
     // exports' list, one file's or every file's deletion. The catalog exists only while its list, its
     // confirmation or its clear is open (LVGL heap); MMEM:DEL waits meanwhile.
@@ -180,6 +183,7 @@ private:
     bool capturesBrowsing() const { return captures_ != nullptr; } // The CAPTURES files are listed (MMEM:DEL waits).
     CaptureFiles *captures_ = nullptr;
     unsigned captureProgress_ = 0;
+#endif
     void beginZero(uint32_t now,bool hardware);
     void beginSoftwareZero(uint32_t now) { beginZero(now,false); }
     void beginHardwareZero(uint32_t now) { beginZero(now,true); }
@@ -224,6 +228,7 @@ private:
     void showInterleaveMatch();
     calibration::InterleaveMatchWizard interleaveMatch_;
 #endif
+#if !defined(OPENOSC_LITE)
     // Frequency response (GitHub #72, bode.cpp; ZT703S and ZT706S): its session lives in ITCM
     // (BodeSession), none here.
     void openBode(uint32_t now);
@@ -236,6 +241,7 @@ private:
     bool bodeRunning() const;
     bool bodeOwns() const; // The sweep's settings in force: running, or their restore pending (SCPI refused).
     bool bodeRestoring() const; // Not running, its restore not yet whole (a ZT706S acknowledge): no new sweep.
+#endif
     // The loop pass's overlay pause of full-rate capture (DataAccess::pauseCapture).
     bool inactiveWirelessPage() const;
     void pauseHiddenCapture(uint32_t now, bool enumerating);
@@ -244,7 +250,11 @@ private:
     bool gainPage_=false; // The watched run is a gain started from Settings > Gain: it ends there.
     uint32_t zeroProgress_=UINT32_MAX;
     ConfirmHandler confirmationHandler_=nullptr;
+#if defined(OPENOSC_LITE)
+    bool confirmationImages_=false;
+#else
     bool confirmationImages_=false, confirmationCaptures_=false;
+#endif
     bool confirmationZero_=false;
     bool confirmationSettings_=false;
     ui::Confirmation confirmation_{ShutdownAction::PowerOff};
@@ -448,17 +458,21 @@ private:
     bool markTriggerEditor();
     bool centerChannels(uint32_t now, const MenuRequest *remote = nullptr); // Analyze and the Home view shortcut.
     bool applyGenerator(const generator::Settings &settings, uint32_t now);
+#if !defined(OPENOSC_LITE)
     // A staged Arbitrary waveform taken (SOUR:ARB:DATA, the CSV loader: docs/AWG.md): true when it is the
     // loaded one now (playing at once while Arbitrary is on), false when the stage was lost or the
     // start refused (the previous waveform stays).
     bool commitArbitrary(const void *owner, unsigned points, generator::ArbitrarySource source, uint32_t now, uint32_t selectRate = 0);
+#endif
     void dataKeys(uint32_t keys, uint32_t now, bool fine, uint32_t repeated);
     void displayData(uint32_t now);
     void plotKeys(uint32_t keys, uint32_t now, bool fine);
     void scopeKeys(uint32_t keys, uint32_t now, bool fine, uint32_t repeated);
     void meterKeys(uint32_t keys, uint32_t now);
+#if !defined(OPENOSC_LITE)
     void meterTrendSpan(unsigned index); // Up/Down on the DMM screen: the longer window kept in the GUI heap (GitHub #515).
     void releaseKeptTrend(); // Leaving the DMM screen, a reload, a language, a view build: the GUI heap whole for them.
+#endif
     void meterRangePress(uint32_t now); // AUTO/RANGE's qualified press on the DMM screen: the stroke's 20.
     bool meterRangeContext() const;     // The DMM screen takes AUTO/RANGE (no panel, menu, Remote).
     // The function pop-up (GitHub #395): armed by an accepted F1-F4, shown once the DMM reports another function.
@@ -491,9 +505,12 @@ private:
     // the group's own page; its Back returns to Settings (returnToSettings).
     void openMeterAppearanceFromSettings();
     void openMeterFunctionsFromSettings();
+#if !defined(OPENOSC_LITE)
     void notifyJunctionWindow(uint32_t now);
+#endif
     bool meterChanged(unsigned row, uint32_t now); // The DMM panel's changed row, taken at once (that row only); false: refused (said).
     ui::MeterProperties meterProperties() const;
+#if !defined(OPENOSC_LITE)
     void meterAppearanceKeys(uint32_t keys, uint32_t now);
     // Measurement > Hold: each committed field saved and applied at once (a running cycle ends, none
     // starts); Back: the DMM panel on its Hold row.
@@ -501,11 +518,13 @@ private:
     // The one path for new hold settings (the panel, SCPI): valid ones saved and applied (a running
     // cycle ends, none starts); the same ones change nothing.
     bool meterHoldSettings(const dmm::HoldSettings &settings, uint32_t now);
+#endif
     // Measurement > Voltage warning (GitHub #327, meter_voltage_warning.cpp): each committed field saved at
     // once, the DMM screen redrawn; Back: the DMM panel on its row. The settings' one path (the panel, SCPI).
     ui::MeterVoltageWarningProperties meterVoltageWarning() const;
     void meterVoltageWarningKeys(uint32_t keys, uint32_t now);
     void applyMeterVoltageWarning(const ui::MeterVoltageWarningProperties &editor, uint32_t now);
+#if !defined(OPENOSC_LITE)
     ui::MeterCurrentLoopProperties meterCurrentLoop() const;
     void meterCurrentLoopKeys(uint32_t keys, uint32_t now);
     void applyMeterCurrentLoop(const dmm::CurrentLoopSettings &settings, uint32_t now);
@@ -536,7 +555,9 @@ private:
     bool sessionWatched_ = false, confirmationSessions_ = false;
     // GEN > Waveform > AWG file (both boards, docs/AWG.md): the /openosc/AWG list and its file's load in
     // slices (awg_keys.cpp). The browser exists only while its list is open (LVGL heap).
+#endif
     void beginGeneratorEditor(ui::GeneratorEditor::Page page); // The panel's draft and the loaded waveform it shows.
+#if !defined(OPENOSC_LITE)
     void openAwgFiles(uint32_t now);
     void closeAwgFiles(bool toPanel);     // toPanel: back to WAVEFORM on its AWG file row.
     void showAwgFiles();
@@ -558,6 +579,7 @@ private:
     void saveClone(uint32_t now);
     // A stage of the Arbitrary memory asked for: true to fill it, else said why not.
     bool arbitraryStaged(generator::ArbitraryBanks::Stage stage, uint32_t now);
+#endif
     // Settings > Plugins (plugins.cpp, docs/PLUGINS.md): the panel over plugin::Session, on the LVGL heap
     // while it is open. An enabled module goes on without it: a DMM one with every reading, a Scope or
     // generator one while the panel shows it.
@@ -616,16 +638,19 @@ private:
     static constexpr bool pluginReadsScope() { return false; }
     static constexpr bool pluginRecordDone() { return false; }
 #endif
+#if !defined(OPENOSC_LITE)
     [[gnu::noinline]] bool restoreAwgFile();
     [[gnu::noinline]] void finishAwgFile(uint32_t rate, uint32_t now);
     uint32_t logShownAt_ = 0;
     bool liveJunction() const; // The DMM runs with the MCU's live temperature as its cold junction.
     void serviceMcuTemperature(uint32_t now);
     [[gnu::noinline]] void showTemperatureLine(const dmm::Result &reading, DataStatus status); // On its open page.
+#endif
     void serviceUsbSupply(uint32_t now);
     // The HOLD key in the DMM by the mode (docs/DMM_AUTO_HOLD.md): a manual or the DMM's own HOLD
     // released first; Manual: HOLD now; the others: the cycle armed, or (armed) cancelled.
     void meterHoldKey(uint32_t now);
+#if !defined(OPENOSC_LITE)
     // LAYOUT (Scope, DMM digital or analog) and the Scope's COLORS: each committed choice is taken
     // and saved at once and only restyles the screen (applyLooks); the capture, HOLD, the record,
     // the DMM statistics and the measurement settings are untouched. Back: the parent panel.
@@ -639,9 +664,11 @@ private:
     template<class Block> bool layoutKeys(uint32_t keys, ui::ArrangementProperties<Block> &editor, BlockOrder<Block> &field, uint32_t now);
     void openMeterLayout();
     void applyLooks();  // The saved block orders and Scope colours to the view.
+#endif
     const Theme &activeTheme() const;
     void buildView(const plot::Options *plot = nullptr);
     void rebuildView(); // Changes of look or language keep the live plot settings.
+#if !defined(OPENOSC_LITE)
     // Settings > Display > Appearance > Theme (theme_keys.cpp): the themes of /openosc/UI (ThemeCatalog), the
     // framed one shown live; F4 keeps what is shown, any other way out leaves the theme in force as it was.
     void openThemes(uint32_t now);
@@ -661,8 +688,10 @@ private:
     ThemeBrowser *themeBrowser_ = nullptr;
     const Theme *themePreview_ = nullptr; // The theme shown by the list (nullptr: the one in force).
     bool confirmationThemes_ = false;
+#endif
     void refreshMeterPanel();
     void analyzeKeys(uint32_t keys, uint32_t now);
+#if !defined(OPENOSC_LITE)
     // The protocol decoder (docs/SCOPE_PROTOCOL_DECODERS_PLAN.md; decoder_keys.cpp). Its job and
     // result sets live in the ITCM workspace (decode/workspace.hpp), not in this object.
     bool decoderScreen() const; // Split or Decoder only in front: the decoder's own keys (§4.4).
@@ -683,13 +712,17 @@ private:
     bool remoteDecoder(const decoding::Settings &settings, uint32_t now);
     void configureDecoder(); // prefs_' decoder to the job; Off: no job, no revocation callback.
     bool scopeFrame(scope::FrameLease &frame); // The record the trace shows next (displayData).
+#endif
     // The plain running Y-T trace, alone on the screen: its records follow the drawing (TracePacing).
     // HOLD, a finished Single, Roll, density and persistence, X-Y and FFT, the decoder, AutoSetup, a
     // calibration and every menu keep the display interval.
     bool liveTrace() const;
     TracePacing tracePacing_;
+#if !defined(OPENOSC_LITE)
     void feedDecoder();  // Without a trace: the newest record to the job.
+#endif
     bool scopeDataPaused() const; // Settings or a panel that takes no live Scope data (displayData).
+#if !defined(OPENOSC_LITE)
     void noteSkipped();  // A record not decoded while one runs: counted once (looked at, not taken).
     void showDecoder(uint32_t now); // The view's decoder state and results (each display pass).
     void jumpToEvent(uint32_t now); // F3: the held trace at the selected event.
@@ -703,7 +736,9 @@ private:
     // The decoded record kept for USB hosts (DecodeJob's host share): shared while a host asks for
     // records; dropped once FrameHosts owes it to none (every host took it, DemandMs, HoldMs, session end).
     void syncHostRecord(uint32_t now);
+#endif
     bool holdKeys(uint32_t keys, uint32_t now); // HOLD/SAVE: RUN <-> HOLD, as on every Scope screen.
+#if !defined(OPENOSC_LITE)
     decoding::DecodeJob &decoder_ = decoding::workspaceJob();
     ui::DecoderProperties decoderEditor_;
     uint16_t decoderRow_ = 0, decoderLine_ = 0; // The selected event; Detail's first line shown.
@@ -711,6 +746,7 @@ private:
     bool decoderDetail_ = false;                  // MENU on a row: its Detail.
     bool baudSearchWatched_ = false;              // Detect baud started: its outcome is told once (showDecoder).
     decoding::RecordRate decoderRate_;
+#endif
     void scopeEditorKeys(uint32_t keys, uint32_t now);
     void measurementKeys(uint32_t keys, uint32_t now);
     void generatorEditorKeys(uint32_t keys, uint32_t now);
@@ -769,6 +805,7 @@ private:
     bool applyScopeEditor(const ui::ScopeEditor &editor, uint32_t now, const MenuRequest *remote = nullptr); // False: refused (said).
     bool analyzeAction(unsigned row, uint32_t now, const MenuRequest *remote = nullptr);
     void applyMeasurements(const scope::ReadoutSelection &selection, uint32_t now);
+#if !defined(OPENOSC_LITE)
     void applyScopeColors(const ScopeAppearance &appearance, uint32_t now);
     void applyMeterAppearance(const ui::MeterAppearanceProperties &editor, uint32_t now);
     void applyMeterLog(const dmm::LogSettings &settings, uint32_t now);
@@ -777,6 +814,7 @@ private:
         if (order == field) return;
         field = order; changed(now); applyLooks(); // Saved, and only the screen restyled.
     }
+#endif
     // Every property panel and Settings: one navigator (only one is open at a time).
     ui::PropertyNavigator navigator_;
     void openPanel(Panel panel, const ui::PropertyList &list, unsigned row = 0);
@@ -809,6 +847,7 @@ private:
     ui::MeasurementEditor measurementEditor_;
     ui::GeneratorEditor generatorEditor_;
     scope::AutoSetup autoSetup_;
+#if !defined(OPENOSC_LITE)
     struct RecorderScreen;
     RecorderScreen *recorder_ = nullptr;
     bool canOpenRecorder() const;
@@ -820,10 +859,13 @@ private:
     void leaveRecorder(uint32_t now, MeasurementMode target);
     void finishRecorderExit(uint32_t now);
     void closeRecorder();
+#endif
     ReadoutScheduler readouts_;
     bool autoWasHeld_ = false;
     bool autoCancelled_ = false;
+#if !defined(OPENOSC_LITE)
     bool recordWatched_ = false, loggerWatched_ = false, serialWatched_=false;
+#endif
     MeterRestore meterRestore_; // The DMM entry's range restore (meter_restore.hpp).
     uint32_t dmmRestarts_ = 0, dmmReselects_ = 0;
     MeterFunctionPopup meterFunctionPopup_;
@@ -844,6 +886,7 @@ private:
     ui::MeterMenu::Page meterSettingsPage_ = ui::MeterMenu::Page::Count; // The page Settings opened (Count: none).
     uint8_t meterRootEntry_ = 0; // F4 visibility can move a group's row before Back.
     bool meterDigitsShortcut_ = false; // F2 Digits' size list is open: its end returns to the first page.
+#if !defined(OPENOSC_LITE)
     bool sessionsFromLogging_ = false, sessionsFromSettings_ = false;
     ui::MeterAppearanceProperties appearanceEditor_;
     ui::MeterHoldProperties holdEditor_;
@@ -911,7 +954,9 @@ private:
     void deleteQcFile(uint32_t now) { eraseQcFiles(now, false); }
     void clearQcFiles(uint32_t now) { eraseQcFiles(now, true); }
     ui::SoftKeys qcFilesSoftKeys() const;
+#endif
     ui::MeterVoltageWarningProperties warningEditor_;
+#if !defined(OPENOSC_LITE)
     ui::MeterCurrentLoopProperties currentLoopEditor_;
     ui::MeterLogProperties logEditor_;
     ui::ArrangementProperties<ScopeBlock> scopeLayout_;
@@ -920,6 +965,7 @@ private:
     ui::ArrangementProperties<DigitalBlock> digitalLayout_;
     ui::ArrangementProperties<AnalogBlock> analogLayout_;
     bool meterLayoutAnalog_ = false; // Which DMM order the open LAYOUT edits (the face shown when it opened).
+#endif
     plot::Focus focus_ = plot::Focus::Scale;
     plot::CursorControl cursors_;
     scope::TriggerFollow triggerFollow_;
@@ -937,7 +983,9 @@ private:
     ScreenshotWriter &shots_;
     DataAccess &data_;
     // Over the theme in force (ThemeStore's, reloaded in place): Default shows its real colours.
+#if !defined(OPENOSC_LITE)
     ui::ScopeAppearanceProperties colorsEditor_{themes_.theme()};
+#endif
     ApplicationState state_;
     Preferences prefs_;
     GeneratorStartup startup_; // Startup output: the user's last ON/OFF request awaiting confirmation.
@@ -1007,22 +1055,32 @@ private:
     // The last function shown in each key group, indexed by dmm::CommandGroup. Remember function (GitHub #228) uses it.
     dmm::Function meterGroupLast_[5] = {dmm::Function::Unknown, dmm::Function::Unknown, dmm::Function::Unknown,
                                         dmm::Function::Unknown, dmm::Function::Unknown};
+#if !defined(OPENOSC_LITE)
     double lastMeterCharge_ = 0;
+#endif
     // The high-voltage warning (GitHub #327) on the latest reading, also under HOLD: a change redraws.
     dmm::VoltageWarningState meterWarning_;
+#if defined(OPENOSC_LITE)
+    bool lastMeterWarning_ = false;
+#else
     bool lastMeterWarning_ = false, lastMeterCurrentLoop_ = false;
+#endif
 #if defined(__arm__) && OPENOSC_BOARD == 703
     dmm::DiodeTones diodeTones_;
     uint32_t diodeHoldAt_ = 0;
     bool diodeHoldQueued_ = false;
 #endif
     dmm::Function meterSelecting() const;
+#if !defined(OPENOSC_LITE)
     char lastMeterHoldWord_[16] = ""; // The hold mode's state pill word as last shown.
+#endif
     const char *saveProblem_ = nullptr, *saveWarned_ = nullptr; // store(): the power-off save's volume, its notice.
     uint32_t saveCheckedAt_ = 0U - 60000U, saveWarnedAt_ = 0U - 600000U; // Due at once if changes wait from boot.
     bool saveShownPending_ = false; // The open Settings page's status line, as drawn.
     bool saveSettingsOpen_ = false; // store(): settingsOpen at the last pass (a recheck when Settings opens).
+#if !defined(OPENOSC_LITE)
     void meterHoldWord(char *output, size_t capacity) const; // "" under the manual/DMM HOLD or idle.
+#endif
     plot::Options heldView_;
     bool heldViewActive_ = false;
     uint32_t heldViewRelease_ = 0;

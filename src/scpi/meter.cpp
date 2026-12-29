@@ -31,8 +31,10 @@ constexpr FunctionName functions[] = {
     {dmm::Function::Diode,"DIOD","CONFigure:DIODe"}, {dmm::Function::Capacitance,"CAP","CONFigure:CAPacitance"},
     {dmm::Function::MillivoltsDc,"MVOLT","CONFigure:MVOLtage:DC"}, {dmm::Function::MillivoltsAc,"MVOLT AC","CONFigure:MVOLtage:AC"},
     {dmm::Function::MilliampsDc,"MCURR","CONFigure:MCURrent:DC"}, {dmm::Function::MilliampsAc,"MCURR AC","CONFigure:MCURrent:AC"},
+#if !defined(OPENOSC_LITE)
     {dmm::Function::Temperature,"TEMP","CONFigure:TEMPerature"},
     {dmm::Function::CurrentLoop,"LOOP","CONFigure:LOOP"}
+#endif
 };
 }
 void Engine::meterReading(bool secondary) {
@@ -44,6 +46,7 @@ void Engine::meterReading(bool secondary) {
     else if (!value.valid()) error(-230, true);
     else number(value.si);
 }
+#if !defined(OPENOSC_LITE)
 // SYSTem:DMM:HOLD:<field>: the hold settings one at a time, each checked as the whole by
 // HoldSettings::valid (the editor's and the file's check; a value out of its limits, off its step or
 // breaking rearm > band: -222, nothing changes). Times in ms, thresholds in last-digit units.
@@ -94,8 +97,10 @@ bool Engine::meterHoldCommand(const Command &c) {
     }
     return false;
 }
+#endif
 bool Engine::meterSystemCommand(const Command &c) {
     const auto match = [&](const char *pattern) { return Header::matches(c.header, pattern); };
+#if !defined(OPENOSC_LITE)
     if (meterHoldCommand(c)) return true;
     if (match("SYSTem:DMM:TEMPerature:CJUNction")) {
         auto settings = backend_.meterTemperature();
@@ -196,6 +201,7 @@ bool Engine::meterSystemCommand(const Command &c) {
         }
         return true;
     }
+#endif
     if (match("SYSTem:DMM:PACKet")) { // The newest raw packet in hex, for decoding annunciators.
         const uint8_t *data = nullptr;
         const size_t bytes = backend_.meterPacket(data);
@@ -238,14 +244,22 @@ bool Engine::meterSystemCommand(const Command &c) {
     } else if (match("SYSTem:DMM:RANGe:LIST")) {
         // The full scales (SI) of the current function, in RANGE index order: count,max1,max2...
         if (!c.query) { error(-109); return true; }
+#if defined(OPENOSC_LITE)
+        unsigned count = 0; const auto *ranges = dmm::Ranges::list(backend_.meterFunction(), count);
+#else
         // A current clamp: the ranges of the voltage function it is measured in, in the readings' amperes.
         const auto &result = backend_.meter();
         const auto function = result.clamp.active() ? dmm::Functions::identify(result) : backend_.meterFunction();
         unsigned count = 0; const auto *ranges = dmm::Ranges::list(function, count);
+#endif
         if (!ranges) { reply("0"); return true; }
         char text[ReplyBytes]; size_t used = size_t(std::snprintf(text,sizeof text,"%u",count));
         for (unsigned i = 0; i < count && used < sizeof text; ++i) {
+#if defined(OPENOSC_LITE)
+            char value[56]; Decimal::number(ranges[i].maximumSi,value,sizeof value);
+#else
             char value[56]; Decimal::number(ranges[i].maximumSi * dmm::CurrentClamp::amperesPerVolt(result.clamp.scale),value,sizeof value);
+#endif
             used += size_t(std::snprintf(text+used,sizeof text-used,",%s",value));
         }
         reply("%s", text);

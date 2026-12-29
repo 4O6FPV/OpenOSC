@@ -38,8 +38,10 @@ void ApplicationView::build(const Theme &theme) {
     if (channelTag_) lv_obj_delete(channelTag_);
     channelTag_ = nullptr;
     if (clock_) lv_obj_delete(clock_);
+#if !defined(OPENOSC_LITE)
     bode_.clear();
     bodeHeader_ = false;
+#endif
     clock_ = nullptr; clockInk_ = 0; clockLayout_ = 0; // The icons and the overview below are created at their usual places.
     channelTagChannel_ = NoTriggerChannel;
     overview_.clear();
@@ -95,7 +97,9 @@ void ApplicationView::build(const Theme &theme) {
     lv_obj_set_pos(clock_, Layout::ClockBesideIcon.x, Layout::ClockYIcon); // Placed by placeClock().
     lv_obj_add_event_cb(clock_, drawClock, LV_EVENT_DRAW_MAIN, this);
     lv_obj_set_hidden(clock_, true);
+#if !defined(OPENOSC_LITE)
     bode_.create(screen, theme); // Over the plot, under the toast (raised when shown).
+#endif
     trigger_ = label(screen,"",Layout::level(Layout::Trigger).x+plot::PlotFrame::TagWidth+1,4 - Layout::ScopeLift);
     lv_obj_set_size(trigger_,Layout::LevelWidth-plot::PlotFrame::TagWidth-1,14);
     lv_obj_set_style_text_font(trigger_,ui::Elements::font(12),0);
@@ -241,13 +245,18 @@ void ApplicationView::drawClock(lv_event_t *event) {
 void ApplicationView::placeFps(bool force) {
     using Layout = ui::StatusBarLayout;
     if (!fps_ || !trigger_) return; // Not built yet.
+#if defined(OPENOSC_LITE)
+    const bool visible = fpsWanted_ && Layout::clear(statusRight_, Layout::Fps) &&
+#else
     const bool visible = fpsWanted_ && Layout::clear(statusRight_, Layout::Fps) && !bodeHeader_ &&
+#endif
         !(overviewShown() && battery_.text() && wirelessShown() && usbConnected_);
     if (!force && visible == fpsVisible_) return;
     fpsVisible_ = visible;
     lv_obj_set_hidden(fps_, !visible);
     if (visible) raiseStatusIndicator(fps_);
 }
+#if !defined(OPENOSC_LITE)
 void ApplicationView::decoderResults(const ui::DecodeTable::Content &table, const char *info, const decoding::ResultSet *traced) {
     auto &t = host_.decodeTable();
     if (t.visible()) t.show(table, info);
@@ -255,6 +264,7 @@ void ApplicationView::decoderResults(const ui::DecodeTable::Content &table, cons
     if (strip.visible()) strip.show(traced, table.sets, table.revision, host_.waveform().model().viewport(),
                                     table.settings && table.settings->uart.ascii);
 }
+#endif
 void ApplicationView::batteryDisplay(uint8_t mode, uint8_t color) {
     battery_.display(mode, color);
     refreshIndicators();
@@ -342,7 +352,9 @@ void ApplicationView::paintShell() {
     lv_obj_set_style_line_color(edge_, lv_color_hex(t.muted), 0);
     refreshTriggerColors(channelTagChannel_);
     overview_.palette(t);
+#if !defined(OPENOSC_LITE)
     bode_.colors(t);
+#endif
     paintClock();
 }
 void ApplicationView::paintStatusIndicators() {
@@ -378,14 +390,17 @@ void ApplicationView::measurement(const ApplicationState &state) {
     menuUptime_ = nullptr;
     restoreMenuOrder();
     lv_obj_set_hidden(menu_, true);
+#if !defined(OPENOSC_LITE)
     bode_.hide();
     bodeHeader_ = false;
+#endif
     host_.activate(state.mode);
     paintShell(); // The Scope's appearance or the base theme, by the screen in front.
     ui::InstrumentScreen *screens[] = {&scope_, &meter_, &generator_};
     screens[unsigned(state.mode)]->activate(state);
     refreshIndicators();
 }
+#if !defined(OPENOSC_LITE)
 void ApplicationView::bodePlot(const ui::BodeViewData &data) {
     dismissAdjustment();
     host_.overlay(true);
@@ -400,6 +415,7 @@ void ApplicationView::bodePlot(const ui::BodeViewData &data) {
     bode_.show(data);
     if (toastShowing()) lv_obj_move_foreground(toast_); // A notice stays over the plot.
 }
+#endif
 void ApplicationView::generatorActive(bool enabled) {
     if (generatorOn_ == enabled) return;
     generatorOn_ = enabled;

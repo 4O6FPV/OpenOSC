@@ -16,11 +16,13 @@ uint16_t grid(uint16_t code) {
     const uint32_t maximum = generator::ArbitraryLimits::MaximumCode;
     return uint16_t((code < maximum ? code : maximum) * 1000U / maximum);
 }
+#if !defined(OPENOSC_LITE)
 // What of a program the picture shows (its pass time is not drawn).
 bool samePicture(const generator::Program &a, const generator::Program &b) {
     return a.mode == b.mode && a.direction == b.direction && a.low == b.low && a.high == b.high &&
            a.cycles == b.cycles && a.idle == b.idle;
 }
+#endif
 } // namespace
 lv_obj_t *GeneratorPreview::create(lv_obj_t *parent) {
     valid_ = false;
@@ -44,6 +46,7 @@ void GeneratorPreview::compact(bool enabled) {
     compact_ = enabled;
     if (object_) lv_obj_invalidate(object_);
 }
+#if !defined(OPENOSC_LITE)
 // The samples as the generator holds each one: column c covers samples c*points/Columns ..
 // ((c+1)*points-1)/Columns, so a short table draws its steps and a long one its every extreme (the
 // first and the later in time, so the line runs through them in order).
@@ -114,6 +117,7 @@ unsigned GeneratorPreview::burstPoints() const {
     const unsigned periods = program_.periods();
     return periods ? 2 * Columns / periods * periods : 0;
 }
+#endif
 // A built shape on the grid, spanning low_..high_; its burst group or its sweep's chirp.
 void GeneratorPreview::build(const generator::Settings &settings) {
     auto preview = settings;
@@ -123,6 +127,7 @@ void GeneratorPreview::build(const generator::Settings &settings) {
     const auto scale = [&](uint16_t *values, unsigned count) {
         for (unsigned i = 0; i < count; ++i) values[i] = uint16_t(low_ + uint32_t(values[i]) * (high_ - low_) / 1000);
     };
+#if !defined(OPENOSC_LITE)
     const auto &program = settings.program;
     if (program.bursting()) { // The whole group in the buffer, a whole number of samples each period.
         const unsigned count = burstPoints();
@@ -130,16 +135,19 @@ void GeneratorPreview::build(const generator::Settings &settings) {
         if (valid_) scale(samples_, count);
         return;
     }
+#endif
     preview.continuous();
     uint16_t *cycle = samples_ + Columns; // One cycle in the upper half.
     valid_ = generator::WaveTable::build(preview, cycle, Columns);
     if (!valid_) return;
     scale(cycle, Columns);
+#if !defined(OPENOSC_LITE)
     if (program.sweeping()) { // The chirp into the lower half, then each value to its column's pair from the last.
         chirp(cycle, program);
         for (unsigned c = Columns; c-- > 0;) samples_[2 * c] = samples_[2 * c + 1] = samples_[c];
         return;
     }
+#endif
     // Spread from the upper half from the first: entry Columns + c is read before 2c and 2c + 1 are
     // written, and those never reach an entry still to read.
     for (unsigned c = 0; c < Columns; ++c) {
@@ -163,11 +171,19 @@ void GeneratorPreview::update(const generator::Settings &settings, uint32_t colo
         low = grid(codes.minimum); high = grid(codes.maximum);
     }
     if (valid_ && shape_ == settings.shape && duty_ == settings.dutyPermille && color_ == color && revision_ == shown &&
+#if defined(OPENOSC_LITE)
+        low_ == low && high_ == high && !std::strcmp(level, level_))
+#else
         low_ == low && high_ == high && samePicture(program_, settings.program) && !std::strcmp(level, level_))
+#endif
         return;
     std::memcpy(level_, level, sizeof level_);
     revision_ = shown;
     low_ = low; high_ = high;
+#if defined(OPENOSC_LITE)
+    build(settings);
+    periods_ = 3;
+#else
     program_ = settings.program;
     if (settings.arbitrary()) {
         valid_ = samples && generator::ArbitraryLimits::points(points);
@@ -177,6 +193,7 @@ void GeneratorPreview::update(const generator::Settings &settings, uint32_t colo
         build(settings);
         periods_ = uint8_t(settings.program.active() ? 1 : 3); // A burst group or a chirp is drawn once.
     }
+#endif
     shape_ = settings.shape;
     duty_ = settings.dutyPermille;
     color_ = color;
@@ -194,6 +211,7 @@ void GeneratorPreview::draw(lv_event_t *event) {
     label.color = lv_color_hex(self.color_);
     const bool compact = self.compact_ || height < 50;
     if (!self.valid_) {
+#if !defined(OPENOSC_LITE)
         // The main screen has a separate status line. The choice list uses the plot area.
         if (self.shape_ == generator::Shape::Arbitrary && compact) {
             label.text = tr(TextId::MsgNoAwgWaveformLoaded);
@@ -202,6 +220,7 @@ void GeneratorPreview::draw(lv_event_t *event) {
             area.y1 += std::max(0, (height - int(size.y)) / 2);
             lv_draw_label(lv_event_get_layer(event), &label, &area);
         }
+#endif
         return;
     }
     // The periods side by side, each at least MinimumPeriodWidth pixels wide (a narrow plot shows fewer).
@@ -255,7 +274,11 @@ void GeneratorPreview::draw(lv_event_t *event) {
     // then the step to the first (the next period's start: a table whose ends differ shows the jump).
     // Every value is drawn at every repeat, so a one-column spike or step stays on the plot.
     constexpr unsigned Period = 2 * Columns + 1;
+#if defined(OPENOSC_LITE)
+    constexpr unsigned burst = 0;
+#else
     const unsigned burst = self.program_.bursting() ? self.burstPoints() : 0;
+#endif
     const unsigned total = (burst ? burst : periods * Period) + 1;
     const auto at = [&](unsigned n) {
         unsigned column = n, columns = burst, sample = n;

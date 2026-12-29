@@ -314,7 +314,9 @@ void Persistence::group(unsigned c,unsigned x,const Range *ranges,unsigned count
 }
 void Model::accumulate(uint32_t now) {
     auto &p=storage_.persistence;
+#if !defined(OPENOSC_LITE)
     if (!held_) p.densityRecord(now,options_.densityHistoryMs(0),options_.densityHistoryMs(1));
+#endif
     if (options_.mode==Mode::XY) {
         Point previous;
         for (unsigned i=0; i<xyCount_; ++i) {
@@ -327,10 +329,12 @@ void Model::accumulate(uint32_t now) {
     } else for (unsigned c=0; c<3; ++c) {
         if (c==2 && !p.bits()) continue; // Math keeps only an infinite trail, with no graded channel.
         const auto &trace=storage_.traces[c];
+#if !defined(OPENOSC_LITE)
         if (p.graded(c)) {
             if (trace.enabled && !held_ && !p.phosphor(c)) p.record(c,trace,viewport_.width,options_.style);
             continue;
         }
+#endif
         if (!trace.enabled || !options_.persistenceMs) continue;
         int previous=Missing;
         for (unsigned x=0; x<viewport_.width; ++x) {

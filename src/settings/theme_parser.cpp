@@ -1,13 +1,18 @@
+#if !defined(OPENOSC_LITE)
 #include "openosc/settings/theme_migration.hpp"
 #include "openosc/storage/layout.hpp"
+#endif
 #include "openosc/settings/theme.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/settings/theme_colors.hpp"
+#endif
 #include "openosc/settings/json_input.hpp"
 #include "openosc/settings/json_workspace.hpp"
 #include "openosc/settings/plot_json.hpp"
 #include <cstring>
 
 namespace openosc {
+#if !defined(OPENOSC_LITE)
 namespace {
 bool color(JsonVariantConst value, uint32_t& output) {
     if (value.isNull()) return true;
@@ -71,12 +76,20 @@ bool elements(JsonVariantConst input, ElementStyle* styles) {
     return true;
 }
 }
+#endif
 bool ThemeParser::parse(const char* json, size_t bytes, Theme& output) {
     if (!json || bytes > MaxBytes || !JsonInput::completeObject(json, bytes, 8)) return false;
     JsonWorkspace::Document<ThemeDocumentCapacity> document;
     if (!document || deserializeJson(*document, json, bytes, DeserializationOption::NestingLimit(8))) return false;
     JsonObjectConst root = document->as<JsonObjectConst>();
     if (!root["schema"].is<unsigned>() || root["schema"].as<unsigned>() != 1) return false;
+#if defined(OPENOSC_LITE)
+    // The plot settings alone, over the built-in theme.
+    plot::Options options = Theme::builtin().plot;
+    if (root.containsKey("plot") && (!root["plot"].is<JsonObjectConst>() || !PlotJson::parse(root["plot"], options))) return false;
+    output = Theme::builtin();
+    output.plot = options;
+#else
     bool modernElements = false;
     for (const char *screen : ThemeScreenKeys)
         for (JsonObjectConst element : root[screen].as<JsonArrayConst>()) {
@@ -150,6 +163,7 @@ bool ThemeParser::parse(const char* json, size_t bytes, Theme& output) {
     }
     ThemeMigration::adoptStockScope(candidate); // An older firmware's stock Scope geometry.
     output = candidate;
+#endif
     return true;
 }
 }

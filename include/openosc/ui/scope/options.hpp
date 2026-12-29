@@ -3,7 +3,12 @@
 #include "openosc/acquisition/spectrum.hpp"
 
 namespace openosc::plot {
+#if defined(OPENOSC_LITE)
+// The Scope's plot is always 176 rows high here (ScopeScreen checks it), so the persistence bitmap needs no more.
+constexpr unsigned MaximumWidth = 320, MaximumHeight = 176, MaximumXYPoints = 640;
+#else
 constexpr unsigned MaximumWidth = 320, MaximumHeight = 240, MaximumXYPoints = 640;
+#endif
 constexpr int16_t Missing = -32768;
 constexpr uint16_t InfinitePersistence=65535;
 // Waterfall (GitHub #571): the FFT's history, one row per record. Eye: the eye diagram (EyeOptions,
@@ -18,7 +23,11 @@ enum class DelayLabel : uint8_t { Off, Auto, Always, Count };
 enum class Math : uint8_t { Off, Add, Subtract, Multiply, Divide, Integral, Derivative, LowPass, HighPass, Notch50, Notch60, Average, Count };
 enum class MathIssue : uint8_t { None, Inputs, Cutoff, Period };
 inline constexpr bool mathOfBoth(Math m) { return m == Math::Add || m == Math::Subtract || m == Math::Multiply || m == Math::Divide; }
+#if defined(OPENOSC_LITE)
+inline constexpr bool mathOfOne(Math) { return false; } // LITE keeps the two-input operations.
+#else
 inline constexpr bool mathOfOne(Math m) { return m >= Math::Integral && m < Math::Count; }
+#endif
 // Its trace in its input's volts, or amperes with a current probe (filters, notch, average), or in a unit of
 // its own (V², W, ratio, V·s, V/s).
 inline constexpr bool mathInVolts(Math m) { return m == Math::Add || m == Math::Subtract || (m >= Math::LowPass && m < Math::Count); }
@@ -83,12 +92,14 @@ struct ChannelOptions {
     // density alike; opacity stays the older see-through alpha of the settings file.
     uint8_t brightness = Brightness::Full;
     uint8_t densityDuration = 0; // DensityDuration choice for Colors. Zero follows Persistence.
+#if !defined(OPENOSC_LITE)
     bool graded() const { return grade != Grade::Off; }
     bool phosphor() const { return grade >= Grade::Phosphor; }
     bool fixedPhosphor() const { return grade == Grade::Phosphor || grade == Grade::PhosphorSoft; }
     bool singleColor() const { return grade == Grade::Mono || phosphor(); }
     bool hasDensityDuration() const { return grade == Grade::Colors && densityDuration != 0; }
     uint16_t densityDurationMs() const { return DensityDuration::Tenths[densityDuration] * 100U; }
+#endif
 };
 struct CursorOptions {
     uint16_t xA = 250, xB = 750, yA = 250, yB = 750;
@@ -262,11 +273,20 @@ struct Options {
     }
     bool eyeValid() const { EyeOptions e; return EyeOptions::unpack({eyePacked0, eyePacked1, eyePacked2}, e); }
     bool usesSquareGrid() const { return squareGrid; }
+#if defined(OPENOSC_LITE)
+    // LITE draws Y-T and X-Y alone.
+    static constexpr bool showsSpectrum() { return false; }
+    static constexpr bool spectrumOnly() { return false; }
+    static constexpr bool graded() { return false; }
+    bool timeView() const { return mode == Mode::Time; }
+#else
     bool showsSpectrum() const { return mode == Mode::Spectrum || mode == Mode::SpectrumOverlay || mode == Mode::Waterfall; }
     bool timeView() const { return mode == Mode::Time || mode == Mode::SpectrumOverlay; } // Traces over a time axis.
     // A view of the FFT alone: no time traces, markers or time-domain history.
     bool spectrumOnly() const { return mode == Mode::Spectrum || mode == Mode::Waterfall; }
+#endif
     bool showsMath() const { return math != Math::Off && timeView(); }
+#if !defined(OPENOSC_LITE)
     // Auto follows Persistence, with a one-second default when Persistence is off.
     static constexpr uint16_t DensityHistoryMs = 1000;
     uint16_t densityHistoryMs(unsigned c) const {
@@ -277,14 +297,17 @@ struct Options {
         return graded() && (channels[0].hasDensityDuration() || channels[1].hasDensityDuration());
     }
     bool graded() const { return (mode == Mode::Time || mode == Mode::SpectrumOverlay) && (channels[0].graded() || channels[1].graded()); }
+#endif
     bool valid() const;
     bool sameTransform(const Options &other) const;
+#if !defined(OPENOSC_LITE)
     // The waterfall's rows stay valid: the same transform, scale and shown bins (GitHub #571).
     bool sameWaterfall(const Options &other) const;
     // The eye diagram's counts stay valid: its fold and what places a code on a row (a channel's gain,
     // position, inversion and held scale, the plot's grid). Zoom, pan, the held time/div, the FFT, the
     // trace looks and the persistence do not take part in it.
     bool sameEye(const Options &other) const;
+#endif
     // What HOLD may change to explore one record; a new capture starts from `saved` again.
     void restoreHeldView(const Options &saved);
 };

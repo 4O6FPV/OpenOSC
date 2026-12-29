@@ -1480,7 +1480,7 @@
         "controls_cursor_b_level": "Cursor b niveau",
         "controls_math_coupling": "MATH-koppeling",
         "controls_capture_reference": "CH{channel}-referentie vastleggen",
-        "controls_clear": "Geschiedenis en referentie wissen",
+        "controls_clear": {"full": "Geschiedenis en referentie wissen", "lite": "Geschiedenis wissen"},
         "controls_samples": "Samples",
         "controls_interpolation": "Interpolatie",
         "controls_fft_source": "FFT-bron",

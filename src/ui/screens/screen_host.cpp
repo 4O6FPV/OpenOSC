@@ -41,8 +41,13 @@ void ScreenHost::fitStatus(lv_obj_t *pill, TextRef text) {
     if (choice.font != lv_obj_get_style_text_font(pill, LV_PART_MAIN)) lv_obj_set_style_text_font(pill, choice.font, 0);
     statusFace_ = choice.font;
     statusWidth_ = std::min(choice.width + 2 * StatusBarLayout::PillPadding, StatusBarLayout::MaximumStatus);
+#if defined(OPENOSC_LITE)
+    statusRight_ = statusX_ + statusWidth_;
+#else
     placeQc();
+#endif
 }
+#if !defined(OPENOSC_LITE)
 // The QC pill: right after the state pill (a gap of StatusBarLayout::Gap), at its height.
 void ScreenHost::placeQc() {
     statusRight_ = statusX_ + statusWidth_;
@@ -85,10 +90,15 @@ void ScreenHost::qc(const char *text, uint32_t background, uint32_t ink) {
     lv_obj_set_style_text_color(qc_, lv_color_hex(ink), 0);
     placeQc();
 }
+#endif
 void ScreenHost::statusX(int x) {
     if (x == statusX_) return;
     statusX_ = x;
+#if defined(OPENOSC_LITE)
+    statusRight_ = statusX_ + statusWidth_;
+#else
     placeQc();
+#endif
     if (root_) placeStatus();
 }
 void ScreenHost::placeStatus() {
@@ -149,35 +159,47 @@ void ScreenHost::build(lv_obj_t *parent, const Theme &theme) {
     lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
     tone_ = StatusTone(255);
     statusFace_ = nullptr; // A new pill: fitted again.
+#if !defined(OPENOSC_LITE)
     qc_ = nullptr;
     qcText_[0] = 0; qcWidth_ = 0;
+#endif
     // Its meta group on the panel (the sign row); the AC frequency on the screen, after the elements:
     // over the trend's plot, which may reach under it.
     meterSummary_.create(elements_.get(ElementId::Measurements), meterPanel_, root_);
     scopeFooter_.create(elements_.get(ElementId::Measurements), theme);
+#if !defined(OPENOSC_LITE)
     meterTrend_.create(elements_.get(ElementId::Measurements), theme);
+#endif
     auto *dial = dial_.create(root_); // The dial first: the function sign is drawn over its empty corner.
     functionIcon_.create(root_);
     // The DMM's jacks line over the dial too (analog: at its top right, the frequency drawn under it).
     lv_obj_move_to_index(elements_.get(ElementId::Details), int32_t(lv_obj_get_index(dial)));
     meterCards_.create(parameters_);
     generatorSummary_.create(root_, theme);
+#if !defined(OPENOSC_LITE)
     decodeTable_.create(root_); // Two objects for the decoder, hidden until it shows.
     decodeStrip_.create(root_);
+#endif
     waveform_.inlineScales(theme.layout == LayoutPreset::Legacy);
     waveform_.colors(theme);
     waveform_.configure(theme.plot);
+#if !defined(OPENOSC_LITE)
     waveform_.filters(theme.filters);
+#endif
     waveform_.clear();
 }
 void ScreenHost::activate(MeasurementMode mode) {
     mode_ = mode; // First: theme() follows the mode.
+#if !defined(OPENOSC_LITE)
     if (mode != MeasurementMode::Multimeter) qc("", 0, 0); // The QC pill is the DMM's.
+#endif
     active_ = true;
     tone_ = StatusTone(255); // Applying the theme below resets the pill colours,
     statusFace_ = nullptr;   // its box and its face: fitted again.
     overlay_ = false;
+#if !defined(OPENOSC_LITE)
     meterTrend_.visible(false);
+#endif
     meterSummary_.visible(mode == MeasurementMode::Multimeter); // Every preset has the same DMM body.
     scopeFooter_.visible(mode == MeasurementMode::Oscilloscope); // Every preset, Legacy too: six readouts.
     // The DMM shows these itself (MeterScreen); every other screen has none.
@@ -186,7 +208,9 @@ void ScreenHost::activate(MeasurementMode mode) {
     dial_.visible(false);
     generatorSummary_.hide();
     meterCards_.visible(false);
+#if !defined(OPENOSC_LITE)
     decodeTable_.hide(); decodeStrip_.hide(); // The Scope places them again (placeScope).
+#endif
     if (mode != MeasurementMode::Oscilloscope) parameters_.untinted(); // Channel colours are the Scope's cards' alone.
     const auto &theme = this->theme();
     // The body behind the blocks (the small gaps between them) in this screen's background.
@@ -196,7 +220,9 @@ void ScreenHost::activate(MeasurementMode mode) {
     // apply() raises every element (its z order): the DMM's AC frequency goes back over them, over the
     // trend's plot in the measurements block.
     lv_obj_move_foreground(meterSummary_.secondary());
+#if !defined(OPENOSC_LITE)
     lv_obj_move_foreground(meterSummary_.dbm());
+#endif
     auto *reading = elements_.get(ElementId::Reading);
     MeterReading::release(reading);
     lv_obj_remove_local_style_prop(reading, LV_STYLE_TEXT_ALIGN, 0);
@@ -236,7 +262,9 @@ void ScreenHost::paintScope() {
         waveform_.roles(scopeLook_->color(ScopeRole::Trigger), scopeLook_->color(ScopeRole::TagText), scopeLook_->color(ScopeRole::Readout));
     else waveform_.roles(plot::Palette::FollowSource, plot::Palette::Contrast, t.foreground);
     scopeFooter_.theme(t);
+#if !defined(OPENOSC_LITE)
     decodeTable_.colors(t); decodeStrip_.colors(t);
+#endif
 }
 void ScreenHost::buttons(int y, int height) {
     auto *bar = elements_.get(ElementId::Parameters);
@@ -263,6 +291,7 @@ void ScreenHost::placeScope() {
     const auto &w = t[unsigned(ElementId::Waveform)];
     lv_obj_set_hidden(elements_.get(ElementId::Details), true); // Compact's scale line: the Scale and Position zones say it.
     lv_obj_set_hidden(elements_.get(ElementId::Parameters), false);
+#if !defined(OPENOSC_LITE)
     if (decoderShown_ && decoderView_ != decoding::View::Annotations) { // The decoder's own layout (§4.2).
         const bool split = decoderView_ == decoding::View::Split;
         lv_obj_set_hidden(measurements, true);
@@ -279,6 +308,7 @@ void ScreenHost::placeScope() {
         return;
     }
     decodeTable_.hide();
+#endif
     // The readouts row is the footer's: the full 320 px of its two panels (a theme's narrower box,
     // Legacy's x 10 / 300, would push the second channel's panel off the screen).
     lv_obj_set_pos(measurements, 0, readouts.y);
@@ -288,6 +318,7 @@ void ScreenHost::placeScope() {
     lv_obj_set_size(waveform, w.width, plot.height);
     lv_obj_set_hidden(waveform, false);
     buttons(keys.y, keys.height);
+#if !defined(OPENOSC_LITE)
     // Wave + annotations: the strip over the plot's bottom rows, in the plot's columns.
     const auto &options = waveform_.options();
     const bool timeAxis = options.mode == plot::Mode::Time || options.mode == plot::Mode::SpectrumOverlay;
@@ -301,7 +332,9 @@ void ScreenHost::placeScope() {
         decodeStrip_.hide();
         waveform_.bottomInset(0);
     }
+#endif
 }
+#if !defined(OPENOSC_LITE)
 void ScreenHost::decoder(bool shown, decoding::View view) {
     const auto &options = waveform_.options();
     const bool wantStrip = shown && view == decoding::View::Annotations &&
@@ -312,6 +345,7 @@ void ScreenHost::decoder(bool shown, decoding::View view) {
     decoderShown_ = shown; decoderView_ = view;
     if (root_ && mode_ == MeasurementMode::Oscilloscope && !overlay_) placeScope();
 }
+#endif
 void ScreenHost::generatorArrangement(const GeneratorArrangement &order) {
     if (!order.valid() || order == generatorOrder_) return;
     generatorOrder_ = order;
@@ -359,7 +393,9 @@ void ScreenHost::overlay(bool parameters) {
         const auto id = ElementId(i);
         lv_obj_set_hidden(elements_.get(id), id != ElementId::Status && !(parameters && id == ElementId::Parameters));
     }
+#if !defined(OPENOSC_LITE)
     decodeTable_.hide(); decodeStrip_.hide();
+#endif
     if (parameters) buttons(ScreenLayout::MenuKeysY); // Over a menu: the same bar, at the bottom over the keys.
 }
 } // namespace openosc::ui

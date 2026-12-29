@@ -15,8 +15,10 @@ namespace openosc::scope {
 //   width j - i as above; trigger point j.
 // - Transition: from the first point above the low level (i) to the first point above the high level
 //   (k) with no return to the low level between; time k - i points; trigger point k.
+#if !defined(OPENOSC_LITE)
 // - Video: each sync pulse is measured as Width measures a pulse and classified by its width; the
 //   event's pulse triggers at its first point back j. Fields and lines also depend on earlier pulses.
+#endif
 // Times are counted in whole points at the record's own rate (FrameMetadata::samplesPerSecond, the
 // rational rate the capture realized), and a limit T is compared exactly with T x rate (Limit), so a
 // condition holds for the measured time, which is within one sample period of the true one.
@@ -58,9 +60,11 @@ public:
 
 private:
     enum class Phase : uint8_t { Idle, Inside, Ending, Done };
+#if !defined(OPENOSC_LITE)
     // Classifies the finished sync pulse from start_ to end_ and returns true when it is the event.
     bool videoPulse();
     uint32_t points(uint64_t ns) const { return uint32_t(limit(uint32_t(ns), rate_).whole); }
+#endif
     bool past(int o) const { return o > high_ || o >= rail_; }
     TriggerType type_;
     TriggerCondition condition_;
@@ -70,6 +74,7 @@ private:
     Phase phase_ = Phase::Idle;
     bool armed_ = false, reached_ = false;
     Rational rate_;
+#if !defined(OPENOSC_LITE)
     VideoEvent event_ = VideoEvent::AnyField;
     uint32_t halfLineNs_ = 32000, lineNs_ = 64000;
     uint32_t lastLine_ = 0, anchor_ = 0, remaining_ = 0; // The Line event's last counted pulse and half lines still to count.
@@ -78,5 +83,6 @@ private:
     // lastBroad_ starts true: a broad pulse counts as a field start only after a narrower pulse, so a
     // vertical interval whose first broad pulse the record cut never starts a field at its second one.
     bool resolved_ = false, lastValid_ = false, lastBroad_ = true, lineArmed_ = false;
+#endif
 };
 } // namespace openosc::scope

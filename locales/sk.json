@@ -1595,7 +1595,7 @@
         "controls_cursor_b_level": "Úroveň kurzora B",
         "controls_math_coupling": "Viazanie MATH",
         "controls_capture_reference": "Zachytiť referenciu CH{channel}",
-        "controls_clear": "Vymazať históriu a referenciu",
+        "controls_clear": {"full": "Vymazať históriu a referenciu", "lite": "Vymazať históriu"},
         "controls_samples": "Vzorky",
         "controls_interpolation": "Interpolácia",
         "controls_fft_source": "Zdroj FFT",

@@ -7,7 +7,11 @@
 
 namespace openosc::scpi {
 namespace {
+#if defined(OPENOSC_LITE)
+constexpr const char *Folders[] = {"SCREENSHOTS"}; // Under Layout::Root.
+#else
 constexpr const char *Folders[] = {"SCREENSHOTS", "LOGS", "CAPTURES", "DECODE", "FRA"}; // Under Layout::Root.
+#endif
 // The next field up to ',' (quotes stripped); p stops at the comma or the end.
 bool field(const char *&p, char *out, size_t size) {
     const char quote = *p == '"' || *p == '\'' ? *p++ : 0;
@@ -54,7 +58,11 @@ bool Engine::systemCommand(const Command &c) {
         const auto instrument = backend_.instrumentFeatures();
         const auto &b = instrument.board;
         reply("MODEL=%s,FW=%s,CHAN=2,REC=%lu,GEN=%s,DMM=%u,INTL=%s,PAR=1,UPL=1,INST=1,"
+#if defined(OPENOSC_LITE)
+              "DATA=WAVE;ENV;VIEW;MEAS;CONT;MENU;PROF,CAL=ZERO;GAIN%s",
+#else
               "DATA=WAVE;ENV;VIEW;MEAS;SPEC;BODE;DEC;CONT;MENU;LOOKS;BODECTL;TONE;PROF,CAL=ZERO;GAIN%s",
+#endif
               instrument.model, backend_.version(), static_cast<unsigned long>(scope::RecordDepth::Maximum),
               b.generator == board::GeneratorDriver::Dac ? "DAC" : "SERIAL",
               b.dmmCounts == board::DmmCounts::Counts25000 ? 25000U : 66000U,

@@ -15,7 +15,11 @@ void ApplicationController::openPanel(Panel panel, const ui::PropertyList &list,
     view_.properties(list, navigator_);
 }
 void ApplicationController::backPanel() {
+#if defined(OPENOSC_LITE)
+    if (generatorPageBack()) return; // A tool's nested page: back to its parent's row.
+#else
     if (decoderPageBack() || generatorPageBack()) return; // A tool's nested page: back to its parent's row.
+#endif
     if (scopeMenuBack()) return;
     closePanel();
 }
@@ -140,7 +144,11 @@ void ApplicationController::frequencyPanelKeys(uint32_t keys, uint32_t now) {
         auto settings = data_.generator().settings();
         generator::Tuning::set(settings, frequencyEditor_.value());
         if (!applyGenerator(settings, now)) {
+#if defined(OPENOSC_LITE)
+            view_.notify(Tooltip::Unavailable, tr(TextId::MsgUnsupportedOutputFrequency), now);
+#else
             view_.notify(Tooltip::Unavailable, settings.arbitrary() ? tr(TextId::MsgUnsupportedSampleRate) : tr(TextId::MsgUnsupportedOutputFrequency), now);
+#endif
             return;
         }
         closePanel();

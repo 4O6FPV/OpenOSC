@@ -84,19 +84,33 @@ public:
     }
     unsigned count() const override { return size(page_); }
     unsigned map(unsigned row) const override { return at(page_, row); }
+#if !defined(OPENOSC_LITE)
     bool separatorAbove(unsigned row) const override { return page_ == Page::Root && at(page_, row) == ScopeActions::Spectrum; }
+#endif
 private:
+#if defined(OPENOSC_LITE)
+    static unsigned size(Page page) { return page == Page::Root ? 6 : page == Page::Position ? 5 : 0; }
+#else
     // PWM-only generators support neither arbitrary tables nor the sine output used by Bode.
     static unsigned size(Page page) { return page == Page::Root ? (generator::PwmOnly ? 10 : 12) : page == Page::Save ? 2 : page == Page::Position ? 5 : 0; }
+#endif
     static unsigned at(Page page, unsigned row) {
         using A = ScopeActions;
         // What to capture, show and measure, then the actions; under a line, the analyses.
+#if defined(OPENOSC_LITE)
+        static constexpr uint8_t root[] = {A::Display, A::Acquisition, A::Measurements, A::Cursors, A::ArmSingle, A::PositionReset};
+#else
         static constexpr uint8_t root[] = {A::Display, A::Acquisition, A::Measurements, A::Cursors, A::ArmSingle, A::PositionReset,
                                            A::SaveWaveform, A::Spectrum, A::Eye, A::Decoder, A::Clone, A::Bode};
         static constexpr uint8_t save[] = {A::SaveCsvGz, A::SaveRawGz};
+#endif
         static constexpr uint8_t position[] = {A::ResetPan, A::CenterChannels, A::CenterTrigger, A::TriggerMidpoint, A::ResetZoom};
         if (row >= size(page)) return A::Count;
+#if defined(OPENOSC_LITE)
+        return page == Page::Root ? root[row] : position[row];
+#else
         return page == Page::Root ? root[row] : page == Page::Save ? save[row] : position[row];
+#endif
     }
     Page page_;
 };

@@ -22,6 +22,7 @@ namespace {
     else follow.forget();
 }
 } // namespace
+#if !defined(OPENOSC_LITE)
 bool ApplicationController::meterTemperatureSettings(dmm::TemperatureSettings settings, uint32_t now) {
     if (!settings.valid()) return false;
     if (settings == prefs_.meter.temperature) return true;
@@ -31,6 +32,7 @@ bool ApplicationController::meterTemperatureSettings(dmm::TemperatureSettings se
     dataRefresh_ = true;
     return true;
 }
+#endif
 
 // The saved settings onto the instruments (boot, Reload settings JSON). `prefs_` keeps what was saved
 // wherever a part could not be applied (the screen shows what runs): a failed start never overwrites
@@ -50,9 +52,11 @@ PreferencesResult ApplicationController::applyDataPreferences() {
     result.generator = data_.generator().configure(InstrumentState::generator(prefs_));
     if (result.generator) InstrumentState::capture(data_.generator().settings(),prefs_);
     result.meterRequested = data_.meterEnabled();
+#if !defined(OPENOSC_LITE)
     data_.configureMeterTemperature(prefs_.meter.temperature);
     data_.meter().configureCurrentLoop(prefs_.meter.currentLoop);
     data_.meter().configureClamp(prefs_.meter.clamp);
+#endif
     if (result.meterRequested) {
         result.meter = selectSavedMeterFunction();
         meterRestore_.arm(result.meter);
@@ -80,16 +84,22 @@ bool ApplicationController::selectInterleave(scope::InterleaveMode mode, uint32_
 // The MODE key and SYST:MODE: one path. A different measurement changes the USB profile (the device
 // reconnects); the DMM restores its saved function. Also in Remote and headless (SCPI): no UI then.
 ApplicationController::ModeChange ApplicationController::selectMode(MeasurementMode next, uint32_t now) {
+#if !defined(OPENOSC_LITE)
     if (panel_ == Panel::Recorder) return ModeChange::Busy;
+#endif
     if (next == state_.mode) return ModeChange::Selected;
     if (!data_.parallel() && !cancelAuto(now)) return ModeChange::Busy;
+#if !defined(OPENOSC_LITE)
     if (panel_ == Panel::Bode) finishBode(now, Tooltip::Done, nullptr); // Any path (SCPI too): the instrument restored first.
     if (bodeOwns()) return ModeChange::Busy; // Its restore refused (busy) or unconfirmed: tried again, then the mode.
+#endif
     const auto previousMeasurement = data_.measurementMode();
     if (!data_.select(next)) return ModeChange::Refused; // The menu and its edit stay as they are.
     dropEdit(now);
     state_.mode = next;
+#if !defined(OPENOSC_LITE)
     if (next != MeasurementMode::Multimeter) releaseKeptTrend();
+#endif
     Board::configurePe10(state_.mode == MeasurementMode::Generator);
     ++counterEpoch_; // The counter overlay averages a Scope visit only.
     state_.settingsOpen = false;
@@ -97,9 +107,11 @@ ApplicationController::ModeChange ApplicationController::selectMode(MeasurementM
     beginScopeMenu(); // The Scope menus' way back goes with their panel.
     if (previousMeasurement != data_.measurementMode() && usb_) usb_->profileChanged(now);
     if (state_.mode == MeasurementMode::Multimeter && !data_.parallel()) {
+#if !defined(OPENOSC_LITE)
         // Entering the DMM screen starts a new ampere-hour count (GitHub #132), also from GEN, where the
         // DMM kept measuring (DataAccess::select resets only when its own mode changes).
         data_.meter().resetCharge();
+#endif
         const bool requested = selectSavedMeterFunction();
         meterRestore_.arm(requested);
         if (!requested && uiReady_) view_.notify(Tooltip::Critical, tr(TextId::MsgDmmFunctionSelectionFailed),now);
@@ -109,12 +121,18 @@ ApplicationController::ModeChange ApplicationController::selectMode(MeasurementM
     changed(now);
     if (uiReady_) view_.measurement(state_);
     // Leaving the DMM (Scope, generator) ends the QC check: its checks are saved as a log file (on the new screen's notice).
+#if !defined(OPENOSC_LITE)
     if (qc_.enabled && state_.mode != MeasurementMode::Multimeter) qcExit(now);
+#endif
     return ModeChange::Selected;
 }
 bool ApplicationController::setParallel(bool enabled, uint32_t now) {
     if (data_.parallel() == enabled) return true;
+#if defined(OPENOSC_LITE)
+    if (autoBusy()) return false;
+#else
     if (autoBusy() || bodeOwns()) return false;
+#endif
     const auto previous = data_.measurementMode();
     const bool meterWasEnabled = data_.meterEnabled();
     if (!data_.setParallel(enabled, state_.mode)) return false;
@@ -295,6 +313,7 @@ bool ApplicationController::requestGeneratorOutput(bool on, uint32_t now) {
 void ApplicationController::followGeneratorOutput(uint32_t now) {
     if (startup_.follow(prefs_, GeneratorStartup::confirmed(data_.generator())) && prefs_.generatorStartup) changed(now);
 }
+#if !defined(OPENOSC_LITE)
 bool ApplicationController::commitArbitrary(const void *owner, unsigned points, generator::ArbitrarySource source, uint32_t now, uint32_t selectRate) {
     auto &output = data_.generator();
     const bool done = output.commitArbitrary(owner, points, source, selectRate) == std::remove_reference_t<decltype(output)>::Commit::Done;
@@ -318,6 +337,7 @@ bool ApplicationController::commitArbitrary(const void *owner, unsigned points, 
     dataRefresh_ = true;
     return done;
 }
+#endif
 bool ApplicationController::applyGenerator(const generator::Settings &settings, uint32_t now) {
     if (data_.zeroBusy()) return false;
     if (!data_.generator().configure(settings)) return false;
@@ -332,12 +352,16 @@ bool ApplicationController::applyGenerator(const generator::Settings &settings, 
     switch (panel_) {
     case Panel::Trigger: triggerKeys(keys, now, fine); break;
     case Panel::Analyze: analyzeKeys(keys, now); break;
+#if !defined(OPENOSC_LITE)
     case Panel::Clone: cloneKeys(keys, now); break;
+#endif
 #if OPENOSC_PLUGINS
     case Panel::Plugins: pluginKeys(keys, now); break;
 #endif
+#if !defined(OPENOSC_LITE)
     case Panel::Decoder: decoderPanelKeys(keys, now); break;
     case Panel::Bode: bodeKeys(KeyEvents{}, keys, now); break; // onKeys hands it on first (MODE included).
+#endif
     default: editorKeys(keys, now, fine, repeated); break;
     }
 }
@@ -349,10 +373,13 @@ bool ApplicationController::applyGenerator(const generator::Settings &settings, 
     case Panel::Display: plotKeys(keys, now, fine); break;
     case Panel::Frequency: frequencyKeys(keys, now); break;
     case Panel::Meter: meterPanelKeys(keys, now); break;
+#if !defined(OPENOSC_LITE)
     case Panel::MeterAppearance: meterAppearanceKeys(keys, now); break;
     case Panel::MeterHold: meterHoldKeys(keys, now); break;
     case Panel::MeterQc: meterQcKeys(keys, now); break;
+#endif
     case Panel::MeterVoltageWarning: meterVoltageWarningKeys(keys, now); break;
+#if !defined(OPENOSC_LITE)
     case Panel::MeterCurrentLoop: meterCurrentLoopKeys(keys, now); break;
     case Panel::MeterLog: meterLogKeys(keys, now); break;
     case Panel::Sessions: break; // onKeys hands it its keys (sessionKeys).
@@ -363,11 +390,14 @@ bool ApplicationController::applyGenerator(const generator::Settings &settings, 
     case Panel::GeneratorLayout: generatorLayoutKeys(keys, now); break;
     case Panel::ScopeColors: scopeColorsKeys(keys, now); break;
     case Panel::Themes: themeKeys(keys, now); break;
+#endif
     case Panel::Channel:
     case Panel::Acquisition: scopeEditorKeys(keys, now); break;
     case Panel::Measurements: measurementKeys(keys, now); break;
     case Panel::Generator: generatorEditorKeys(keys, now); break;
+#if !defined(OPENOSC_LITE)
     case Panel::AwgFiles: awgFileKeys(keys, now); break;
+#endif
     default: dataKeys(keys, now, fine, repeated); break;
     }
 }
@@ -375,11 +405,17 @@ void ApplicationController::dataKeys(uint32_t keys, uint32_t now, bool fine, uin
     if (!keys) return;
     beginScopeMenu(); // No panel open (also after MODE, which drops it without closePanel).
     switch (state_.mode) {
+#if defined(OPENOSC_LITE)
+    case MeasurementMode::Oscilloscope: scopeKeys(keys, now, fine, repeated); break;
+#else
     case MeasurementMode::Oscilloscope: if (decoderScreen()) decoderKeys(keys, now); else scopeKeys(keys, now, fine, repeated); break;
+#endif
     case MeasurementMode::Multimeter:
+#if !defined(OPENOSC_LITE)
         // An arrow held through the end of a trend scroll must not cycle the other displays.
         if (prefs_.meter.display == 2 && data_.meter().hasKeptTrend() && !data_.meter().trendArchive())
             keys &= ~(repeated & Keypad::Right);
+#endif
         if (keys) meterKeys(keys, now);
         break;
     case MeasurementMode::Generator: generatorKeys(keys, now); break;

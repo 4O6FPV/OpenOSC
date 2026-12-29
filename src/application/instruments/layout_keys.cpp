@@ -1,6 +1,7 @@
 #include "openosc/application/controller.hpp"
 
 namespace openosc {
+#if !defined(OPENOSC_LITE)
 // The saved looks to the view: block orders and Scope colours. Each is a no-op when the view
 // already has it, and none reaches the capture, HOLD or the measurements.
 void ApplicationController::applyLooks() {
@@ -9,21 +10,30 @@ void ApplicationController::applyLooks() {
     view_.meterArrangement(prefs_.meter.digitalArrangement, prefs_.meter.analogArrangement);
     view_.scopeAppearance(prefs_.scope.appearance);
 }
+#endif
 const Theme &ApplicationController::activeTheme() const {
+#if !defined(OPENOSC_LITE)
     if (themePreview_) return *themePreview_; // The theme list shows the framed one.
+#endif
     return prefs_.useBuiltinTheme() ? Theme::builtin() : themes_.theme();
 }
 void ApplicationController::buildView(const plot::Options *plot) {
+#if !defined(OPENOSC_LITE)
     releaseKeptTrend(); // The GUI heap whole for the new view.
     const auto filters = view_.waveform().filters(); // A rebuild keeps them, as it keeps `plot`.
+#endif
     view_.build(activeTheme());
 #if OPENOSC_PLUGINS
     rebuiltPlugins();
 #endif
     const auto &saved = prefs_.theme == Preferences::ThemeMode::BuiltinDefaults ? Theme::builtin() : themes_.theme();
     view_.waveform().configure(plot ? *plot : saved.plot);
+#if defined(OPENOSC_LITE)
+    view_.scopeAppearance(prefs_.scope.appearance);
+#else
     view_.waveform().filters(plot ? filters : saved.filters);
     applyLooks();
+#endif
     dataRefresh_ = counterStale_ = true;
 }
 // A rebuild while the view is up (a theme, a language, missing fonts). Open Settings is redrawn by its
@@ -34,6 +44,7 @@ void ApplicationController::rebuildView() {
     buildView(&plot);
     if (!state_.settingsOpen && panel_ == Panel::None) view_.measurement(state_);
 }
+#if !defined(OPENOSC_LITE)
 // One LAYOUT list's keys: a committed position is saved and restyles the screen (applyLooks); the
 // other rows already show the shifted order. True on Back (the caller opens the parent panel).
 template<class Block> bool ApplicationController::layoutKeys(uint32_t keys, ui::ArrangementProperties<Block> &editor,
@@ -104,4 +115,5 @@ void ApplicationController::applyScopeColors(const ScopeAppearance &appearance, 
     prefs_.scope.appearance = appearance;
     changed(now); applyLooks();
 }
+#endif
 } // namespace openosc

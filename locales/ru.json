@@ -1614,6 +1614,7 @@
         "controls_math_coupling": "Связь MATH",
         "controls_capture_reference": "Записать опорный CH{channel}",
         "controls_clear": {
+            "lite": "Очистить историю",
             "full": "Очистить историю и опорный",
             "short": "Очистить историю"
         },

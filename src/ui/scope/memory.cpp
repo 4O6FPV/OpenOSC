@@ -22,10 +22,12 @@ ColumnCache &applicationColumns() {
     static ColumnCache columns; // DTCM: the reduction writes it column by column.
     return columns;
 }
+#if !defined(OPENOSC_LITE)
 scope::SpectrumStorage &applicationSpectrum() {
     // Zero-wait DTCM: the transform would otherwise spend tens of milliseconds in
     // non-cached AXI SRAM, stalling the main loop and the masters that share that bus.
     static scope::SpectrumStorage spectrum;
     return spectrum;
 }
+#endif
 } // namespace openosc::plot

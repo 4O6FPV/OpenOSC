@@ -12,7 +12,11 @@ bool DataAccess::resumeScope(const ScopeRequest &request) {
     // record leaves the store but its bytes stay until the first DMA transfer, and every refusal
     // comes before that, so a refused
     // RUN puts the same record back into HOLD.
+#if defined(OPENOSC_LITE)
+    if (store_.busy() || !validateScope(request)) return false;
+#else
     if (recorder_.busy() || recordPending_ || store_.busy() || !validateScope(request)) return false;
+#endif
     const auto previous = request_;
     request_ = request;
     scope::SamplePlan plan;

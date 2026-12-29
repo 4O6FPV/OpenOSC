@@ -59,6 +59,7 @@ bool updateRate(const Rational &frequency, unsigned count, Rational &rate) {
     return true;
 }
 }
+#if !defined(OPENOSC_LITE)
 double Program::frequency(uint32_t elapsedMs) const {
     const uint32_t pass = tenths * 100U;
     double fraction = double(elapsedMs % (direction == Direction::UpDown ? 2 * pass : pass)) / pass;
@@ -67,6 +68,7 @@ double Program::frequency(uint32_t elapsedMs) const {
     const double a = Hertz[low], b = Hertz[high];
     return mode == Mode::Log ? a * std::pow(b / a, fraction) : a + (b - a) * fraction;
 }
+#endif
 bool Settings::valid() const {
     if (!DacScale::valid(scale.millivolts) || !program.valid() || (program.active() && (arbitrary() || board::Current::Features.generator != board::GeneratorDriver::Dac))) return false;
     return static_cast<unsigned>(shape) < ShapeCount && frequencyHz.valid() &&
@@ -96,7 +98,9 @@ bool WaveTable::build(const Settings &settings, uint16_t *samples, size_t count)
     if (!settings.valid() || settings.arbitrary() || !samples || count < 2 || count > 4096)
         return false; // Arbitrary samples are loaded (ArbitraryBanks), never built.
     const auto &p = settings.program;
+#if !defined(OPENOSC_LITE)
     const size_t total = count;
+#endif
     if (count % p.periods()) return false;
     count /= p.periods();
     if (count < 2) return false;
@@ -132,11 +136,13 @@ bool WaveTable::build(const Settings &settings, uint16_t *samples, size_t count)
                      : value > codes.maximum ? codes.maximum
                                                     : value;
     }
+#if !defined(OPENOSC_LITE)
     if (p.bursting()) {
         for (unsigned i = 1; i < p.cycles; ++i) std::copy_n(samples, count, samples + i * count);
         const uint16_t idle = settings.shape == Shape::Sine ? samples[0] : codes.minimum;
         std::fill(samples + p.cycles * count, samples + total, idle);
     }
+#endif
     return true;
 }
 bool OutputPlan::calculate(const Settings &settings, uint32_t clock, OutputPlan &output, unsigned points) {

@@ -58,6 +58,9 @@ struct TriggerSettings {
     // line sync 4.5-4.9 us, broad from 26.9 us) the classes then stay inside their bounds. Below it no
     // video event triggers.
     static constexpr uint32_t MinimumVideoRate = 1000000;
+#if defined(OPENOSC_LITE)
+    static constexpr uint32_t videoSearchMs() { return 0; } // LITE has no Video trigger: valid() refuses it.
+#else
     // Timed searches cover a complete recurrence, plus the sync history needed to qualify it.
     constexpr uint32_t videoSearchMs() const {
         if (type != TriggerType::Video) return 0;
@@ -69,6 +72,7 @@ struct TriggerSettings {
         }
         return 0;
     }
+#endif
     bool valid() const;
     bool qualified() const { return type != TriggerType::Edge; }
     bool twoLevels() const { return type == TriggerType::Runt || type == TriggerType::Transition; }

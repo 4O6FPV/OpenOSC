@@ -31,15 +31,25 @@ unsigned MeterCards::signs(unsigned index, S (&output)[MaximumSigns]) const {
     case 3:
         output[0] = currentInput_ ? S::MilliampsDc : S::MillivoltsDc;
         output[1] = currentInput_ ? S::MilliampsAc : S::MillivoltsAc;
+#if defined(OPENOSC_LITE)
+        return 2;
+#else
         output[2] = currentInput_ ? S::CurrentLoop : S::Temperature;
         return showExtra_ || output[2] == active_ ? 3 : 2;
+#endif
     default: return 0;
     }
 }
+#if defined(OPENOSC_LITE)
+void MeterCards::show(dmm::Function active, bool beeper, bool currentInput, uint32_t highlight, uint32_t muted) {
+    const auto symbol = FunctionSymbols::of(active, beeper);
+    if (symbol == active_ && currentInput == currentInput_ && highlight == highlight_ && muted == muted_) return;
+#else
 void MeterCards::show(dmm::Function active, bool beeper, bool currentInput, uint32_t highlight, uint32_t muted, bool showExtra) {
     const auto symbol = FunctionSymbols::of(active, beeper);
     if (symbol == active_ && showExtra == showExtra_ && currentInput == currentInput_ && highlight == highlight_ && muted == muted_) return;
     showExtra_ = showExtra;
+#endif
     active_ = symbol; currentInput_ = currentInput; highlight_ = highlight; muted_ = muted;
     for (auto *row : rows_) if (row) lv_obj_invalidate(row);
 }
@@ -59,9 +69,13 @@ void MeterCards::draw(lv_event_t *event) {
     const bool accented = self.bar_->accented(index);
     const uint32_t lit = accented ? ink : ParameterBar::readable(self.highlight_, fill);
     const uint32_t unlit = accented ? ParameterBar::faded(ink, fill) : self.muted_;
+#if defined(OPENOSC_LITE)
+    constexpr int height = SignHeight, gap = Gap;
+#else
     const bool fineVoltage = index == 3 && count == 3;
     const int height = fineVoltage ? SignHeight - 2 : SignHeight;
     const int gap = fineVoltage ? 1 : Gap;
+#endif
     int x = area.x1 + Inset;
     const int y = area.y1 + (SignHeight - height) / 2;
     for (unsigned i = 0; i < count; ++i) {

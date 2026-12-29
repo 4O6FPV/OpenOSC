@@ -7,15 +7,20 @@
 #include "openosc/measurement/dmm/session.hpp"
 #include "openosc/instrument/mode.hpp"
 #include "openosc/data/memory.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/decode/settings.hpp"
+#endif
 #include "openosc/data/performance.hpp"
 #include "openosc/platform/idle_policy.hpp"
 #include "openosc/board/capabilities.hpp"
 #include "openosc/companion/buzzer.hpp"
 #include "openosc/companion/signal_levels.hpp"
 
+#if !defined(OPENOSC_LITE)
 namespace openosc::scope { struct BodePoint; }
+#endif
 namespace openosc::scpi {
+#if !defined(OPENOSC_LITE)
 enum class PluginField : uint8_t { Count, Parameter, Channel, Result };
 struct SpectrumReading {
     const float *amplitudes = nullptr;
@@ -40,10 +45,12 @@ struct BodeReading {
     unsigned points = 0, measured = 0;
     uint32_t sweep = 0;
 };
+#endif
 struct InstrumentFeatures {
     const char *model = "";
     board::Capabilities board{};
 };
+#if !defined(OPENOSC_LITE)
 // The DMM hold modes as the PC sees them (docs/DMM_AUTO_HOLD.md): the saved settings and the cycle.
 struct MeterHold {
     dmm::HoldSettings settings;
@@ -61,6 +68,7 @@ struct DecodeReport {
     uint32_t revision = 0;
     uint64_t timestampUs = 0;
 };
+#endif
 // The menus a host reads and sets row by row (GitHub #333, <menu>:CONTrol and the layouts, colours and
 // actions): Analyze and Bode also name their actions (ANALyze:ACTion, BODE:ACTion).
 enum class Menu : uint8_t { Display, Channel1, Channel2, Acquisition, Measurements, Meter, ScopeLayout,
@@ -74,10 +82,12 @@ struct MenuRow {
     unsigned options = 0;
     char text[64] = "";
 };
+#if !defined(OPENOSC_LITE)
 // The protocol's SCPI name (DECode:PROTocol, DECode:RESult?): OFF, UART, I2C, SPI, LIN, CAN, RS232,
 // RS485, DMX512, ONEWIRE, MODBUS, WS2812, IR, MDIO, MAVLINK, SBUS, CRSF, DSHOT, DCF77, SDI12, SMBUS, SWD,
 // CJTAG, I3C, MIDI. CANFD is an alias of CAN.
 const char *decodeProtocolName(decoding::Protocol protocol);
+#endif
 // Called only by the foreground dispatcher. A frame remains leased until releaseFrame().
 class Backend {
 public:
@@ -115,8 +125,10 @@ public:
     virtual dmm::Function meterFunction() const { return dmm::Functions::reported(meter()); }
     virtual DataStatus meterStatus() const = 0;
     virtual bool selectFunction(dmm::Function) = 0;
+#if !defined(OPENOSC_LITE)
     virtual dmm::TemperatureSettings meterTemperature() const { return {}; }
     virtual bool meterTemperature(dmm::TemperatureSettings) { return false; }
+#endif
     virtual bool setAuto(bool) = 0;
     virtual bool setRange(unsigned) = 0;
     // The panel's HOLD and REL, and the statistics of the DMM screen (Session: one owner, the same
@@ -124,12 +136,14 @@ public:
     virtual bool holdMeter(bool) = 0;
     virtual bool relativeMeter(bool) = 0;
     virtual dmm::StatisticsView meterStatistics() const = 0; // As the DMM screen shows it.
+#if !defined(OPENOSC_LITE)
     // The hold modes: their settings (saved and applied as Measurement > Hold does: a running cycle
     // ends, none starts; false: not taken), the cycle armed as the HOLD key arms it (false: Manual,
     // not the DMM, a manual HOLD in force), and the state. meter() reports a snapshot as held.
     virtual MeterHold meterHold() const { return {}; }
     virtual bool meterHold(const dmm::HoldSettings &) { return false; }
     virtual bool armMeterHold() { return false; }
+#endif
     virtual void resetMeterStatistics() = 0;
     // The MODE screen, as the MODE key selects it. A different measurement (Scope <-> DMM) changes the
     // USB profile: the device reconnects, as after MODE on the panel. In parallel() only the screen changes.
@@ -145,6 +159,7 @@ public:
     virtual generator::Snapshot generator() const = 0;
     virtual bool configureGenerator(const generator::Settings &) = 0;
     virtual bool output(bool enabled) = 0;
+#if !defined(OPENOSC_LITE)
     // SOURce:ARBitrary (ZT703S AWG, docs/AWG.md): a session's definite block of int16 DAC codes, staged
     // as it comes (`owner`: the session; one stage at a time on the instrument). begin: 0, BlockSink::
     // Wait (this session's earlier block is not taken yet) or the error (-200 another session's or
@@ -157,6 +172,7 @@ public:
     virtual int16_t arbitraryCommit(const void *) { return -241; }
     virtual void arbitraryAbort(const void *) {}
     virtual size_t arbitraryRead(uint32_t, uint32_t, uint8_t *, size_t) { return 0; }
+#endif
     // Startup output (GeneratorStartup): true restores the last confirmed output at boot, false off.
     virtual bool generatorStartup() const = 0;
     virtual bool generatorStartup(bool restore) = 0;
@@ -258,11 +274,13 @@ public:
     // board, refused now (Bode, calibration, AutoSetup, a file operation) or by the setter itself.
     virtual int16_t settingRead(const char *, char *out, size_t size) { if (size) *out = 0; return -113; }
     virtual int16_t settingWrite(const char *, const char *, bool &capture) { capture = false; return -113; }
+#if !defined(OPENOSC_LITE)
     // Only an already running plugin. No remote load, enable, file actions or key events.
     virtual const char *pluginStatus() const { return nullptr; }
     virtual int16_t pluginCommand(const char *) { return -113; }
     virtual const char *pluginId() const { return nullptr; }
     virtual int16_t pluginField(PluginField, unsigned, bool, double &) { return -113; }
+#endif
     virtual int16_t settingKeys(const char *, uint32_t, char *out, size_t size, uint32_t &count, uint32_t &total) {
         if (size) *out = 0;
         count = total = 0;
@@ -288,6 +306,7 @@ public:
     // capture is true when the writer returned its kept record before a capture change.
     virtual int16_t menuWrite(Menu, const char *, const int32_t *, bool &capture) { capture = false; return -113; }
     virtual int16_t menuAction(Menu, const char *, bool &capture) { capture = false; return -113; }
+#if !defined(OPENOSC_LITE)
     // DECode: (decoder builds). report: false when the build has no decoder. One CSV export at a time
     // (DECode:DATA?): begin gives its ticket (0: `error` -200 busy, -230 no finished result), measure()
     // its size (1 known, 0 not yet, -1 cancelled), read() its bytes (0 before the end: cancelled), end()
@@ -313,6 +332,7 @@ public:
     virtual SpectrumReading spectrumReading() const { return {}; }
     virtual SpectrumDistortionReading spectrumDistortion() const { return {}; }
     virtual BodeReading bodeReading() const { return {}; }
+#endif
     virtual InstrumentFeatures instrumentFeatures() const { return {}; }
     // usb.legacy_identity (GitHub #551): *IDN? names the session profile's legacy model (DS1052 or
     // XDM1041) instead of the board.

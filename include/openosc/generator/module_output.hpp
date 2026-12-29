@@ -56,6 +56,9 @@ public:
     const Settings &settings() const { return settings_; }
     const OutputPlan &plan() const { return plan_; }
     // No DAC: no clock limit, no stream faults.
+#if defined(OPENOSC_LITE)
+    Snapshot snapshot() const { return {settings_, plan_, status(), requested_, 0, 0, OutputFault::None}; }
+#else
     Snapshot snapshot() const {
         return {settings_, plan_, status(), requested_, 0, 0, OutputFault::None, banks_.points(), banks_.source(), banks_.revision(), banks_.samples()};
     }
@@ -74,6 +77,7 @@ public:
     void abortArbitrary(const void *owner) { banks_.abort(owner); }
     bool holdsArbitrary(const void *owner) const { return banks_.holds(owner); }
     const uint16_t *arbitrarySamples() const { return banks_.samples(); } // points() codes; null: none.
+#endif
 
 private:
     bool start();
@@ -85,7 +89,9 @@ private:
     bool frame(const Settings &settings, bool on, ModuleWave::Frame &frame) const;
     void planned(const ModuleWave::Frame &frame) { plan_ = {}; plan_.count = uint16_t(frame.timing.count); plan_.actualHz = frame.actualHz; }
     void failed(uint32_t now);
+#if !defined(OPENOSC_LITE)
     ArbitraryBanks banks_;
+#endif
     ModuleLink link_;
     ModuleRecovery recovery_;
     Settings settings_;

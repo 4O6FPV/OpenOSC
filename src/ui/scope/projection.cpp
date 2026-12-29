@@ -2,7 +2,9 @@
 #include "openosc/ui/scope/source.hpp"
 #include "openosc/ui/scope/column_cache.hpp"
 #include "openosc/ui/scope/math_scale.hpp"
+#if !defined(OPENOSC_LITE)
 #include "phosphor.hpp"
+#endif
 #include <algorithm>
 #include <optional>
 #include <cmath>
@@ -28,6 +30,7 @@ struct Bucket {
         last = value;
         ++count;
     }
+#if !defined(OPENOSC_LITE)
     // The next `n` values in order, one at least. An extreme seldom moves: a branch for each, no conditional moves.
     [[gnu::noinline, gnu::optimize("O2")]] void push(const int32_t *values, unsigned n) {
         int32_t bottom = count ? low : *values, top = count ? high : *values;
@@ -41,6 +44,7 @@ struct Bucket {
         }
         low = bottom; high = top; sum = total; last = values[n - 1]; count += n;
     }
+#endif
     // An empty bucket given a whole column at once: the same fields push() would leave.
     void take(const scope::ColumnStats &c) {
         if (!c.count) return;
@@ -51,12 +55,20 @@ struct Bucket {
 // MATH of a pairs() record over n points: both inputs read once per point. The inputs' extremes and
 // sums are kept in codes and MATH's in Q8, all in locals, then written once as the buckets push()
 // would leave them; a hidden input's bucket stays empty. The last MATH value is that of the last pair.
+#if defined(OPENOSC_LITE)
+template <class Combine>
+__attribute__((noinline)) bool pairedMath(scope::FrameView::PairCursor &reader, uint32_t n, const Combine combine,
+                                          bool showFirst, bool showSecond, Bucket (&bucket)[3]) {
+#else
 template <bool Count = false, class Combine>
 __attribute__((noinline)) bool pairedMath(scope::FrameView::PairCursor &reader, uint32_t n, const Combine combine,
                                           bool showFirst, bool showSecond, Bucket (&bucket)[3], Phosphor *light = nullptr) {
+#endif
     int16_t firstA, firstB;
     if (!reader.next(firstA, firstB)) return false;
+#if !defined(OPENOSC_LITE)
     if constexpr (Count) light->countPair(firstA, firstB);
+#endif
     const int32_t firstM = combine(firstA * 256, firstB * 256);
     int32_t lowA = firstA, highA = firstA, lowB = firstB, highB = firstB, lowM = firstM, highM = firstM;
     int32_t sumA = firstA, sumB = firstB, lastA = firstA, lastB = firstB; // 2^19 points of 128 fit.
@@ -64,7 +76,9 @@ __attribute__((noinline)) bool pairedMath(scope::FrameView::PairCursor &reader, 
     uint32_t lowAtA = 0, highAtA = 0, lowAtB = 0, highAtB = 0, lowAtM = 0, highAtM = 0, at = 0;
     if (n > 1 && reader.run(n - 1, [&](int16_t a, int16_t b) __attribute__((always_inline)) {
             ++at;
+#if !defined(OPENOSC_LITE)
             if constexpr (Count) light->countPair(a, b);
+#endif
             const int32_t m = combine(a * 256, b * 256);
             if (a < lowA) { lowA = a; lowAtA = at; }
             if (a > highA) { highA = a; highAtA = at; }
@@ -86,6 +100,7 @@ __attribute__((noinline)) bool pairedMath(scope::FrameView::PairCursor &reader, 
 __attribute__((section(".gd32_column_means")))
 #endif
 int16_t means[3][MaximumWidth];
+#if !defined(OPENOSC_LITE)
 // Channel > Filter: a column of filtered values. `whole`: also the unfiltered channel's and, with `math`, MATH of the
 // inputs, all from one reading of a pairs() record; else the column was read as recorded, and the filtered
 // channels' buckets are made again. Out of the GD32H737's fast RAM, as Source's own calls.
@@ -111,6 +126,7 @@ int16_t means[3][MaximumWidth];
             if (whole ? source.enabled(c) : source.filtered(c)) bucket[c].push(values[c], n);
     }
 }
+#endif
 } // namespace
 double Model::mathScaleAtGain(unsigned percent) const {
     return Source::niceStep(mathAtUnity_ * 100 / percent);
@@ -120,6 +136,7 @@ double Model::mathScaleAtGain(unsigned percent) const {
 // neighbouring samples, but the integral and mains fit use the visible span.
 [[gnu::noinline]] void Model::prepareMath(Source &source, const scope::FrameMetadata &metadata) {
     constexpr unsigned math = MathView::TraceIndex;
+#if !defined(OPENOSC_LITE)
     if (filters_.any()) { // Channel > Filter: the notch's fit over the same span as MATH's.
         const auto clip = [&](int64_t point) { return uint32_t(std::clamp<int64_t>(point, 0, metadata.samples)); };
         source.prepareFilters(clip(Viewport::floorSample(viewport_.startQ16)),
@@ -133,6 +150,7 @@ double Model::mathScaleAtGain(unsigned percent) const {
         const double column = double(viewport_.spanQ16) / 65536 / std::max<int>(1, viewport_.width - 1);
         source.prepareMath(first, last, std::min<double>(column, metadata.samples), std::max<int64_t>(0, viewport_.startQ16) / 65536.);
     }
+#endif
     mathIssue_ = source.mathIssue();
     mathUnit_ = source.mathUnit();
     mathPerDivision_ = 0; mathScaleStep_ = 0;
@@ -160,8 +178,13 @@ double Model::mathScaleAtGain(unsigned percent) const {
 }
 
 OPENOSC_GD32_HOT_CODE("main") bool
+#if defined(OPENOSC_LITE)
+Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache) {
+    Source source(frame, options_, statistics_);
+#else
 Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache, Phosphor *light) {
     Source source(frame, options_, statistics_, &filters_);
+#endif
     constexpr unsigned math = MathView::TraceIndex;
     constexpr int DcLimit = 4096, AcLimit = 16384;
     prepareMath(source, frame.metadata());
@@ -195,11 +218,16 @@ Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, cons
     screen.minimum[0] = screen.minimum[1] = 127; screen.maximum[0] = screen.maximum[1] = -128;
     screen.sequence = frame.metadata().sequence; ++screen.projection;
     scope::BandEstimate bands[2];
+#if !defined(OPENOSC_LITE)
     const bool filtering = source.filtering();
     const bool filterPairs = filtering && !light && frame.pairs();
+#endif
     const auto collect = [&](unsigned x, uint32_t first, uint32_t last, Bucket (&bucket)[3]) {
         // Plain traces reduce channel pairs together, one visit per word. With MATH, use its
         // sample reader so the combined trace and the two inputs see the same samples.
+#if defined(OPENOSC_LITE)
+        if (options_.math == Math::Off || advanced) {
+#else
         if (filterPairs) {
             filterColumn(source, first, last, bucket, true, pairsMath);
             statistics_.sourceReads += 2 * (last - first);
@@ -232,6 +260,7 @@ Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, cons
                     light->shade(c, x, int16_t(b.low / 256), int16_t(b.high / 256), int16_t(b.last / 256), b.count);
             }
         } else if (options_.math == Math::Off || advanced || light) {
+#endif
             if (showFirst && showSecond && frame.pairs()) {
                 scope::ColumnStats columns[2];
                 if (x < ready) cache->columns(x, columns);
@@ -241,9 +270,13 @@ Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, cons
             } else for (unsigned c = 0; c < 2; ++c) if (source.enabled(c)) {
                 auto reader = frame.cursor(scope::Channel(c), first);
                 scope::ColumnStats column;
+#if defined(OPENOSC_LITE)
+                if (reader.column(last - first, column) != last - first) return false;
+#else
                 if (light && light->active(c)) {
                     if (!light->column(reader, c, x, last - first, column)) return false;
                 } else if (reader.column(last - first, column) != last - first) return false;
+#endif
                 bucket[c].take(column);
                 statistics_.sourceReads += last - first;
             }
@@ -264,7 +297,9 @@ Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, cons
             for (unsigned c = 0; c < 3; ++c)
                 if (source.enabled(c)) bucket[c].push(values[c]);
         }
+#if !defined(OPENOSC_LITE)
         if (filtering && !filterPairs) filterColumn(source, first, last, bucket, false, false);
+#endif
         if (advanced) { // The channels took their columns above; MATH's own values, in order.
             bucket[math] = {};
             for (uint32_t i = first; i < last; ++i) bucket[math].push(source.mathAt(i));
@@ -273,7 +308,11 @@ Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, cons
     };
     // The Screen readouts take each drawn column's record codes: one calculation per column, on
     // the plot's own grid. Filtered values lie between codes: to the nearest one.
+#if defined(OPENOSC_LITE)
+    const auto code = [](int32_t q8) { return int16_t(q8 / 256); };
+#else
     const auto code = [filtering](int32_t q8) { return filtering ? Source::nearestCode(q8) : int16_t(q8 / 256); };
+#endif
     const auto readout = [&](uint32_t first, uint32_t last, const Bucket (&bucket)[3]) {
         if (first >= last) return;
         screen.first = std::min(screen.first, first); screen.last = std::max(screen.last, last);
@@ -429,8 +468,10 @@ void Model::adapt(const int32_t (&excursion)[2], bool fresh, uint32_t now) {
         mean[c] = adaptive_[c].update(noise, band, excursion[c], fresh, now);
     }
     mean[2] = mean[0] && mean[1]; // Preserve MATH's independent reduction decision.
+#if !defined(OPENOSC_LITE)
     for (unsigned c = 0; c < 2; ++c)
         if (options_.channels[c].fixedPhosphor()) mean[c] = false; // Explicit intensity takes precedence over Auto HD.
+#endif
     for (unsigned c = 0; c < 3; ++c) {
         auto &trace = storage_.traces[c];
         trace.mean = mean[c];
@@ -460,10 +501,14 @@ void Model::screenSeries(const scope::FrameView &frame, Source &source, scope::B
             if (!source.enabled(c)) continue;
             for (uint32_t i = screen.first; i < screen.last && screen.count[c] < MaximumWidth; ++i) {
                 int16_t code;
+#if defined(OPENOSC_LITE)
+                if (!frame.signedCode(scope::Channel(c), i, code)) break;
+#else
                 if (source.filtered(c)) {
                     source.input(c, i);
                     code = Source::nearestCode(source.filteredQ8(i, c));
                 } else if (!frame.signedCode(scope::Channel(c), i, code)) break;
+#endif
                 screen.codes[c][screen.count[c]++] = int8_t(code);
                 screen.minimum[c] = std::min(screen.minimum[c], code);
                 screen.maximum[c] = std::max(screen.maximum[c], code);
@@ -471,8 +516,10 @@ void Model::screenSeries(const scope::FrameView &frame, Source &source, scope::B
             }
         }
     }
+#if !defined(OPENOSC_LITE)
     // A filter smooths clipped samples away (or adds its own overshoot): the input says whether the ADC clipped.
     for (unsigned c = 0; c < 2; ++c) if (source.filtered(c)) storage_.traces[c].adcClipped = source.inputClipped(c);
+#endif
     if (screen.first >= screen.last) screen.first = screen.last = 0;
     for (unsigned c = 0; c < 2; ++c) {
         screen.valid[c] = source.enabled(c) && screen.count[c] > 0;

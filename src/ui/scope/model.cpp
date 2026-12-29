@@ -17,20 +17,30 @@ void Model::reset() {
     valid_ = triggerAwaited_ = false;
     previewPositions(nullptr);
     dirty_ = true;
+#if !defined(OPENOSC_LITE)
     reference_ = false;
+#endif
     for (auto &t : storage_.traces)
         t.enabled = false;
     clearHistory();
+#if !defined(OPENOSC_LITE)
     densityEdge_ = {};
+#endif
     held_ = false;
     xyCount_ = 0;
+#if !defined(OPENOSC_LITE)
     spectrumDirty_ = true;
+#endif
     statistics_ = {};
+#if !defined(OPENOSC_LITE)
     spectrum_.result={};
     spectrum_.windowCount=0;
+#endif
 }
 void Model::clearHistory() {
+#if !defined(OPENOSC_LITE)
     if (storage_.persistence.phosphor()) dirty_ = true; // Redraw a held distribution after clearing trails.
+#endif
     storage_.persistence.clear();
     std::memset(storage_.averageValid, 0, sizeof storage_.averageValid);
     for (auto &trace : storage_.peaks)
@@ -38,12 +48,16 @@ void Model::clearHistory() {
     resetAdaptive();
 }
 void Model::clear() {
+#if !defined(OPENOSC_LITE)
     spectrum_.result={};
+#endif
     valid_ = triggerAwaited_ = false;
     previewPositions(nullptr);
     dirty_ = true;
     xyCount_ = 0;
+#if !defined(OPENOSC_LITE)
     reference_ = false;
+#endif
     clearHistory();
     for (auto &t : storage_.traces)
         t.enabled = false;
@@ -51,6 +65,12 @@ void Model::clear() {
 bool Model::configure(const Options &options) {
     if (!options.valid())
         return false;
+#if defined(OPENOSC_LITE)
+    if (!options_.sameTransform(options) || options_.persistenceMs != options.persistenceMs ||
+        (valid_ && !viewport_.aggregates() && options.mode == Mode::Time &&
+         (options_.style == Style::Points) != (options.style == Style::Points)))
+        clearHistory(); // Interpolated columns and isolated samples cannot share peaks or averages.
+#else
     // The waterfall's rows follow its own settings alone: a trace's scale, the held time/div or the
     // persistence leave them (GitHub #571). Another view clears them with the trails.
     if (options_.mode == Mode::Waterfall && options.mode == Mode::Waterfall) {
@@ -70,9 +90,11 @@ bool Model::configure(const Options &options) {
     }
     if (options_.mode == Mode::Eye && options.mode == Mode::Eye && options_.eye().mask != options.eye().mask)
         eye().changeMask(options.eye().mask, axes_[options.eye().channel]);
+#endif
     if (options_.peakHold != options.peakHold)
         for (auto &trace : storage_.peaks)
             trace.enabled = false;
+#if !defined(OPENOSC_LITE)
     for (unsigned c = 0; c < 2; ++c) {
         if (options_.style != options.style || options_.channels[c].grade != options.channels[c].grade)
             storage_.persistence.clearPhosphor(c);
@@ -88,14 +110,18 @@ bool Model::configure(const Options &options) {
         (options.showsSpectrum() && options_.mode != options.mode);
     spectrumDirty_ = spectrumDirty_ || restart;
     spectrumRestart_ = spectrumRestart_ || restart;
+#endif
     options_ = options;
+#if !defined(OPENOSC_LITE)
     // Graded channels in a time view only (X-Y and the FFT keep their own drawing): a change clears.
     const bool time = options.mode == Mode::Time || options.mode == Mode::SpectrumOverlay;
     storage_.persistence.grade(time ? uint8_t(options.channels[0].graded() | options.channels[1].graded() << 1) : 0,
                                uint8_t(options.channels[0].phosphor() | options.channels[1].phosphor() << 1));
+#endif
     dirty_ = true;
     return true;
 }
+#if !defined(OPENOSC_LITE)
 bool Model::filters(const ChannelFilters &filters) {
     if (filters == filters_) return false;
     const bool refilter = !filters.sameFiltering(filters_);
@@ -108,9 +134,12 @@ bool Model::filters(const ChannelFilters &filters) {
     dirty_ = true;
     return true;
 }
+#endif
 bool Model::project(const scope::FrameView &frame, unsigned width, unsigned height, uint32_t now,
                     const ColumnCache *cache) {
+#if !defined(OPENOSC_LITE)
     if (storage_.persistence.borrowed()) return false;
+#endif
     if (!frame.valid() || width > MaximumWidth || height > MaximumHeight) {
         clear();
         return false;
@@ -131,8 +160,10 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
                  m.interleaveOffset != metadata_.interleaveOffset || m.interleaveMatch != metadata_.interleaveMatch ||
                  m.samplesPerSecond.numerator != metadata_.samplesPerSecond.numerator ||
                  m.samplesPerSecond.denominator != metadata_.samplesPerSecond.denominator;
+#if !defined(OPENOSC_LITE)
     const bool waterfallView = options_.mode == Mode::Waterfall;
     bool waterfallContext = context || m.layout != metadata_.layout;
+#endif
     for (unsigned c = 0; c < 2; ++c) {
         const auto &a = m.channels[c];
         const auto &b = metadata_.channels[c];
@@ -142,11 +173,16 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
                 a.zeroCode != b.zeroCode || a.analogPosition != b.analogPosition || a.coupling != b.coupling ||
                 a.probeKind != b.probeKind;
         context |= channelContext;
+#if !defined(OPENOSC_LITE)
         if (c == options_.spectrum.channel) waterfallContext |= channelContext || a.calibrationCrc != b.calibrationCrc;
+#endif
     }
+#if !defined(OPENOSC_LITE)
     waterfallContext &= waterfallView;
+#endif
     bool reset = context || width != viewport_.width || height != viewport_.height;
     const auto &edge = m.triggerEdge, &before = metadata_.triggerEdge; // What the crossing is found for (#34).
+#if !defined(OPENOSC_LITE)
     if (storage_.persistence.phosphor()) {
         // Trigger shifts move the record origin but keep the crossing fixed on screen.
         const bool moved = int64_t(m.triggerIndex) - m.triggerShift != int64_t(metadata_.triggerIndex) - metadata_.triggerShift;
@@ -158,20 +194,31 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
             }
         }
     }
+#endif
     const bool alignment = m.origin != metadata_.origin || m.layout != metadata_.layout ||
                            m.triggered != metadata_.triggered || m.triggerIndex != metadata_.triggerIndex ||
                            edge.known != before.known || edge.level != before.level || edge.rising != before.rising ||
                            edge.channel != before.channel;
+#if !defined(OPENOSC_LITE)
     const bool fftMarkerChanged = options_.spectrum.fullRate && !m.triggered && !m.rolling &&
         (m.pretriggerKnown != metadata_.pretriggerKnown || (m.pretriggerKnown && m.pretrigger != metadata_.pretrigger));
     // The same frame re-read (origin, layout) or a full-rate window placed anew (its trigger) changes
     // the FFT's input: one calculation replaces the shown result. A plot geometry change does not.
     const bool spectrumInput = fresh || context || waterfallContext || fftMarkerChanged || m.origin != metadata_.origin || m.layout != metadata_.layout ||
         (options_.spectrum.fullRate && (m.triggered != metadata_.triggered || m.triggerIndex != metadata_.triggerIndex));
+#endif
+#if defined(OPENOSC_LITE)
+    if (!fresh && !dirty_ && !reset && !alignment)
+#else
     if (!fresh && !dirty_ && !reset && !alignment && !waterfallContext && !fftMarkerChanged)
+#endif
         return true;
     if (!fresh && alignment)
         reset = true;
+#if defined(OPENOSC_LITE)
+    if (reset) clearHistory();
+    else if (fresh && m.rolling) // Each Roll snapshot moves the samples under the columns: no frame average.
+#else
     if (fresh && !held_ && edge.known) { // Another trigger level, slope or source: other paths (GitHub #85).
         if (densityEdge_.known && (edge.level != densityEdge_.level || edge.rising != densityEdge_.rising ||
                                    edge.channel != densityEdge_.channel))
@@ -185,6 +232,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
         clearHistory();
         reference_ = false;
     } else if (fresh && m.rolling) // Each Roll snapshot moves the samples under the columns: no frame average.
+#endif
         std::memset(storage_.averageValid, 0, sizeof storage_.averageValid);
     // Only for a projection that runs (a new frame, a change): the drawn curve's crossing (GitHub #34).
     // A new frame's own crossing keeps its averages (they are aligned by it); the same frame with
@@ -209,10 +257,15 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
             clear();
             return false;
         }
+#if !defined(OPENOSC_LITE)
     spectrumDirty_ = spectrumDirty_ || spectrumInput;
+#endif
     storage_.persistence.resize(width,height); // Before any projection: a new size clears the waterfall too.
     storage_.persistence.advance(now, options_.persistenceMs);
     if (fresh && held_) prepareSingle(); // A record taken while held (Single) has no stream behind it.
+#if defined(OPENOSC_LITE)
+    const bool success = options_.mode == Mode::XY ? projectXY(frame) : projectTime(frame, fresh, now, cache);
+#else
     bool success = true;
     if (options_.mode == Mode::XY) success = projectXY(frame);
     else if (options_.mode == Mode::Eye) success = projectEye(frame, fresh, now);
@@ -220,21 +273,27 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     else if (!options_.spectrumOnly()) success = projectTime(frame, fresh, now, cache);
     if (options_.showsSpectrum())
         success = success && projectSpectrum(frame, spectrumDirty_, fresh && !context && !waterfallContext);
+#endif
     if (!success) {
         clear();
         return false;
     }
     positionOffsets_[0] = positionOffsets_[1] = 0;
+#if defined(OPENOSC_LITE)
+    if (options_.persistenceMs && fresh) accumulate(now);
+#else
     // Fresh records only: a repaint or a held view never counts again (GitHub #85). The eye diagram's
     // counts fill the persistence bitmap: a Y-T trail kept in the settings must not draw into them.
     if ((options_.persistenceMs || storage_.persistence.accumulates()) && fresh &&
         !options_.spectrumOnly() && options_.mode != Mode::Eye) accumulate(now);
+#endif
     if (fresh) ++statistics_.frames;
     dirty_ = false;
     ++statistics_.projections;
     valid_ = true;
     return true;
 }
+#if !defined(OPENOSC_LITE)
 bool Model::projectEye(const scope::FrameView &frame, bool fresh, uint32_t now) {
     // A record is folded once: a repaint, a held record or another projection of it adds nothing, except
     // into an empty eye (cleared by a change while the record is shown). The FFT's input buffer is the
@@ -254,7 +313,11 @@ bool Model::projectEye(const scope::FrameView &frame, bool fresh, uint32_t now) 
     eyeRoll_ = m.hasRollPhase() ? EyeRoll{m.rollPhase, m.rollPhase + m.samples} : EyeRoll{};
     return true;
 }
+#endif
 bool Model::agePersistence(uint32_t now) {
+#if defined(OPENOSC_LITE)
+    return storage_.persistence.advance(now, options_.persistenceMs);
+#else
     if (storage_.persistence.borrowed()) return false;
     if (options_.mode == Mode::Eye) return !held_ && eye().age(now, options_.eye().history);
     auto &p = storage_.persistence;
@@ -265,7 +328,9 @@ bool Model::agePersistence(uint32_t now) {
                 changed |= p.advanceDensity(c, now, options_.densityHistoryMs(c));
     }
     return changed;
+#endif
 }
+#if !defined(OPENOSC_LITE)
 void Model::prepareSingle() {
     resetAdaptive();
     if (storage_.persistence.phosphor()) dirty_ = true;
@@ -281,12 +346,14 @@ void Model::hold(bool held, uint32_t now) {
     }
     held_ = held;
 }
+#endif
 void Model::trigger(scope::Channel channel, double codes) {
     if (unsigned(channel) < 2 && std::isfinite(codes) && std::abs(codes) < 32768) {
         triggerChannel_ = channel;
         triggerLevel_ = codes;
     }
 }
+#if !defined(OPENOSC_LITE)
 bool Model::followSensitivity(const scope::FrameMetadata &next) {
     if (!valid_ || !metadata_.followSensitivity(next)) return false;
     if (options_.showsMath()) {
@@ -295,6 +362,7 @@ bool Model::followSensitivity(const scope::FrameMetadata &next) {
     }
     return true;
 }
+#endif
 bool Model::previewWindow() {
     if (!dirty_ || !windowFollows()) return false;
     // The crossing found in the samples stays the trigger's place in every window of this record. An
@@ -377,6 +445,7 @@ bool Model::cursorLines(const CursorOptions &cursors) {
     options_.cursors = cursors;
     return true;
 }
+#if !defined(OPENOSC_LITE)
 bool Model::captureReference(unsigned channel) {
     if (!valid_ || (options_.mode != Mode::Time && options_.mode != Mode::SpectrumOverlay) || channel > 1 || !storage_.traces[channel].enabled)
         return false;
@@ -385,4 +454,5 @@ bool Model::captureReference(unsigned channel) {
     reference_ = true;
     return true;
 }
+#endif
 } // namespace openosc::plot

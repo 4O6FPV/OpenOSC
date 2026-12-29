@@ -156,6 +156,10 @@ void Painter::zeroTag(unsigned c, int zero, int centre, int h) {
         {0b1010000, 0b1110010, 0b1110111, 0b1010010, 0b1010000},  // +
         {0b1010000, 0b1110000, 0b1110111, 0b1010000, 0b1010000},  // -
         {0b1010000, 0b1110101, 0b1110010, 0b1010101, 0b1010000},  // x
+#if defined(OPENOSC_LITE)
+        {0b1010010, 0b1110000, 0b1110111, 0b1010000, 0b1010010}}; // ÷
+    static_assert(sizeof glyphs / sizeof *glyphs == unsigned(Math::Divide) + 1);
+#else
         {0b1010010, 0b1110000, 0b1110111, 0b1010000, 0b1010010},  // ÷
         {0b1010011, 0b1110010, 0b1110010, 0b1010010, 0b1010110},  // integral
         {0b1010001, 0b1110001, 0b1110111, 0b1010101, 0b1010111},  // d
@@ -165,7 +169,12 @@ void Painter::zeroTag(unsigned c, int zero, int centre, int h) {
         {0b1010000, 0b1110110, 0b1110101, 0b1010101, 0b1010101},  // n (notch 60)
         {0b1010010, 0b1110101, 0b1110111, 0b1010101, 0b1010101}}; // A (average)
     static_assert(sizeof glyphs / sizeof *glyphs == unsigned(Math::Count));
+#endif
+#if defined(OPENOSC_LITE)
+    const auto &glyph = glyphs[unsigned(model_.options().math)]; // Options::valid().
+#else
     const auto &glyph = glyphs[unsigned(model_.options().math) < unsigned(Math::Count) ? unsigned(model_.options().math) : 2];
+#endif
     const int width = math ? 7 : TagDigits::Width, height = math ? 5 : TagDigits::Height;
     const int x0 = left + (PlotFrame::TagWidth - width) / 2, y0 = centre - height / 2;
     const uint32_t ink = palette_.tagInk(color);

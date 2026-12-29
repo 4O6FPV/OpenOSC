@@ -57,6 +57,7 @@ public:
     // The frame for `settings` (OFF: `enabled` false, a zero waveform at 1 kHz as the factory's OFF,
     // whatever the shape). Arbitrary has its own frame (buildArbitrary): refused here when enabled.
     static bool build(const Settings &settings, bool enabled, Frame &frame);
+#if !defined(OPENOSC_LITE)
     // The divisor nearest `samplesPerSecond` (ModuleArbitraryLimits): floor or ceil of ClockHz / rate,
     // whichever gives the smaller |ClockHz / divisor - rate| (compared exactly; equal: the floor, the
     // higher rate). 0 for a rate outside the limits.
@@ -66,6 +67,7 @@ public:
     // actualHz: the nominal repetition, ClockHz / (points * divisor). False: points, a code or the rate
     // outside the limits (nothing built).
     static bool buildArbitrary(const uint16_t *codes, unsigned points, uint32_t samplesPerSecond, Frame &frame);
+#endif
 };
 static_assert(ModuleArbitraryLimits::ClockHz == ModuleWave::ClockHz && ModuleArbitraryLimits::MaximumPoints == ModuleWave::MaximumSamples &&
               ModuleArbitraryLimits::MinimumPoints == ModuleWave::MinimumSamples, "The AWG frame is the module's own frame");

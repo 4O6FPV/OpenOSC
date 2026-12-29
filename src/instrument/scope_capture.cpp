@@ -44,7 +44,11 @@ bool DataAccess::configureScope(const ScopeRequest &r) {
     return configureScopeCore(r);
 }
 bool DataAccess::stageScope(const ScopeRequest &r) {
+#if defined(OPENOSC_LITE)
+    if (!scopeHeld_ || zeroBusy() || !validateScope(r)) return false;
+#else
     if (!scopeHeld_ || zeroBusy() || recorder_.busy() || !validateScope(r)) return false;
+#endif
     const auto previous = request_;
     request_ = r;
     // configuration_ becomes the plan of the next RUN; the held frame keeps its own metadata.
@@ -66,7 +70,11 @@ bool DataAccess::configureScopeCore(const ScopeRequest &r,bool force,bool preser
         usbtrace::mark(usbtrace::Tag::ConfigBegin, 1); return true;
     }
     usbtrace::mark(usbtrace::Tag::ConfigBegin, 0);
+#if defined(OPENOSC_LITE)
+    if (scopeHeld_) return false; // A busy owner refuses the change; capture stays healthy.
+#else
     if (scopeHeld_ || recorder_.busy()) return false; // A busy owner refuses the change; capture stays healthy.
+#endif
     if (!validateScope(r)) {
         status_ = DataStatus::InvalidArgument;
         return false;
@@ -206,7 +214,11 @@ bool DataAccess::selectInterleave(scope::InterleaveMode mode) {
     if (mode > Mode::Auto) return false;
     if (!board::Current::Features.interleaveControl()) return mode == Mode::Off;
     if (mode == interleaveMode_) return true;
+#if defined(OPENOSC_LITE)
+    if (zeroBusy() || internalCapture()) return false;
+#else
     if (zeroBusy() || internalCapture() || recorder_.busy()) return false;
+#endif
     if (!scopeHeld_) revokeBackground();
     const auto previous = interleaveMode_;
     const bool previousHeadroom = interleaveHeadroom_;
@@ -243,7 +255,11 @@ bool DataAccess::interleaveCalibrated() const {
 DataStatus DataAccess::beginInterleaveOffset(uint32_t now) {
     if (!board::Current::Features.interleaveControl()) return DataStatus::Unsupported;
     if (!calibration_.valid()) return DataStatus::Uncalibrated; // The saved offset needs a factory CRC.
+#if defined(OPENOSC_LITE)
+    if (interleaveMeasure_.active() || zeroBusy() || zeroBlocked_ || internalCapture() ||
+#else
     if (interleaveMeasure_.active() || zeroBusy() || zeroBlocked_ || internalCapture() || recorder_.busy() ||
+#endif
         scopeHeld_ || holdPending_ || !active_ || stopping_ || !scopeEnabled()) return DataStatus::Busy;
     const uint32_t timerHz = TimerClock::apb1();
     // The single ZT706S offset is measured at the factory interleave clock.
@@ -268,7 +284,11 @@ void DataAccess::endInterleaveOffset(calibration::InterleaveOffsetMeasurement::R
 // The conditions it was begun under: not held, the same clock, the request still interleaving (the
 // choice, CH1 alone), Auto, Scope, and the front-end offsets (zero, PWM) it began under.
 bool DataAccess::interleaveMeasureHolds(const ScopeRequest &r) const {
+#if defined(OPENOSC_LITE)
+    return active_ && !stopping_ && !scopeHeld_ && TimerClock::apb1() * RunMode::TimerDivider == interleaveMeasure_.coreHz() &&
+#else
     return active_ && !stopping_ && !scopeHeld_ && !recorder_.busy() && TimerClock::apb1() * RunMode::TimerDivider == interleaveMeasure_.coreHz() &&
+#endif
            interleaving(r) && !r.rolling() && r.trigger.mode == scope::TriggerMode::Auto && scopeEnabled() &&
            interleaveGeneration_ == scopeCalibration_.generation();
 }
@@ -386,7 +406,11 @@ uint32_t DataAccess::interleaveProbeBlockers() const {
 bool DataAccess::setInterleaveProbe(scope::ProbeMode mode) {
     if (!scope::InterleaveProbe::valid(uint32_t(mode))) return false;
     if (mode == probe_.mode()) return true;
+#if defined(OPENOSC_LITE)
+    if (scopeHeld_ || zeroBusy() || internalCapture()) return false;
+#else
     if (scopeHeld_ || zeroBusy() || internalCapture() || recorder_.busy()) return false;
+#endif
     const auto previous = probe_.mode();
     probe_.set(mode);
     if (configureScopeCore(request_, true)) return true;

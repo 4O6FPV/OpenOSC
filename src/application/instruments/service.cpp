@@ -29,13 +29,17 @@ void ApplicationController::serviceInstruments(uint32_t now) {
         if (data_.meterEnabled())
             meterRestore_.arm(selectSavedMeterFunction());
     }
+#if !defined(OPENOSC_LITE)
     serviceMeterQc(now); // Let the DMM restart logic request its saved function first.
+#endif
     const auto selection = data_.dmmCommandStatus();
+#if !defined(OPENOSC_LITE)
     if (serialWatched_ && !data_.meterSerial().enabled()) {
         if (visible && data_.meterSerial().status()!=DataStatus::Ok) view_.notify(Tooltip::Critical, tr(TextId::MsgSerialOutputFailed),now);
         serialWatched_=false;
         if (visible) refreshMeterPanel();
     }
+#endif
     if (selection != lastSelection_) {
         if (visible && (selection == DataStatus::Timeout || selection == DataStatus::HardwareError)) {
             char text[128];
@@ -64,7 +68,11 @@ void ApplicationController::serviceInstruments(uint32_t now) {
             }
         }
         // A native temperature packet can be displayed, but cannot be selected at the next boot.
+#if defined(OPENOSC_LITE)
+        const bool selectable = function != dmm::Function::Unknown && function != dmm::Function::Temperature;
+#else
         const bool selectable = function != dmm::Function::Unknown && (function != dmm::Function::Temperature || meter.thermocouple());
+#endif
         // Remember function (GitHub #228) records each confirmed function, whether chosen by a key, over SCPI
         // or restored at startup.
         if (selectable && !data_.dmmFunctionPending())
@@ -77,6 +85,7 @@ void ApplicationController::serviceInstruments(uint32_t now) {
         if (!meterRestore_.owed() && data_.dmmCommandStatus() == DataStatus::Ok && MeterRangeMemory::mirror(prefs_.meter, function, result)) changed(now);
     }
     serviceMeterFunctionPopup(now); // GitHub #395: the F1-F4 function pop-up, once the DMM reports it.
+#if !defined(OPENOSC_LITE)
     if (recordWatched_ && !data_.scopeRecording()) {
         const auto status = data_.scopeRecordStatus();
         if (visible) {
@@ -97,7 +106,9 @@ void ApplicationController::serviceInstruments(uint32_t now) {
             showSessions();
         }
     }
+#endif
 }
+#if !defined(OPENOSC_LITE)
 // Plain exports can report an exact size. For gzip the size is known once compression finishes.
 void ApplicationController::recordResult(DataStatus status, char *text, size_t capacity) {
     const auto &recorder = data_.scopeRecorder();
@@ -126,4 +137,5 @@ void ApplicationController::recordResult(DataStatus status, char *text, size_t c
     i18n::copy(text, capacity, status == DataStatus::NoSpace ? TextId::WaveformNoSpace
                                : status == DataStatus::IoError ? TextId::WaveformStorageError : TextId::WaveformSaveFailed);
 }
+#endif
 } // namespace openosc

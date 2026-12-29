@@ -193,7 +193,9 @@ void ApplicationController::followNextCapture(const scope::FrameMetadata &record
     const auto &request = data_.scopeRequest();
     const auto &next = data_.scopeMetadata();
     const auto &current = view_.waveform().options();
+#if !defined(OPENOSC_LITE)
     if (!data_.zeroBusy() && view_.waveform().followSensitivity(next)) dataRefresh_ = true; // `record` may be the model's own.
+#endif
     const bool held = data_.scopeHeld() && model.hasFrame() && !current.spectrumOnly();
     const bool live = !data_.scopeHeld() && !autoBusy() && !data_.zeroBusy() && !request.rolling() && !record.rolling && current.timeView();
     const uint64_t timebase = (held || live) && record.timebaseNs && request.timebaseNs != record.timebaseNs ? request.timebaseNs : 0;
@@ -406,10 +408,14 @@ void ApplicationController::scopeKeys(uint32_t keys, uint32_t now, bool fine, ui
 // The held FFT uses the original Left/Right keys to zoom its bins.
 void ApplicationController::scaleKeys(uint32_t keys, uint32_t now, uint32_t repeated) {
     const bool held = data_.scopeHeld();
+#if defined(OPENOSC_LITE)
+    keys = scaleRepeat_.filter(keys & ~repeated, keys & repeated, now);
+#else
     const bool heldFft = held && view_.waveform().options().mode == plot::Mode::Spectrum;
     const uint32_t fftZoom = heldFft ? keys & (Keypad::Left | Keypad::Right) : 0;
     const uint32_t scale = keys & ~fftZoom;
     keys = fftZoom | scaleRepeat_.filter(scale & ~repeated, scale & repeated, now);
+#endif
     if (!keys) return;
     uint32_t steps = scaleSteps(keys, prefs_.scope.keys.invertScale);
     if (mathSelected_ && (steps & (Keypad::Up | Keypad::Down))) {
@@ -425,6 +431,7 @@ void ApplicationController::scaleKeys(uint32_t keys, uint32_t now, uint32_t repe
         steps &= ~uint32_t(Keypad::Up | Keypad::Down);
         if (!steps) return;
     }
+#if !defined(OPENOSC_LITE)
     if (fftZoom) {
         beginHeldView();
         auto view = view_.waveform().options();
@@ -434,6 +441,7 @@ void ApplicationController::scaleKeys(uint32_t keys, uint32_t now, uint32_t repe
         view_.waveform().configure(view);
         steps &= ~uint32_t(Keypad::Left | Keypad::Right);
     }
+#endif
     auto request = data_.scopeRequest();
     auto &range = request.frontend.range[selectedChannel_];
     const auto previousRange = range;
@@ -474,7 +482,11 @@ void ApplicationController::finishAutoStep(uint32_t now) {
 }
 bool ApplicationController::scopeScreen() const {
     return uiReady_ && !remote_ && !recoveryPending_ && shutdown_ == Shutdown::None && state_.mode == MeasurementMode::Oscilloscope &&
+#if defined(OPENOSC_LITE)
+           panel_ == Panel::None && !state_.settingsOpen && !shots_.busy();
+#else
            panel_ == Panel::None && !state_.settingsOpen && !shots_.busy() && !decoderScreen() && !bodeRestoring();
+#endif
 }
 // AUTO (issue #96). Quick: a tap starts Auto Setup, a 2 s hold enters Zoom & Pan. Classic: a tap
 // resets the pan, a 2 s hold starts Auto Setup. A stroke that began during Auto Setup only cancels
@@ -536,6 +548,18 @@ void ApplicationController::openProbe(uint32_t now) {
 void ApplicationController::runShortcut(ScopeKeys::Shortcut destination, uint32_t now) {
     using Shortcut = ScopeKeys::Shortcut;
     beginScopeMenu(); // Back from any editor opened by a shortcut returns to the waveform.
+#if defined(OPENOSC_LITE)
+    switch (destination) { // The holds are fixed (ScopeKeys::Defaults).
+    case Shortcut::Probe:
+        if (mathSelected_) openMath();
+        else openProbe(now);
+        return;
+    case Shortcut::Home: resetView(true, now); return;
+    case Shortcut::Midpoint: triggerMidpoint(now, true); return; // Level and pretrigger to 50% (#123).
+    case Shortcut::Cursors: openDisplaySection(plot::Controls::Group::Cursors); return; // Back: the Cursor card.
+    default: return;
+    }
+#else
     switch (destination) {
     case Shortcut::Probe: case Shortcut::Coupling:
         if (mathSelected_) openMath();
@@ -564,6 +588,7 @@ void ApplicationController::runShortcut(ScopeKeys::Shortcut destination, uint32_
 #endif
     case Shortcut::Count: return;
     }
+#endif
 }
 // An explicit reset: Home view centres both zero lines too (as Analyze > Center channels);
 // both reset the zoom to 1x and the pan to the trigger reference at the time/div in force. In HOLD it

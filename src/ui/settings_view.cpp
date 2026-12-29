@@ -43,8 +43,10 @@ void ApplicationView::clearMenuContent() {
     choicePopup_.reset();
     draftPreviewObject_ = nullptr;
     menuUptime_ = nullptr;
+#if !defined(OPENOSC_LITE)
     sessionTrend_ = nullptr;
     sessionTrendLive_ = false;
+#endif
 }
 void ApplicationView::releaseHiddenMenu() {
     if (menu_ && lv_obj_is_hidden(menu_)) clearMenuContent();

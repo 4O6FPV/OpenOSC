@@ -28,9 +28,11 @@ bool ThemeStore::savePlot(const plot::Options &options, const plot::ChannelFilte
     error_ = TextId::Count;
     return true;
 }
+#if !defined(OPENOSC_LITE)
 bool ThemeStore::useColors(const ThemeColors &colors) {
     if (repairBeforeSave_ && (!load(false, true) || repairBeforeSave_)) return false;
     colors.applyTo(theme_);
     return true;
 }
+#endif
 } // namespace openosc

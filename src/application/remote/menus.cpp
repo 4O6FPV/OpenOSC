@@ -19,33 +19,53 @@ constexpr Token DisplayTokens[] = {
     {"VIEW", Controls::View}, {"TRACESTYLE", Controls::TraceStyle}, {"GRID", Controls::GridStyle},
     {"GRIDBRIGHTNESS", Controls::GridBrightness}, {"SQUAREGRID", Controls::SquareGrid},
     {"TRIGGERLINES", Controls::TriggerLines}, {"PERSISTENCE", Controls::Persistence},
-    {"AVERAGE", Controls::Average}, {"PEAKHOLD", Controls::PeakHold}, {"GLOW", Controls::Glow}, {"ZOOM", Controls::Zoom},
-    {"PAN", Controls::Pan}, {"DELAYLABEL", Controls::DelayReadout},
+    {"AVERAGE", Controls::Average}, {"PEAKHOLD", Controls::PeakHold},
+#if !defined(OPENOSC_LITE)
+    {"GLOW", Controls::Glow},
+#endif
+    {"ZOOM", Controls::Zoom}, {"PAN", Controls::Pan}, {"DELAYLABEL", Controls::DelayReadout},
     {"CENTERTRIGGER", Controls::CenterTrigger}, {"CLEAR", Controls::Clear},
     {"CURSORCHANNEL", Controls::Channel}, {"TIMECURSORS", Controls::TimeCursors}, {"VOLTAGECURSORS", Controls::VoltageCursors},
     {"PAIREDCURSORS", Controls::PairedCursors},
     {"CURSORAX", Controls::CursorAX}, {"CURSORBX", Controls::CursorBX}, {"CURSORAY", Controls::CursorAY}, {"CURSORBY", Controls::CursorBY},
-    {"MATH", Controls::MathTrace}, {"MATHCOUPLING", Controls::MathCoupling}, {"MATHINPUT", Controls::MathInput},
-    {"MATHCUTOFF", Controls::MathCutoff}, {"MATHPOINTS", Controls::MathPoints}, {"REDUCTION", Controls::SampleReduction},
-    {"INTERPOLATION", Controls::TraceInterpolation}, {"FFTSOURCE", Controls::FftSource}, {"FFTWINDOW", Controls::FftWindow},
+    {"MATH", Controls::MathTrace}, {"MATHCOUPLING", Controls::MathCoupling},
+#if !defined(OPENOSC_LITE)
+    {"MATHINPUT", Controls::MathInput}, {"MATHCUTOFF", Controls::MathCutoff}, {"MATHPOINTS", Controls::MathPoints},
+#endif
+    {"REDUCTION", Controls::SampleReduction}, {"INTERPOLATION", Controls::TraceInterpolation},
+#if !defined(OPENOSC_LITE)
+    {"FFTSOURCE", Controls::FftSource}, {"FFTWINDOW", Controls::FftWindow},
     {"FFTSCALE", Controls::FftScale}, {"FFTDC", Controls::FftDc}, {"FFTFULLRATE", Controls::FftFullRate},
     {"FFTAVERAGE", Controls::FftAverages}, {"FFTTHD", Controls::FftThd},
+#endif
     {"COUNTERSOURCE", Controls::CounterSource}, {"COUNTERAVERAGE", Controls::CounterAverage},
     {"COUNTERPPM", Controls::CounterPpm}, {"COUNTERESTIMATE", Controls::CounterEstimate}, {"COUNTERTIMED", Controls::CounterTimed},
     {"COUNTERDECIMALS", Controls::CounterDecimals},
+#if !defined(OPENOSC_LITE)
     {"EYECHANNEL", Controls::EyeChannel}, {"EYECLOCK", Controls::EyeClockSource}, {"EYEBITRATE", Controls::EyeBitRate},
     {"EYETHRESHOLD", Controls::EyeThreshold}, {"EYEWINDOW", Controls::EyeWindow}, {"EYEMASK", Controls::EyeMask},
-    {"EYEFRAME", Controls::EyeFrame}, {"EYEHISTORY", Controls::EyeHistory}};
+    {"EYEFRAME", Controls::EyeFrame}, {"EYEHISTORY", Controls::EyeHistory}
+#endif
+};
 // A channel's own rows: the token and the input's number (VISIBLE2: CH2's input, also with Swap CH1/CH2).
 constexpr Token DisplayChannelTokens[] = {
     {"VISIBLE", Controls::Visible}, {"INVERT", Controls::Invert}, {"GAIN", Controls::Gain}, {"POSITION", Controls::Position},
-    {"REFERENCE", Controls::Reference}};
+#if !defined(OPENOSC_LITE)
+    {"REFERENCE", Controls::Reference}
+#endif
+};
 using ChannelRow = ui::ChannelEditor::Row;
 constexpr Token ChannelTokens[] = {
-    {"ENABLED", ChannelRow::Enabled}, {"COUPLING", ChannelRow::Coupling}, {"PROBETYPE", ChannelRow::ProbeType},
+    {"ENABLED", ChannelRow::Enabled}, {"COUPLING", ChannelRow::Coupling},
+#if !defined(OPENOSC_LITE)
+    {"PROBETYPE", ChannelRow::ProbeType},
+#endif
     {"PROBE", ChannelRow::Probe}, {"SCALE", ChannelRow::Scale},
-    {"INVERT", ChannelRow::Invert}, {"BRIGHTNESS", ChannelRow::TraceBrightness}, {"DENSITY", ChannelRow::Density},
-    {"DENSITYCOLOR", ChannelRow::DensityDetail}};
+    {"INVERT", ChannelRow::Invert}, {"BRIGHTNESS", ChannelRow::TraceBrightness},
+#if !defined(OPENOSC_LITE)
+    {"DENSITY", ChannelRow::Density}, {"DENSITYCOLOR", ChannelRow::DensityDetail}
+#endif
+};
 using AcquisitionRow = ui::AcquisitionEditor::Row;
 constexpr Token AcquisitionTokens[] = {
     {"TIMEBASE", AcquisitionRow::Timebase}, {"MEMORY", AcquisitionRow::Memory}, {"CAPTURED", AcquisitionRow::Captured},
@@ -56,18 +76,25 @@ using MeterRow = ui::MeterProperties::Row;
 constexpr Token MeterTokens[] = {
     {"RANGE", MeterRow::Range}, {"DISPLAY", MeterRow::Display}, {"COLORS", MeterRow::Colors}, {"DIGITS", MeterRow::Digits},
     {"STATISTICS", MeterRow::Statistics}, {"BARGRAPH", MeterRow::BarGraph}, {"BARUNIT", MeterRow::BarUnit},
-    {"RELATIVE", MeterRow::Relative}, {"RESETSTATISTICS", MeterRow::ResetStatistics}, {"LOGGING", MeterRow::Logging},
+    {"RELATIVE", MeterRow::Relative}, {"RESETSTATISTICS", MeterRow::ResetStatistics},
+#if !defined(OPENOSC_LITE)
+    {"LOGGING", MeterRow::Logging},
     {"TEMPSENSOR", MeterRow::TemperatureSensor}, {"THERMOCOUPLE", MeterRow::ThermocoupleType}, {"JUNCTION", MeterRow::JunctionSource},
     {"COLDJUNCTION", MeterRow::ColdJunction}, {"LEADRESISTANCE", MeterRow::LeadResistance},
     {"TEMPOFFSET", MeterRow::TemperatureOffset}, {"TEMPUNIT", MeterRow::TemperatureUnit}, {"CLAMP", MeterRow::CurrentClamp},
-    {"DBMREF", MeterRow::DbmReference}, {"DBMCUSTOM", MeterRow::DbmCustom}, {"SERIAL", MeterRow::SerialOutput}};
+    {"DBMREF", MeterRow::DbmReference}, {"DBMCUSTOM", MeterRow::DbmCustom}, {"SERIAL", MeterRow::SerialOutput}
+#endif
+};
+#if !defined(OPENOSC_LITE)
 using LogRow = ui::MeterLogProperties::Row;
 constexpr Token LogTokens[] = {
     {"LOGSTART", LogRow::Action}, {"LOGMODE", LogRow::Mode}, {"LOGINTERVAL", LogRow::Interval}, {"LOGDURATION", LogRow::Duration},
     {"LOGTHRESHOLD", LogRow::Threshold}, {"LOGESTIMATE", LogRow::Estimate}};
+#endif
 using WarningRow = ui::MeterVoltageWarningProperties::Row;
 constexpr Token WarningTokens[] = {
     {"WARNING", WarningRow::Enabled}, {"WARNDC", WarningRow::Dc}, {"WARNAC", WarningRow::Ac}, {"WARNCOLOR", WarningRow::Color}};
+#if !defined(OPENOSC_LITE)
 using LoopRow = ui::MeterCurrentLoopProperties::Row;
 constexpr Token LoopTokens[] = {
     {"LOOPPRESET", LoopRow::Preset}, {"LOOPLOW", LoopRow::Low}, {"LOOPHIGH", LoopRow::High},
@@ -83,10 +110,15 @@ using ColorRow = ui::ScopeAppearanceProperties::Row;
 constexpr Token ColorTokens[] = {
     {"SCHEME", ColorRow::Scheme}, {"ELEMENT", ColorRow::Element}, {"COLOR", ColorRow::Source}, {"RED", ColorRow::Red},
     {"GREEN", ColorRow::Green}, {"BLUE", ColorRow::Blue}, {"RESETELEMENT", ColorRow::ResetElement}, {"RESETALL", ColorRow::ResetAll}};
+#endif
 using Action = ui::ScopeActions::Action;
 constexpr Token AnalyzeTokens[] = {
     {"CENTERCHANNELS", Action::CenterChannels}, {"RESETPAN", Action::ResetPan}, {"TRIGGERMIDPOINT", Action::TriggerMidpoint},
-    {"ARMSINGLE", Action::ArmSingle}, {"SAVECSV", Action::SaveCsvGz}, {"SAVERAW", Action::SaveRawGz}};
+    {"ARMSINGLE", Action::ArmSingle},
+#if !defined(OPENOSC_LITE)
+    {"SAVECSV", Action::SaveCsvGz}, {"SAVERAW", Action::SaveRawGz}
+#endif
+};
 // A token's number after `prefix` (POS2, DIGITAL3, CH1M4's 1): 1..`last`, else 0.
 unsigned numbered(const char *name, const char *prefix, unsigned last) {
     const size_t length = std::strlen(prefix);
@@ -99,9 +131,14 @@ bool write(const MenuRequest &request) { return request.op == MenuRequest::Op::W
 } // namespace
 
 bool ApplicationController::remoteBusy() const {
+#if defined(OPENOSC_LITE)
+    return shutdown_ != Shutdown::None || data_.zeroBusy() || data_.interleaveMeasurement().active() || autoBusy() ||
+           panel_ == Panel::GainMatch || panel_ == Panel::InterleaveMatch;
+#else
     return recorder_ || shutdown_ != Shutdown::None || bodeOwns() || data_.zeroBusy() || data_.interleaveMeasurement().active() || autoBusy() ||
            panel_ == Panel::GainMatch || panel_ == Panel::InterleaveMatch ||
            themeBrowser_; // The theme list shows a theme that is not in force yet: its answer first.
+#endif
 }
 void ApplicationController::cancelPanelEdit(Panel panel, ui::PropertyList &list) {
     if (panel_ == panel && navigator_.mode() != ui::PropertyNavigator::Mode::Browse) navigator_.cancel(list);
@@ -109,17 +146,28 @@ void ApplicationController::cancelPanelEdit(Panel panel, ui::PropertyList &list)
 int16_t ApplicationController::remoteMenu(scpi::Menu menu, const char *name, const MenuRequest &request, uint32_t now) {
     // The keys reach no other menu while the Bode panel is open, and none during a sweep or a calibration.
     // Headless (no display), a read still answers; a write has no panel or view to go through.
+#if defined(OPENOSC_LITE)
+    if (write(request) && (!uiReady_ || remoteBusy())) return -221;
+#else
     if (write(request) && (!uiReady_ || remoteBusy() || (panel_ == Panel::Bode && menu != scpi::Menu::Bode))) return -221;
+#endif
     switch (menu) {
     case scpi::Menu::Display: return remoteDisplay(name, request, now);
     case scpi::Menu::Channel1: case scpi::Menu::Channel2: case scpi::Menu::Acquisition: return remoteScopeEditor(menu, name, request, now);
     case scpi::Menu::Measurements: return remoteMeasurements(name, request, now);
     case scpi::Menu::Meter:
+#if !defined(OPENOSC_LITE)
         if (MenuRows::find(name, LogTokens)) return remoteMeterLog(name, request, now);
         if (MenuRows::find(name, LookTokens)) return remoteMeterLook(name, request, now);
+#endif
         if (MenuRows::find(name, WarningTokens)) return remoteMeterWarning(name, request, now);
+#if !defined(OPENOSC_LITE)
         if (MenuRows::find(name, LoopTokens)) return remoteMeterCurrentLoop(name, request, now);
+#endif
         return remoteMeter(name, request, now);
+#if defined(OPENOSC_LITE)
+    default: break; // The menus of another build.
+#else
     case scpi::Menu::ScopeLayout:
         return remoteLayout(name, "POS", request, TextId::ScopeLayoutTitle, prefs_.scope.arrangement, scopeLayout_, Panel::ScopeLayout, now);
     case scpi::Menu::GeneratorLayout:
@@ -128,15 +176,22 @@ int16_t ApplicationController::remoteMenu(scpi::Menu menu, const char *name, con
     case scpi::Menu::MeterLayout: return remoteMeterLayout(name, request, now);
     case scpi::Menu::ScopeColors: return remoteColors(name, request, now);
     case scpi::Menu::Bode: return remoteBodeSetup(name, request, now);
+#endif
     case scpi::Menu::Analyze: break;
     }
     return -224;
 }
 int16_t ApplicationController::remoteAction(scpi::Menu menu, const char *name, const MenuRequest &request, uint32_t now) {
+#if !defined(OPENOSC_LITE)
     if (menu == scpi::Menu::Bode) return uiReady_ ? remoteBodeAction(name, request, now) : -221; // Its panel and plot: none headless.
+#endif
     const Token *token = menu == scpi::Menu::Analyze ? MenuRows::find(name, AnalyzeTokens) : nullptr;
     if (!token) return -224;
+#if defined(OPENOSC_LITE)
+    if (!uiReady_ || remoteBusy() || !data_.scopeEnabled()) return -221;
+#else
     if (!uiReady_ || remoteBusy() || panel_ == Panel::Bode || !data_.scopeEnabled()) return -221;
+#endif
     return analyzeAction(token->row, now, &request) ? 0 : -221;
 }
 // DISPLAY's rows by their own numbering (plot::Controls::Row), each through DisplayProperties on its
@@ -178,7 +233,11 @@ int16_t ApplicationController::remoteDisplay(const char *name, const MenuRequest
     if (outcome != Outcome::None && !applyDisplay(token->row, now, &request)) code = -221;
     if (!own) return code;
     // The selection stays unless the row is the selection (the channel, the FFT source in FFT).
+#if defined(OPENOSC_LITE)
+    const bool selects = token->row == Controls::Channel;
+#else
     const bool selects = token->row == Controls::Channel || token->row == Controls::FftSource;
+#endif
     if (!selects) selectedChannel_ = selected;
     plotControls_.options = view_.waveform().options();
     plotControls_.channel = selectedChannel_;
@@ -263,6 +322,7 @@ int16_t ApplicationController::remoteMeter(const char *name, const MenuRequest &
     if (panel_ == Panel::Meter) view_.properties(meterMenu_, navigator_);
     return code;
 }
+#if !defined(OPENOSC_LITE)
 // SYST:DMM:CONT LOG...: Session log's settings and its start/stop.
 int16_t ApplicationController::remoteMeterLog(const char *name, const MenuRequest &request, uint32_t now) {
     const Token *token = MenuRows::find(name, LogTokens);
@@ -280,6 +340,7 @@ int16_t ApplicationController::remoteMeterLog(const char *name, const MenuReques
     if (panel_ == Panel::MeterLog) { logEditor_ = meterLogProperties(); view_.properties(logEditor_, navigator_); }
     return code;
 }
+#endif
 // SYST:DMM:CONT WARN...: Voltage warning (GitHub #327), through its panel's apply path.
 int16_t ApplicationController::remoteMeterWarning(const char *name, const MenuRequest &request, uint32_t now) {
     const Token *token = MenuRows::find(name, WarningTokens);
@@ -293,6 +354,7 @@ int16_t ApplicationController::remoteMeterWarning(const char *name, const MenuRe
     else refreshMeterPanel(); // The DMM panel's row shows On/Off.
     return code;
 }
+#if !defined(OPENOSC_LITE)
 // SYST:DMM:CONT LOOP...: 4-20 mA current loop endpoints (GitHub #276), through its panel's apply path.
 int16_t ApplicationController::remoteMeterCurrentLoop(const char *name, const MenuRequest &request, uint32_t now) {
     const Token *token = MenuRows::find(name, LoopTokens);
@@ -364,4 +426,5 @@ int16_t ApplicationController::remoteColors(const char *name, const MenuRequest 
     if (panel_ == Panel::ScopeColors) view_.properties(colorsEditor_, navigator_);
     return code;
 }
+#endif
 } // namespace openosc

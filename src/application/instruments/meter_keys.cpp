@@ -7,6 +7,7 @@
 #include <new>
 
 namespace openosc {
+#if !defined(OPENOSC_LITE)
 static_assert(MeterPreferences::TrendSpans == dmm::History::SpanCount && MeterPreferences::DefaultTrendSpan == dmm::History::DefaultSpan);
 void ApplicationController::meterTrendSpan(unsigned index) {
     auto &meter = data_.meter();
@@ -20,7 +21,14 @@ void ApplicationController::releaseKeptTrend() {
     data_.meter().dropKeptTrend();
     if (auto *released = data_.meter().releasedTrend()) lv_free(released);
 }
+#endif
+#if defined(OPENOSC_LITE)
+namespace {
+constexpr uint8_t TrendDisplay = 2; // MeterPreferences::display of the trend, which this build does not have.
+}
+#endif
 void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
+#if !defined(OPENOSC_LITE)
     // REL shares POWER. During REC its tap stops both writers, including when both ran together.
     // The normal poll loop commits the files. A hold still goes to powerOff in onKeys.
     if ((keys & Keypad::Relative) && (data_.meterLogger().active() || data_.meterSession().active())) {
@@ -30,6 +38,7 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         dataRefresh_ = true;
         return;
     }
+#endif
     constexpr uint32_t FunctionKeys = Keypad::F1 | Keypad::F2 | Keypad::F3 | Keypad::F4;
     const auto &meter = data_.meter();
     const bool functionKey = keys & FunctionKeys;
@@ -38,6 +47,7 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
     // ranges (diode, continuity, no reading yet; DataAccess::dmmRanged): the range keys are ignored,
     // nothing sent, nothing said.
     const bool ranged = data_.dmmRanged();
+#if !defined(OPENOSC_LITE)
     // On the trend, Up/Down lengthen and shorten its window (the manual range stays on AUTO/RANGE).
     const bool trend = prefs_.meter.display == 2;
     if (trend && (keys & (Keypad::Up | Keypad::Down))) {
@@ -50,19 +60,30 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
             changed(now); dataRefresh_ = true;
         }
     }
+#endif
+#if defined(OPENOSC_LITE)
+    if (ranged && (keys & (Keypad::Up | Keypad::Down)) && data_.meter().latest().range == dmm::RangeMode::Manual &&
+#else
     if (!trend && ranged && (keys & (Keypad::Up | Keypad::Down)) && data_.meter().latest().range == dmm::RangeMode::Manual &&
+#endif
         !meterCommand(data_.stepDmmRange(keys & Keypad::Up ? 1 : -1)))
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgRangeCommandBusy), now);
     if (keys & (Keypad::Left | Keypad::Right)) {
+#if !defined(OPENOSC_LITE)
         // Left enters the retained window. Right returns to Now, then a new press changes faces.
         if (trend && data_.meter().scrollTrend(keys & Keypad::Left, data_.nowUs())) {
             dataRefresh_ = true;
             return;
         }
         if (trend && meter.trendArchive()) return; // Already at the oldest available interval.
+#endif
         constexpr uint32_t n = MeterPreferences::Displays;
         do prefs_.meter.display = (prefs_.meter.display + (keys & Keypad::Right ? 1 : n - 1)) % n;
+#if defined(OPENOSC_LITE)
+        while (prefs_.meter.display == TrendDisplay || !MeterPreferences::displayOffered(prefs_.meter.display, prefs_.meter.statistics));
+#else
         while (!MeterPreferences::displayOffered(prefs_.meter.display, prefs_.meter.statistics));
+#endif
         changed(now); dataRefresh_ = true;
     }
     if (keys & Keypad::Relative) {
@@ -77,9 +98,11 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
     }
     if (keys & Keypad::HoldSave) meterHoldKey(now);
     if (!functionKey) return;
+#if !defined(OPENOSC_LITE)
     // QC check (Nikonist): an F1-F4 press only ends the check (its checks saved as a log file); the function in
     // use stays (V DC stays V DC). The next press changes it as usual.
     if (qc_.enabled) { qcExit(now); return; }
+#endif
     // A function press in the same key batch as HOLD still belongs to the held display.
     if (wasHeld || meter.functionLockedByHold()) {
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgReleaseHoldToChangeFunction), now);
@@ -114,12 +137,20 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         // confirms transmission, and a later packet can still report the previous group.
         static constexpr F first[] = {F::VoltageDc, F::Resistance, F::CurrentDc, F::MillivoltsDc, F::MilliampsDc};
         const F last = recalledMeterFunction(meterGroupLast_[unsigned(group)]);
+#if defined(OPENOSC_LITE)
+        const bool usable = last != F::Unknown;
+#else
         const bool usable = last != F::Unknown && (last != F::Temperature || prefs_.meter.temperature.configured());
+#endif
         if (!meterFunctionChosen(data_.selectDmmFunction(usable ? last : first[unsigned(group)]), origin, now))
             view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
         return;
     }
     if ((keys & Keypad::F4) && meter.latest().sequence && !meter.latest().currentInput) {
+#if defined(OPENOSC_LITE)
+        const auto next = current == F::MillivoltsDc ? F::MillivoltsAc : F::MillivoltsDc;
+        if (!meterFunctionChosen(data_.selectDmmFunction(next), origin, now)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
+#else
         const bool temperature = current == F::MillivoltsAc && prefs_.meter.f4.temperature;
         const bool needsJunction = temperature && !prefs_.meter.temperature.configured();
         auto next = F::MillivoltsDc;
@@ -128,18 +159,25 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         if (!meterFunctionChosen(data_.selectDmmFunction(next), origin, now)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
         else if (needsJunction) view_.notify(Tooltip::Usage, tr(TextId::MsgThermocoupleSetManualJunctionInMenu), now);
         else if (next == F::Temperature) notifyJunctionWindow(now);
+#endif
         return;
     }
     if ((keys & Keypad::F4) && meter.latest().sequence && meter.latest().currentInput) {
         auto next = F::MilliampsDc;
         if (current == F::MilliampsDc) next = F::MilliampsAc;
+#if !defined(OPENOSC_LITE)
         else if (current == F::MilliampsAc && prefs_.meter.f4.currentLoop) next = F::CurrentLoop;
+#endif
         if (!meterFunctionChosen(data_.selectDmmFunction(next), origin, now)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
         return;
     }
+#if defined(OPENOSC_LITE)
+    if (!meterFunctionChosen(data_.sendDmmGroup(group), origin, now))
+#else
     // An RTD's temperature already reads resistance: the raw key would step past it (GitHub #641).
     const bool shownByRtd = current == F::Temperature && group == dmm::Functions::group(dmm::Functions::identify(meter.latest()));
     if (!meterFunctionChosen(shownByRtd ? data_.selectDmmFunction(F::Resistance) : data_.sendDmmGroup(group), origin, now))
+#endif
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
 }
 bool ApplicationController::selectSavedMeterFunction() {
@@ -148,8 +186,13 @@ bool ApplicationController::selectSavedMeterFunction() {
 // A hidden overlay stays active until the next function change. Never recall it automatically.
 dmm::Function ApplicationController::recalledMeterFunction(dmm::Function function) const {
     using F = dmm::Function;
+#if defined(OPENOSC_LITE)
+    if (function == F::Temperature) return F::MillivoltsDc;
+    if (function == F::CurrentLoop) return F::MilliampsDc;
+#else
     if (function == F::Temperature && !prefs_.meter.f4.temperature) return F::MillivoltsDc;
     if (function == F::CurrentLoop && !prefs_.meter.f4.currentLoop) return F::MilliampsDc;
+#endif
     return function;
 }
 // The function the DMM reports now, as its screen tells it apart (Temperature for a thermocouple reading,
@@ -188,9 +231,13 @@ void ApplicationController::serviceMeterFunctionPopup(uint32_t now) {
     if (!meterFunctionPopup_.confirm(data_.dmmSelectionStatus(), data_.dmmFunctionPending(), mode,
                                      data_.meter().latest().sequence, now)) return;
     char value[48];
+#if defined(OPENOSC_LITE)
+    const char *name = ui::MeterText::functionName(mode.function, dmm::TemperatureSensor::Thermocouple);
+#else
     const char *name = mode.function == dmm::Function::CurrentLoop
         ? tr(prefs_.meter.currentLoop.zeroBased() ? TextId::CurrentLoopZeroRow : TextId::CurrentLoopRow)
         : ui::MeterText::functionName(mode.function, prefs_.meter.temperature.sensor);
+#endif
     std::snprintf(value, sizeof value, "%s%s", name, mode.vfc ? " VFC" : "");
     view_.showAdjustment(tr(TextId::MeterMeasurement), value, now);
 }
@@ -228,6 +275,13 @@ void ApplicationController::serviceMeterRange() {
 // The DMM panel as the instrument and the preferences have it now.
 ui::MeterProperties ApplicationController::meterProperties() const {
     const auto &meter = data_.meter();
+#if defined(OPENOSC_LITE)
+    return ui::MeterProperties(meter.displayed(), prefs_.meter.display, prefs_.meter.statistics, meter.relative().active() || meter.latest().peerRelative,
+                               prefs_.meter.face, prefs_.meter.palette, &activeTheme())
+        .barGraph(prefs_.meter.bar).barUnit(prefs_.meter.barUnit).voltageWarning(prefs_.meter.voltageWarning.enabled).diodeTones(prefs_.meter.diodeTones)
+        .readingLarge(prefs_.meter.largeReading).rememberFunction(prefs_.meterRememberFunction).f2Priority(prefs_.meter.f2Priority)
+        .tonesSilent(diodeTonesSilent());
+#else
     const auto &session = data_.meterSession();
     return ui::MeterProperties(meter.displayed(),prefs_.meter.display,prefs_.meter.statistics,
         meter.relative().active() || meter.latest().peerRelative,
@@ -238,6 +292,7 @@ ui::MeterProperties ApplicationController::meterProperties() const {
         .voltageWarning(prefs_.meter.voltageWarning.enabled).currentLoop(prefs_.meter.currentLoop).clamp(prefs_.meter.clamp).dbm(prefs_.meter.dbm()).diodeTones(prefs_.meter.diodeTones)
         .readingLarge(prefs_.meter.largeReading).rememberFunction(prefs_.meterRememberFunction).f2Priority(prefs_.meter.f2Priority).f4(prefs_.meter.f4)
         .tonesSilent(diodeTonesSilent()).qc(qc_.enabled);
+#endif
 }
 // The open DMM panel after the instrument changed on its own (output stopped, logging ended, new function).
 void ApplicationController::refreshMeterPanel() {
@@ -245,6 +300,7 @@ void ApplicationController::refreshMeterPanel() {
     meterEditor_ = meterProperties();
     view_.properties(meterMenu_, navigator_);
 }
+#if !defined(OPENOSC_LITE)
 // Measurement > Temperature: the line over its rows follows the reading with the offset being edited (GitHub #608).
 // The page is drawn again only when that line changes.
 void ApplicationController::showTemperatureLine(const dmm::Result &reading, DataStatus status) {
@@ -258,6 +314,7 @@ ui::MeterAppearanceProperties ApplicationController::meterAppearance() const {
     return ui::MeterAppearanceProperties(prefs_.meter.palette, prefs_.meter.face, prefs_.meter.appearance,
                                          appearanceEditor_.element(), &theme, cards, prefs_.meter.hybrid());
 }
+#endif
 void ApplicationController::meterPanelKeys(uint32_t keys, uint32_t now) {
     if (!keys || meterMenuShortcut(keys)) return;
     using Outcome = ui::PropertyNavigator::Outcome;
@@ -282,6 +339,7 @@ void ApplicationController::meterPanelKeys(uint32_t keys, uint32_t now) {
             openMeterMenu(page);
             return;
         }
+#if !defined(OPENOSC_LITE)
         const auto entry = meterMenu_.entry(row);
         if (entry == ui::MeterMenu::QcCheck) { if (meterMenu_.page() == ui::MeterMenu::Page::Root) meterRootEntry_ = uint8_t(entry); openMeterQc(false); return; }
         if (entry == ui::MeterMenu::SavedSessions || entry == ui::MeterMenu::CsvFiles) {
@@ -290,17 +348,21 @@ void ApplicationController::meterPanelKeys(uint32_t keys, uint32_t now) {
             if (panel_ == Panel::Sessions) return;
             sessionsFromLogging_ = false; // Not opened (said): the page stays.
         }
+#endif
         switch (field) {
+#if !defined(OPENOSC_LITE)
         case Row::Layout: openMeterLayout(); return;
         case Row::SessionLog: openMeterLog(); return;
         case Row::Hold:
             holdEditor_ = ui::MeterHoldProperties(prefs_.meter.hold);
             openPanel(Panel::MeterHold, holdEditor_);
             return;
+#endif
         case Row::VoltageWarning:
             warningEditor_ = meterVoltageWarning();
             openPanel(Panel::MeterVoltageWarning, warningEditor_);
             return;
+#if !defined(OPENOSC_LITE)
         case Row::CurrentLoop:
             currentLoopEditor_ = meterCurrentLoop();
             openPanel(Panel::MeterCurrentLoop, currentLoopEditor_);
@@ -309,6 +371,7 @@ void ApplicationController::meterPanelKeys(uint32_t keys, uint32_t now) {
             appearanceEditor_ = meterAppearance();
             openPanel(Panel::MeterAppearance, appearanceEditor_);
             return;
+#endif
         default: break;
         }
     }
@@ -318,7 +381,11 @@ void ApplicationController::meterPanelKeys(uint32_t keys, uint32_t now) {
 void ApplicationController::openMeterMenu(ui::MeterMenu::Page page, unsigned entry) {
     meterDigitsShortcut_ = false;
     meterEditor_ = meterProperties();
+#if defined(OPENOSC_LITE)
+    meterMenu_.page(page);
+#else
     meterMenu_.page(page, meterMode().function);
+#endif
     openPanel(Panel::Meter, meterMenu_, entry == ui::MeterMenu::None ? 0 : meterMenu_.row(entry));
 }
 void ApplicationController::backMeterMenu() {
@@ -336,12 +403,22 @@ bool ApplicationController::atMeterMenuRoot() const {
     return panel_ == Panel::Meter && meterMenu_.page() == ui::MeterMenu::Page::Root && !meterDigitsShortcut_ &&
            navigator_.mode() == ui::PropertyNavigator::Mode::Browse;
 }
+#if defined(OPENOSC_LITE)
+// F2 Digits opens Reading digits size's list at once (Appearance has the same field), its end returns to the first page.
+#else
 // F1 Log opens Logging; F2 Digits opens Reading digits size's list at once (Appearance has the same
 // field), its end returns to the first page. Neither starts a record.
+#endif
 bool ApplicationController::meterMenuShortcut(uint32_t keys) {
+#if defined(OPENOSC_LITE)
+    if (!(keys & Keypad::F2) || !atMeterMenuRoot()) return false;
+#else
     if (!(keys & (Keypad::F1 | Keypad::F2)) || !atMeterMenuRoot()) return false;
+#endif
     meterRootEntry_ = uint8_t(meterMenu_.entry(navigator_.row()));
+#if !defined(OPENOSC_LITE)
     if (keys & Keypad::F1) { openMeterMenu(ui::MeterMenu::Page::Logging); return true; }
+#endif
     openMeterMenu(ui::MeterMenu::Page::Appearance, ui::MeterProperties::ReadingSize);
     navigator_.keys(Keypad::Menu, meterMenu_); // Its list of sizes, on the size in force.
     meterDigitsShortcut_ = navigator_.mode() == ui::PropertyNavigator::Mode::Choice;
@@ -350,7 +427,9 @@ bool ApplicationController::meterMenuShortcut(uint32_t keys) {
 }
 void ApplicationController::meterSoftKeys(ui::SoftKeys &keys) const {
     if (!atMeterMenuRoot()) return;
+#if !defined(OPENOSC_LITE)
     keys.keys[0] = {TextId::MeterKeyLog, data_.meterSession().recording() ? ui::TextRef("REC") : ui::TextRef(""), true};
+#endif
     keys.keys[1] = {TextId::MeterKeyDigits, prefs_.meter.largeReading ? TextId::ReadingLarge : TextId::ReadingNormal, true};
 }
 void ApplicationController::openMeterAppearanceFromSettings() {
@@ -363,6 +442,7 @@ void ApplicationController::openMeterFunctionsFromSettings() {
     meterSettingsPage_ = ui::MeterMenu::Page::FunctionKeys;
     openMeterMenu(ui::MeterMenu::Page::FunctionKeys);
 }
+#if !defined(OPENOSC_LITE)
 // Appearance: every committed choice and reset is taken at once and saved; the reading, range,
 // REL, HOLD and statistics are untouched (only MeterScreen's style changes). Back: the DMM panel.
 // The preferences keep the editor's Custom look and its preset (GitHub #68): Hybrid and Custom
@@ -403,6 +483,7 @@ void ApplicationController::notifyJunctionWindow(uint32_t now) {
     i18n::format<TextId::MsgTypeJunction>(text, sizeof text, type, i18n::Integer(long(window.from)), i18n::Integer(long(window.to)));
     view_.notify(Tooltip::Usage, text, now);
 }
+#endif
 // A choice in the DMM panel, taken at once: only the row that was changed. A look (Display, colours,
 // digits, Statistics) sets its preference and sends nothing: the panel's snapshot of Range, REL, log
 // and serial (from when it opened, or a HOLD's reading) is never compared with the instrument then.
@@ -423,6 +504,7 @@ bool ApplicationController::meterChanged(unsigned row, uint32_t now) {
             !data_.relativeMeter(meterEditor_.relative()))
             return refused(Tooltip::Unavailable, tr(TextId::MsgRelNeedsAValidCurrentReading));
         return true;
+#if !defined(OPENOSC_LITE)
     case Row::Logging: {
         auto &logger=data_.meterLogger();
         if (meterEditor_.logging() == logger.active()) return true;
@@ -435,6 +517,7 @@ bool ApplicationController::meterChanged(unsigned row, uint32_t now) {
         if (!data_.serialMeter(meterEditor_.serial())) return refused(Tooltip::Unavailable, tr(TextId::MsgSerialOutputBusyTurnGenOff));
         serialWatched_=data_.meterSerial().enabled();
         return true;
+#endif
     case Row::Display: prefs_.meter.display=meterEditor_.display(); break;
     case Row::Statistics: // Turning it on leaves the Statistics display (MeterProperties::choose).
         prefs_.meter.statistics=meterEditor_.statistics(); prefs_.meter.display=meterEditor_.display(); break;
@@ -442,8 +525,11 @@ bool ApplicationController::meterChanged(unsigned row, uint32_t now) {
     case Row::BarUnit: prefs_.meter.barUnit=meterEditor_.barUnit(); break;
     case Row::ReadingSize: prefs_.meter.largeReading=meterEditor_.readingLarge(); break;
     case Row::RememberFunction: prefs_.meterRememberFunction=meterEditor_.rememberFunction(); break;
+#if !defined(OPENOSC_LITE)
     case Row::F4Temperature: case Row::F4CurrentLoop: prefs_.meter.f4 = meterEditor_.f4(); break;
+#endif
     case Row::F2Priority: prefs_.meter.f2Priority=uint8_t(meterEditor_.f2Priority()); break;
+#if !defined(OPENOSC_LITE)
     case Row::CurrentClamp: // The same clamp again restarts nothing.
         prefs_.meter.clamp = meterEditor_.clamp();
         data_.meter().configureClamp(prefs_.meter.clamp);
@@ -455,11 +541,16 @@ bool ApplicationController::meterChanged(unsigned row, uint32_t now) {
         prefs_.meter.dbm(meterEditor_.dbm());
         meterEditor_ = meterProperties();
         break;
+#endif
     case Row::DiodeTones:
         if (!ui::MeterProperties::Features.diodeTones || meterEditor_.diodeTones() == prefs_.meter.diodeTones) return true;
         prefs_.meter.diodeTones = meterEditor_.diodeTones();
         if (prefs_.meter.diodeTones && diodeTonesSilent()) view_.notify(Tooltip::Usage, tr(TextId::MsgDiodeTonesNeedModule), now);
         break;
+#if defined(OPENOSC_LITE)
+    case Row::Digits: prefs_.meter.face = meterEditor_.face(); break;
+    case Row::Colors: prefs_.meter.palette = meterEditor_.palette(); break;
+#else
     // Base digits and colours: a manual edit of the look in force (while Hybrid shows, the Custom look
     // starts from it, MeterPreferences::custom); the value in force again changes nothing.
     // Base digits is the digits' face: it also clears a Reading font override (Hybrid's IBM, kept by
@@ -477,6 +568,7 @@ bool ApplicationController::meterChanged(unsigned row, uint32_t now) {
         meterEditor_ = meterProperties();
         notifyJunctionWindow(now);
         return true;
+#endif
     default: return true;
     }
     changed(now); dataRefresh_=true;

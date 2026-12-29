@@ -9,6 +9,7 @@
 #include <limits>
 
 namespace openosc::dmm {
+#if !defined(OPENOSC_LITE)
 namespace {
 Result asTemperature(const Result &packet, const TemperatureSettings &settings, bool thermocouple,
                      std::optional<int16_t> mcuJunction) {
@@ -151,12 +152,18 @@ void Session::configureClamp(CurrentClamp::Scale scale) {
     if (thermocouple_ || Functions::quantity(Functions::identify(latest_)) != Quantity::Voltage) return;
     showAgain();
 }
+#endif
 Function Session::reported(const Result &reading) const { return Functions::reported(reading, functionOf(reading)); }
 Function Session::functionOf(const Result &reading) const {
+#if defined(OPENOSC_LITE)
+    return Functions::identify(reading);
+#else
     if (thermocouple_) return Function::Temperature;
     const auto physical = Functions::identify(reading);
     return currentLoop_ && physical == Function::MilliampsDc ? Function::CurrentLoop : physical;
+#endif
 }
+#if !defined(OPENOSC_LITE)
 void Session::currentLoop(bool enabled, uint64_t nowUs) {
     if (enabled == currentLoop_) return;
     currentLoop_ = enabled;
@@ -353,6 +360,7 @@ bool History::column(unsigned index, uint64_t endUs, Column &output) const {
     output = {column, overload};
     return true;
 }
+#endif
 bool OverloadSettle::skip(const Result &result, bool held) {
     const bool resistance = result.kind == Kind::Resistance && result.primary.quantity == Quantity::Resistance;
     unsigned range = NoRange;
@@ -454,20 +462,28 @@ SwitchSettle::Decision SwitchSettle::observe(const Result &packet, bool rtd) {
     return decision;
 }
 void Session::accumulate(const Result &reading, bool counts) {
+#if defined(OPENOSC_LITE)
+    if (counts) stats_.push(reading.primary, DisplayPrefix::exponent(Resolution::of(reading).quantum()));
+#else
     if (counts && !stats_.push(reading.primary, DisplayPrefix::exponent(Resolution::of(reading).quantum()))) return;
     history_.push(reading.primary.si, trendTime(reading.timestampUs));
     if (kept_) kept_->history.push(reading.primary.si, trendTime(reading.timestampUs));
+#endif
 }
 void Session::reselect() {
     resetStatistics(); // The charge stays: only a confirmed packet of another function resets it.
     settle_.clear();
+#if !defined(OPENOSC_LITE)
     detector_.reselect(); // The old function's snapshot and window go with the selection.
+#endif
     awaiting_ = false;
 }
 Function Session::awaited() const { return awaiting_ ? awaited_ : Function::Unknown; }
 void Session::restart(Function function, uint64_t untilUs) {
     reselect();
+#if !defined(OPENOSC_LITE)
     if (!charge_.counting(function)) interruptCharge(); // Another function is awaited: no interval across the change.
+#endif
     awaited_ = function;
     awaitUntilUs_ = untilUs;
     awaiting_ = true;
@@ -475,7 +491,9 @@ void Session::restart(Function function, uint64_t untilUs) {
 bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, bool functionPending) {
     Result candidate;
     if (!Decoder::decode(packet, bytes, candidate)) {
+#if !defined(OPENOSC_LITE)
         interruptCharge(); // A reading was lost: no interval across it.
+#endif
         return false; // Nothing else changes.
     }
     candidate.timestampUs = timestampUs;
@@ -483,31 +501,46 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
     rawBytes_ = uint8_t(bytes < sizeof raw_ ? bytes : sizeof raw_);
     std::memcpy(raw_, packet, rawBytes_);
     using Verdict = SwitchSettle::Verdict;
+#if defined(OPENOSC_LITE)
+    const auto decision = switchSettle_.observe(candidate);
+#else
     const auto decision = switchSettle_.observe(candidate, thermocouple_ && temperatureSettings_.rtd());
+#endif
     const auto verdict = decision.verdict;
     const bool settled = verdict == Verdict::Count || verdict == Verdict::Skip;
     settled_ = false;
     // The deferred reading, still the one shown, was taken before this packet: it goes before any change below.
     proved_ = decision.release;
+#if !defined(OPENOSC_LITE)
     if (proved_ && !deferredCut_) charge_.observe(shown_, shown_.timestampUs, true);
+#endif
     if (proved_ && !deferredPast_) accumulate(shown_, true);
+#if !defined(OPENOSC_LITE)
     if (decision.lost || verdict == Verdict::Withhold) interruptCharge(); // It was no current: no interval across it.
+#endif
     latest_ = candidate;
+#if !defined(OPENOSC_LITE)
     trendClock(timestampUs); // The DMM's own HOLD starts or ends with this packet.
     // Keep the wire result for DMM command confirmation. The rest of the session works in the
     // displayed quantity: HOLD, REL, statistics and history see the temperature of a thermocouple and
     // the amperes of a current clamp.
     candidate = view(latest_);
+#endif
     // The hold mode sees the packet in the context it settles (before HOLD's stop: a mode's cycle never
     // freezes with the display). While a function command is in flight the hold window cannot use
     // this reading. A local REL that this packet's function change clears does not apply to it.
     // Clear the software 4-20 mA overlay once a settled packet confirms the meter left mA DC.
     const auto function = functionOf(candidate);
+#if !defined(OPENOSC_LITE)
     if (currentLoop_ && !awaiting_ && (!candidate.currentInput || (function != Function::Unknown && function != Function::CurrentLoop)))
         currentLoop_ = false;
+#endif
     const bool known = function != Function::Unknown;
     const bool functionChanged = known && function_ != ~0U && (unsigned(function) != function_ || candidate.currentInput != functionCurrent_);
     const bool settles = (known && function == awaited_) || timestampUs >= awaitUntilUs_;
+#if defined(OPENOSC_LITE)
+    if (verdict == Verdict::Defer) deferredPast_ = true; // Until it is known to be one of the period.
+#else
     // The charge reads the packet itself: the manual HOLD, the hold modes and the local REL only change
     // what is shown. A selection not yet confirmed is not integrated.
     const bool confirmed = !awaiting_ || settles;
@@ -517,16 +550,23 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
         deferredCut_ = false;
         if (!confirmed) interruptCharge();
     }
+#endif
     // After a resistance overload, settling readings are skipped: nothing below sees them (display, hold
     // mode, statistics, trend). Under HOLD the settling waits, as the factory decodes nothing then. An RTD's
     // temperature is shown at once all the same: its settling readings only stay out of what accumulates.
     if (functionChanged) settle_.clear();
     const bool settling = settle_.skip(latest_, userHold_ || candidate.packetHold);
+#if defined(OPENOSC_LITE)
+    if (settling) return true;
+#else
     if (settling && !thermocouple_) return true;
+#endif
     shown_ = candidate; // At once, whatever the verdict: only what accumulates waits for settled readings.
     settled_ = settled && !settling;
+#if !defined(OPENOSC_LITE)
     detector_.observe(candidate, {relative_.active() && !functionChanged, candidate.packetHold,
                                   functionPending || (awaiting_ && !settles)});
+#endif
     if (held()) {
         if (!frozen_) {
             held_ = candidate;
@@ -548,23 +588,35 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
     if (awaiting_) return true;
     // OL breaks the trend curve. The next valid reading in this context continues the statistics
     // (GitHub #218). Other invalid readings, including the "--." placeholder, are skipped.
+#if !defined(OPENOSC_LITE)
     if (candidate.primary.status == DataStatus::Overload) {
         history_.overload(trendTime(timestampUs));
         if (kept_) kept_->history.overload(trendTime(timestampUs));
     }
+#endif
     if (!candidate.primary.valid()) return true;
+#if !defined(OPENOSC_LITE)
     if (trendQuantity_ != candidate.primary.quantity) { resetTrend(); trendQuantity_ = candidate.primary.quantity; }
+#endif
     if (verdict == Verdict::Defer) deferredPast_ = false;
     // A thermocouple's starting zero is its junction's temperature.
+#if defined(OPENOSC_LITE)
+    if (settled_) accumulate(candidate, verdict == Verdict::Count);
+#else
     if (settled_) accumulate(candidate, verdict == Verdict::Count || thermocouple_);
+#endif
     return true;
 }
 bool Session::hold(bool enabled) {
     if (enabled && !shown_.primary.valid())
         return false;
+#if !defined(OPENOSC_LITE)
     if (enabled) detector_.cancel(); // One HOLD at a time: the manual one ends a mode's cycle.
+#endif
     userHold_ = enabled;
+#if !defined(OPENOSC_LITE)
     trendHoldSeen_ = trendHoldSeen_ || enabled;
+#endif
     if (enabled && !frozen_) {
         held_ = shown_;
         frozen_ = true;

@@ -68,7 +68,9 @@ OpenOSC keeps the factory bootloader and factory calibration intact. [Return to 
 
 ## Building
 
-Run `pio run` from the repository root with [PlatformIO](https://platformio.org/). See [Building](https://github.com/bve/OpenOSC/wiki/Building) for targets and outputs, [Translating](docs/TRANSLATING.md) for languages and [Architecture](https://github.com/bve/OpenOSC/wiki/Architecture-Overview) for the source layout. The first application build needs internet access to download the [plugin engine](vendor/wamr/README.md).
+Run `pio run` from the repository root with [PlatformIO](https://platformio.org/). See [Building](https://github.com/bve/OpenOSC/wiki/Building) for targets and outputs, [Translating](docs/TRANSLATING.md) for languages and [Architecture](https://github.com/bve/OpenOSC/wiki/Architecture-Overview) for the source layout. The first FULL application build needs internet access to download the [plugin engine](vendor/wamr/README.md).
+
+[OpenOSC LITE](docs/LITE.md) is an optional firmware configuration with the oscilloscope, multimeter and signal generator. It shares Recovery and calibration data with FULL.
 
 ## Contributing
 

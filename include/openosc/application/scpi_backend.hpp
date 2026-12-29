@@ -2,8 +2,10 @@
 #include "ff.h"
 #include "openosc/scpi/backend.hpp"
 #include "openosc/acquisition/mailbox.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/decode/record_key.hpp"
 #include "openosc/generator/arbitrary.hpp"
+#endif
 
 namespace openosc {
 class ApplicationController;
@@ -29,6 +31,7 @@ public:
     void releaseFrame() override;
     bool leased() const override { return lease_.valid(); }
     void endSession() override;
+#if !defined(OPENOSC_LITE)
     bool frameKey(char *output, size_t capacity) const override;
     bool decodeReport(scpi::DecodeReport &) const override;
     bool decodeSettings(decoding::Settings &settings) const override;
@@ -39,19 +42,24 @@ public:
     void decodeEnd(uint32_t ticket) override;
     int16_t decodeSave() override;
     const char *decodeSaved() const override;
+#endif
     const dmm::Result &meter() const override;
     dmm::Function meterFunction() const override;
     DataStatus meterStatus() const override;
     bool selectFunction(dmm::Function) override;
+#if !defined(OPENOSC_LITE)
     dmm::TemperatureSettings meterTemperature() const override;
     bool meterTemperature(dmm::TemperatureSettings settings) override;
+#endif
     bool setAuto(bool) override;
     bool setRange(unsigned) override;
     bool holdMeter(bool) override;
     bool relativeMeter(bool) override;
+#if !defined(OPENOSC_LITE)
     scpi::MeterHold meterHold() const override;
     bool meterHold(const dmm::HoldSettings &settings) override;
     bool armMeterHold() override;
+#endif
     dmm::StatisticsView meterStatistics() const override;
     void resetMeterStatistics() override;
     MeasurementMode screen() const override;
@@ -63,11 +71,13 @@ public:
     generator::Snapshot generator() const override;
     bool configureGenerator(const generator::Settings &) override;
     bool output(bool) override;
+#if !defined(OPENOSC_LITE)
     int16_t arbitraryBegin(const void *owner, uint32_t bytes) override;
     void arbitraryByte(const void *owner, uint8_t byte) override;
     int16_t arbitraryCommit(const void *owner) override;
     void arbitraryAbort(const void *owner) override;
     size_t arbitraryRead(uint32_t revision, uint32_t offset, uint8_t *out, size_t size) override;
+#endif
     bool generatorStartup() const override;
     bool generatorStartup(bool restore) override;
     InterleaveStatus interleave() const override;
@@ -130,23 +140,29 @@ public:
     int16_t menuAction(scpi::Menu menu, const char *name, bool &capture) override;
     const char *serial() const override { return serial_; }
     const char *version() const override;
+#if !defined(OPENOSC_LITE)
     scpi::SpectrumReading spectrumReading() const override;
     scpi::SpectrumDistortionReading spectrumDistortion() const override;
     scpi::BodeReading bodeReading() const override;
+#endif
     scpi::InstrumentFeatures instrumentFeatures() const override;
     bool legacyIdentity() const override;
 private:
     bool configure(const ScopeRequest &request, bool level); // configureScope and setTrigger: LevelIntent.
     bool leaveForRecovery(const char *install); // SYST:REC (nullptr) and SYST:REC:INST (the image's name).
+#if !defined(OPENOSC_LITE)
     // SOUR:ARB:DATA's block, decoded into the generator's stage as it comes (remote/arbitrary.cpp).
     struct ArbitraryStage {
         const void *owner = nullptr; // The session whose block is staged (none: no stage of this backend's).
         generator::ArbitraryBlock block;
     } arbitrary_;
+#endif
     ApplicationController &application_;
     scope::FrameLease lease_;
+#if !defined(OPENOSC_LITE)
     decoding::RecordKey leaseKey_; // The lease's full key, frozen when it was taken (WAV:KEY?).
     bool decodedRecords() const;   // Complete in RUN: only decoded records are served.
+#endif
     bool record(scope::FrameLease &out);
     unsigned host_; // Its slot in DataAccess::frameHosts().
     void demand() const; // This session reads records: the accepted one on show is kept for it.
@@ -156,6 +172,10 @@ private:
     mutable dmm::Result reading_;
     char serial_[25]{};
     FIL file_{};
+#if defined(OPENOSC_LITE)
+    bool fileOpen_ = false, fileShot_ = false; // The open file counts as a screenshot reader.
+#else
     bool fileOpen_ = false, fileShot_ = false, fileCapture_ = false; // The open file counts as a screenshot or a waveform reader.
+#endif
 };
 } // namespace openosc

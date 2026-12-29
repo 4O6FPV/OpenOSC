@@ -19,17 +19,23 @@ namespace openosc {
 }
 void ApplicationController::plotKeys(uint32_t keys, uint32_t now, bool fine) {
     const bool enabled[] = {channelShown(0), channelShown(1)};
+#if !defined(OPENOSC_LITE)
     const bool sourcesChanged = plotControls_.enabled[0] != enabled[0] || plotControls_.enabled[1] != enabled[1];
+#endif
     for (unsigned c = 0; c < 2; ++c) plotControls_.enabled[c] = enabled[c];
     plotControls_.view = view_.channelView(); // Swap CH1/CH2: the rows name inputs as the plot does.
+#if !defined(OPENOSC_LITE)
     plotControls_.filters = view_.waveform().filters(); // Channel > Filter as in force (Show filter details).
+#endif
     ui::DisplayProperties list(plotControls_, fine);
+#if !defined(OPENOSC_LITE)
     if (sourcesChanged && navigator_.mode() == ui::PropertyNavigator::Mode::Choice &&
         list.row(navigator_.row()) == plot::Controls::FftSource) {
         navigator_.cancel(list); // The same index can now refer to another input.
         view_.properties(list, navigator_);
         return;
     }
+#endif
     if (list.listing()) { // Display's list: fields applied at once, a page opens, F2 the cursor settings, Back goes up.
         if (scopeMenuKeys(keys, now)) return;
         const auto key = fieldKeys(keys, list, now);
@@ -41,11 +47,13 @@ void ApplicationController::plotKeys(uint32_t keys, uint32_t now, bool fine) {
         if (key != FieldKey::Open) return;
         using Entry = ui::DisplayProperties::Entry;
         const auto entry = Entry(navigator_.row());
+#if !defined(OPENOSC_LITE)
         if (entry == Entry::Layout || entry == Entry::Colors) { // Their own panels; Back returns here.
             pushScopeReturn();
             openScopeLooks(entry == Entry::Colors);
             return;
         }
+#endif
         plotControls_.group = ui::DisplayProperties::group(entry);
         plotControls_.listing = false;
         navigator_.reset();
@@ -82,6 +90,12 @@ bool ApplicationController::applyDisplay(unsigned row, uint32_t now, const MenuR
         dataRefresh_ = true; // A plugin's curve took MATH's place or left it: the operation stays as saved.
         return true;
     }
+#if defined(OPENOSC_LITE)
+    if (row == plot::Controls::Clear) {
+        widget.clearHistory();
+        return true;
+    }
+#else
     if (row == plot::Controls::FilterDetails) { // Kept with the filters (Theme::filters), not the plot options.
         widget.filters(plotControls_.filters);
         queuePlotSave(now);
@@ -106,6 +120,7 @@ bool ApplicationController::applyDisplay(unsigned row, uint32_t now, const MenuR
         view_.notify(Tooltip::Done, view_.channelView().slot(channel) ? tr(TextId::MsgCh2ReferenceCaptured) : tr(TextId::MsgCh1ReferenceCaptured), now);
         return true;
     }
+#endif
     const auto &frontend=data_.scopeRequest().frontend;
     const bool heldXy = data_.scopeHeld() && view_.waveform().options().mode == plot::Mode::XY;
     const bool ch1 = heldXy ? channelShown(0) : frontend.enabled[0];
@@ -114,6 +129,7 @@ bool ApplicationController::applyDisplay(unsigned row, uint32_t now, const MenuR
         (!ch1 || !ch2 || !plotControls_.options.channels[0].visible || !plotControls_.options.channels[1].visible)) {
         return refuse(tr(TextId::MsgXyNeedsCh1Ch2EnabledAndVisible));
     }
+#if !defined(OPENOSC_LITE)
     if (plotControls_.options.showsSpectrum() && !plotControls_.enabled[plotControls_.options.spectrum.channel] &&
         plotControls_.enabled[plotControls_.options.spectrum.channel ^ 1])
         plotControls_.options.spectrum.channel ^= 1;
@@ -122,12 +138,15 @@ bool ApplicationController::applyDisplay(unsigned row, uint32_t now, const MenuR
         eye.channel ^= 1; // The data on an input that is on (a clock mode then reports the other off).
         plotControls_.options.eye(eye);
     }
+#endif
     if (remote && plot::XyMode::crossed(widget.options().mode, plotControls_.options.mode)) remote->releaseCapture();
     if (!changePlotMode(plotControls_.options,widget.options().mode,now)) return refuse(tr(TextId::MsgFinishDataTransferFirst));
+#if !defined(OPENOSC_LITE)
     if (row == plot::Controls::FftSource && plotControls_.options.spectrumOnly()) {
         plotControls_.channel = plotControls_.options.spectrum.channel;
         plotControls_.options.cursors.channel = plotControls_.channel;
     }
+#endif
     widget.configure(plotControls_.options);
     if (row == plot::Controls::Pan) keepHeldPan();
     selectedChannel_ = plotControls_.channel;

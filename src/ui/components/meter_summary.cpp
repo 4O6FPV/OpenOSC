@@ -28,7 +28,9 @@ void MeterSummary::create(lv_obj_t *parent, lv_obj_t *metaParent, lv_obj_t *over
     range_ = label(meta, "", 58);
     reference_ = label(meta, "", 150);
     secondary_ = label(overParent ? overParent : meta, "", 80);
+#if !defined(OPENOSC_LITE)
     dbm_ = label(lv_obj_get_parent(secondary_), "", 1);
+#endif
     relative_ = label(meta, "", 150);
     static constexpr TextId names[Columns] = {TextId::StatisticMinimum, TextId::StatisticMaximum, TextId::StatisticAverage};
     for (unsigned c = 0; c < Columns; ++c) {
@@ -37,7 +39,9 @@ void MeterSummary::create(lv_obj_t *parent, lv_obj_t *metaParent, lv_obj_t *over
     }
     compact_ = false; statisticsRows_ = true; metaY_ = statsY_ = 0;
     bar_.create(root_); // Before arrange(): it places the bar too.
+#if !defined(OPENOSC_LITE)
     qc_.create(root_);  // Over the bar's place: QC check's verdict band.
+#endif
     arrange();
     MeterLook look;
     look.palette = {0, 0xe2e8f0, 0x94a3b8, 0x38bdf8, 0x243449, 0, 0xf87171};
@@ -60,7 +64,9 @@ void MeterSummary::arrange() {
     flowMeta();
     for (unsigned c = 0; c < Columns; ++c) centre(c); // Placed again as the values change.
     if (!compact_) bar_.top(statisticsRows_ ? BarTop : BarTopAlone);
+#if !defined(OPENOSC_LITE)
     qc_.top(statisticsRows_ ? MeterQcBanner::Y : 0);
+#endif
     lv_obj_set_style_text_align(range_, LV_TEXT_ALIGN_LEFT, 0);
     // Compact: the dial draws them all (AnalogDial::range, its marking).
     for (auto *label : {range_, reference_, relative_, secondary_}) lv_obj_set_hidden(label, compact_ || lv_obj_is_hidden(root_));
@@ -81,8 +87,10 @@ void MeterSummary::secondaryRow(int left, int right, int y, bool centred) {
 // REL reference right-aligned at its bottom. The secondary reading (AC frequency, charge) under the
 // digits (secondaryRow), with dBm on the same line. Compact: the dial draws them all.
 void MeterSummary::flowMeta() {
+#if !defined(OPENOSC_LITE)
     const bool power = *lv_label_get_text(dbm_);
     lv_obj_set_hidden(dbm_, !power || compact_ || lv_obj_is_hidden(root_));
+#endif
     if (compact_) { metaLeft_ = originX_ + CompactMetaX; return; }
     const int relative = *lv_label_get_text(relative_) ? textWidth(relative_) : 0;
     lv_obj_t *const texts[] = {range_, reference_};
@@ -107,6 +115,10 @@ void MeterSummary::flowMeta() {
     lv_obj_set_pos(relative_, rowRight_ - relative, second);
     lv_obj_set_size(relative_, std::max(1, relative), MetaLine);
     const int secondary = *lv_label_get_text(secondary_) ? textWidth(secondary_) : 0;
+#if defined(OPENOSC_LITE)
+    const int secondaryX = secondaryCentred_ ? secondaryLeft_ + (secondaryRight_ - secondaryLeft_ - secondary) / 2
+                                             : secondaryRight_ - secondary;
+#else
     const int powerWidth = power ? textWidth(dbm_) : 0;
     int left = secondaryLeft_, right = secondaryRight_;
     if (power && secondary + MetaGap + powerWidth > right - left) {
@@ -118,12 +130,15 @@ void MeterSummary::flowMeta() {
     }
     const int secondaryX = power ? left : secondaryCentred_
         ? secondaryLeft_ + (secondaryRight_ - secondaryLeft_ - secondary) / 2 : secondaryRight_ - secondary;
+#endif
     lv_obj_set_pos(secondary_, secondaryX, secondaryY_);
     lv_obj_set_size(secondary_, std::max(1, secondary), MetaLine);
+#if !defined(OPENOSC_LITE)
     if (power) {
         lv_obj_set_pos(dbm_, right - powerWidth, secondaryY_);
         lv_obj_set_size(dbm_, powerWidth, MetaLine);
     }
+#endif
 }
 namespace {
 // "250 Ω", "2.5 kΩ", "60 µF": the reading's unit signs, spaced from the number.
@@ -192,8 +207,13 @@ constexpr MeterRole valueRoles[MeterSummary::Columns] = {MeterRole::Minimum, Met
 void font(lv_obj_t *label, const lv_font_t *font) {
     if (lv_obj_get_style_text_font(label, LV_PART_MAIN) != font) lv_obj_set_style_text_font(label, font, 0);
 }
+#if defined(OPENOSC_LITE)
+const char *secondaryLabel(const dmm::Result &result, char *frequency, size_t capacity) {
+    if (!result.secondary.valid()) return "";
+#else
 const char *secondaryLabel(const dmm::Result &result, const char *charge, char *frequency, size_t capacity) {
     if (!result.secondary.valid()) return charge ? charge : "";
+#endif
     const char *text = result.secondaryText;
     if (result.secondary.quantity != Quantity::Frequency) return text;
     const size_t length = std::strlen(text);
@@ -218,30 +238,46 @@ void MeterSummary::palette(const MeterLook &look) {
     Elements::textColor(relative_, look.color(MeterRole::Range));
     font(relative_, look.text(MeterRole::Range, CompactFont));
     Elements::textColor(secondary_, look.color(MeterRole::Secondary));
+#if !defined(OPENOSC_LITE)
     Elements::textColor(dbm_, look.color(MeterRole::Secondary));
+#endif
     font(reference_, look.text(MeterRole::Range, CompactFont));
     font(secondary_, look.text(MeterRole::Secondary, CompactFont));
+#if !defined(OPENOSC_LITE)
     font(dbm_, look.text(MeterRole::Secondary, CompactFont));
+#endif
     font(range_, look.text(MeterRole::Mode, CompactFont));
     flowMeta(); // The texts' widths follow their fonts.
     for (unsigned c = 0; c < Columns; ++c) centre(c);
     bar_.palette(look.palette);
 }
 void MeterSummary::visible(bool value) {
+#if !defined(OPENOSC_LITE)
     if (!value && qc_.active()) qc({});
+#endif
     lv_obj_set_hidden(root_, !value);
     for (auto *label : {range_, reference_, relative_, secondary_}) lv_obj_set_hidden(label, !value || compact_); // Compact: on the dial.
+#if !defined(OPENOSC_LITE)
     lv_obj_set_hidden(dbm_, !value || compact_ || !*lv_label_get_text(dbm_));
+#endif
 }
+#if defined(OPENOSC_LITE)
+void MeterSummary::update(const dmm::Result &result, const dmm::Statistics *statistics, uint32_t accent, double reference,
+                          bool relative, bool peerRelative, const char *primaryUnit) {
+#else
 void MeterSummary::update(const dmm::Result &result, const dmm::Statistics *statistics, uint32_t accent,
                           double reference, bool relative, bool peerRelative, const char *charge, const char *primaryUnit,
                           const dmm::Result *gauge, unsigned dbmOhms, const char *secondaryRight) {
+#endif
     const double offset = relative ? reference : 0;
     if (const auto resolution = dmm::Resolution::of(result); resolution.valid()) {
         resolution_ = resolution;
         prefix_ = dmm::DisplayPrefix::of(result);
     }
     char frequency[sizeof result.secondaryText + 1];
+#if defined(OPENOSC_LITE)
+    bool changed = Elements::setText(secondary_, secondaryLabel(result, frequency, sizeof frequency));
+#else
     bool changed = Elements::setText(secondary_, secondaryLabel(result, charge, frequency, sizeof frequency));
     char power[40] = "";
     double dbm;
@@ -253,6 +289,7 @@ void MeterSummary::update(const dmm::Result &result, const dmm::Statistics *stat
             std::snprintf(power, sizeof power, "%s dBm @%uΩ", number, dbmOhms);
     }
     changed |= Elements::setText(dbm_, power);
+#endif
     if (relative) {
         char value[sizeof(Statistic::number) + sizeof(Statistic::unit)], text[48];
         if (result.primary.quantity == Quantity::Temperature) {
@@ -263,7 +300,11 @@ void MeterSummary::update(const dmm::Result &result, const dmm::Statistics *stat
         i18n::format<TextId::MeterRelativeReference>(text, sizeof text, value); changed |= Elements::setText(relative_, text);
     } else changed |= Elements::setText(relative_, peerRelative ? tr(TextId::MeterRelativeController) : "");
     // The range stays under REL: the reference has its own line.
+#if defined(OPENOSC_LITE)
+    const auto &rangeReading = result;
+#else
     const auto &rangeReading = gauge ? *gauge : result;
+#endif
     const bool temperature = rangeReading.primary.quantity == Quantity::Temperature;
     if (temperature) changed |= Elements::setText(reference_, tr(TextId::Temperature));
     else if (const double fullScale = dmm::Ranges::fullScale(rangeReading); fullScale > 0) {

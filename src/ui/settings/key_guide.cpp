@@ -18,9 +18,15 @@ constexpr Action Scope[KeyGuide::HoldMode] = {
     {T::CardAnalyze}, {T::Count}, {T::WakeMeter}, {T::SettingsGenerator}, {T::KeyGuideCardMenu}, {T::SettingsPath},
     {T::Count, "RUN / HOLD"}, {T::KeyGuideScreenshot}, {T::KeyGuideNextReadings}, {T::ConfirmPowerOff}, {T::Count}, {T::Count}};
 constexpr Action Meter[KeyGuide::HoldMode] = {
+#if defined(OPENOSC_LITE)
+    {T::Count, "V DC / AC"}, {T::NoneValue}, {T::KeyGuideDmmResistance}, {T::NoneValue}, {T::Count, "A DC / AC"}, {T::NoneValue},
+    {T::KeyGuideDmmLow}, {T::NoneValue}, {T::WakeScope}, {T::SettingsGenerator}, {T::MeterMeasurement}, {T::SettingsPath},
+    {T::KeyGuideHoldReading}, {T::KeyGuideScreenshot}, {T::MeterRelative}, {T::ConfirmPowerOff}, {T::MeterRangeRow}, {T::RangeAuto}};
+#else
     {T::Count, "V DC / AC"}, {T::QcTitle}, {T::KeyGuideDmmResistance}, {T::QcTitle}, {T::Count, "A DC / AC"}, {T::QcTitle},
     {T::KeyGuideDmmLow}, {T::QcTitle}, {T::WakeScope}, {T::SettingsGenerator}, {T::MeterMeasurement}, {T::SettingsPath},
     {T::KeyGuideHoldReading}, {T::KeyGuideScreenshot}, {T::KeyGuideRelStop}, {T::ConfirmPowerOff}, {T::MeterRangeRow}, {T::RangeAuto}};
+#endif
 constexpr Action Generator[KeyGuide::HoldMode] = {
     {T::Wave}, {T::NoneValue}, {T::Frequency}, {T::NoneValue}, {T::CardParameters}, {T::NoneValue},
     {T::CardOutput}, {T::NoneValue}, {T::WakeScope}, {T::WakeMeter}, {T::Frequency}, {T::SettingsPath},
@@ -55,12 +61,20 @@ void KeyGuide::name(unsigned row, char *output, size_t capacity) {
     else utf8::copy(output, capacity, label);
 }
 void KeyGuide::value(unsigned row, MeasurementMode mode, const ScopeKeys &keys, char *output, size_t capacity, MeterF4 f4) {
+#if defined(OPENOSC_LITE)
+    if (row >= HoldMode) { if (capacity) *output = 0; return; }
+#else
     if (row == HoldMode) { write({mode == MeasurementMode::Generator ? T::NoneValue : T::Recorder}, output, capacity); return; }
     if (row >= Rows) { if (capacity) *output = 0; return; }
+#endif
     const Action action = mode == MeasurementMode::Multimeter ? Meter[row] : mode == MeasurementMode::Generator ? Generator[row]
                         : scopeShortcut(row, keys);
+#if defined(OPENOSC_LITE)
+    if (action.id == T::KeyGuideDmmLow) utf8::copy(output, capacity, "mV / mA");
+#else
     if (action.id == T::KeyGuideDmmLow && !f4.temperature)
         utf8::copy(output, capacity, f4.currentLoop ? "mV / mA / 4-20 mA" : "mV / mA");
+#endif
     else write(action, output, capacity);
 }
 TextId KeyGuide::modeName(MeasurementMode mode) {

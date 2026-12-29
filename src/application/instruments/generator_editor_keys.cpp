@@ -5,6 +5,13 @@
 #include "openosc/platform/input.hpp"
 
 namespace openosc {
+#if defined(OPENOSC_LITE)
+// The panel's draft of the generator in force (awg_keys.cpp adds the loaded AWG in FULL).
+void ApplicationController::beginGeneratorEditor(ui::GeneratorEditor::Page page) {
+    const auto &output = data_.generator();
+    generatorEditor_.begin(output.settings(), page, output.snapshot().timerHz);
+}
+#endif
 // A committed WAVEFORM/PARAMETERS/SWEEP / BURST field: shape, frequency, level, codes and amplitude as
 // the editor normalised them, together; refused, the editor shows the generator in force. The output
 // switch stays its own action. F1/F2/F3 go to the other panels (switchGeneratorPanel). MENU or Right
@@ -16,6 +23,7 @@ void ApplicationController::generatorEditorKeys(uint32_t keys, uint32_t now) {
 void ApplicationController::generatorPanelKeys(uint32_t keys, uint32_t now) {
     if (switchGeneratorPanel(keys, now)) return;
     const auto key = fieldKeys(keys, generatorEditor_, now);
+#if !defined(OPENOSC_LITE)
     if (key == FieldKey::Open) {
         using Row = ui::GeneratorEditor::Row;
         switch (generatorEditor_.row(navigator_.row())) {
@@ -25,6 +33,7 @@ void ApplicationController::generatorPanelKeys(uint32_t keys, uint32_t now) {
         default: return;
         }
     }
+#endif
     if (key != FieldKey::Committed) return;
     if (!applyGenerator(generatorEditor_.settings(), now)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgUnsupportedWaveformFrequencyDuty), now);
     beginGeneratorEditor(generatorEditor_.page());

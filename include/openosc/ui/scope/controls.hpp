@@ -1,6 +1,8 @@
 #pragma once
 #include "openosc/ui/scope/options.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/ui/scope/channel_filter.hpp"
+#endif
 #include "openosc/ui/scope/channel_view.hpp"
 #include "openosc/ui/editors/property_list.hpp"
 #include <cstddef>
@@ -93,7 +95,9 @@ public:
     static void adjustChannel(ChannelOptions &channel, unsigned row, int direction);
     static bool channelValue(const ChannelOptions &channel, unsigned row, char *output, size_t capacity);
     Options options;
+#if !defined(OPENOSC_LITE)
     ChannelFilters filters; // Show filter details: the view's filters, their tags shown or not.
+#endif
     int32_t savedPanPpb = 0; // An edit's exact pan (DisplayProperties: the list is rebuilt per key).
     unsigned channel = 0;
     bool enabled[2] = {true, true};
@@ -106,7 +110,9 @@ public:
     unsigned choices(unsigned row) const;
     unsigned choice(unsigned row) const;
     void choiceName(unsigned row, unsigned index, char *output, size_t capacity) const;
+#if !defined(OPENOSC_LITE)
     bool chooseFftSource(unsigned index);
+#endif
     // An operation, or past the last one the running plugin's curve (PluginChoice): `options` keep their operation.
     bool chooseMath(unsigned index);
     void adjust(unsigned row, int direction, bool fine = true);
@@ -114,7 +120,9 @@ public:
     void setNumber(unsigned row, int32_t value);
 private:
     static constexpr int32_t PpbPerPermille = Options::PanFull / 1000;
+#if !defined(OPENOSC_LITE)
     unsigned fftInput(unsigned index) const;
+#endif
     void adjustPan(int direction, bool fine);
     int8_t panEditSign_ = 0;
     uint8_t panEditRepeats_ = 0;

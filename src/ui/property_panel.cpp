@@ -144,6 +144,7 @@ void ApplicationView::keyboard(ui::TextRef title, const char *target, const ui::
                                                        ui::TextPolicy::faces(font(12), font(11), true), widths[i] - 4, 16));
     }
 }
+#if !defined(OPENOSC_LITE)
 void ApplicationView::qcStatistics(const ui::QcStatisticsView &view) {
     using S = dmm::QcStatistics;
     menuFrame(view.title, true);
@@ -278,6 +279,7 @@ void ApplicationView::cutoffKeypad(const char *title, const ui::CutoffKeypad &ke
                                                          widths[column] - 4, Height - 6));
         }
 }
+#endif
 void ApplicationView::frequencyEditor(const ui::FrequencyEditor &editor) {
     menuFrame(editor.samples() ? TextId::SampleRateTitle : TextId::FrequencyTitle, true);
     host_.parameters().select(1);

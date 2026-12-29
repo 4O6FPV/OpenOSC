@@ -6,6 +6,9 @@
 #include "openosc/ui/editors/measurement_editor.hpp"
 #include "openosc/ui/scope/display_properties.hpp"
 #include <algorithm>
+#if defined(OPENOSC_LITE)
+#include <cstdio>
+#endif
 
 namespace openosc {
 namespace {
@@ -24,10 +27,14 @@ void ApplicationController::beginScopeMenu() {
     scopePage_ = 0;
     scopeFromSettings_ = false;
     probeShortcut_ = false;
+#if !defined(OPENOSC_LITE)
     cutoffKeypadOpen_ = false;
+#endif
 }
 ui::ChannelMenu ApplicationController::channelMenu(ui::ChannelMenu::Page page) {
+#if !defined(OPENOSC_LITE)
     channelEditor_.filters(view_.waveform().filters()); // Channel > Filter as in force (a theme may have changed it).
+#endif
     return ui::ChannelMenu(channelEditor_, page, &navigator_, data_.scopeHeld());
 }
 void ApplicationController::pushScopeReturn() {
@@ -82,8 +89,12 @@ bool ApplicationController::showScopeMenu() {
         return true;
     }
     case Panel::Channel:
+#if defined(OPENOSC_LITE)
+        view_.properties(channelMenu(ChannelPage(scopePage_)), navigator_);
+#else
         if (cutoffKeypadOpen_) showCutoffKeypad();
         else view_.properties(channelMenu(ChannelPage(scopePage_)), navigator_);
+#endif
         return true;
     case Panel::Trigger: view_.properties(triggerEditor_, navigator_); return true;
     case Panel::Measurements: {
@@ -123,7 +134,11 @@ bool ApplicationController::scopeMenuBack() {
         break;
     case Panel::Trigger:
         if (triggerEditor_.page() != ui::TriggerEditor::Page::Root) {
+#if defined(OPENOSC_LITE)
+            const auto field = ui::TriggerEditor::Timing;
+#else
             const auto field = triggerEditor_.page() == ui::TriggerEditor::Page::Timing ? ui::TriggerEditor::Timing : ui::TriggerEditor::Video;
+#endif
             triggerEditor_.page(ui::TriggerEditor::Page::Root);
             navigator_.reset(triggerEditor_.row(field));
             showScopeMenu();
@@ -151,7 +166,11 @@ bool ApplicationController::scopeMenuBack() {
     return true;
 }
 bool ApplicationController::atScopeMenuRoot() const {
+#if defined(OPENOSC_LITE)
+    if (state_.settingsOpen || navigator_.mode() != ui::PropertyNavigator::Mode::Browse) return false;
+#else
     if (state_.settingsOpen || navigator_.mode() != ui::PropertyNavigator::Mode::Browse || cutoffKeypadOpen_) return false;
+#endif
     if (panel_ == Panel::Trigger) return triggerEditor_.page() == ui::TriggerEditor::Page::Root;
     return (panel_ == Panel::Analyze || panel_ == Panel::Channel) && !scopePage_;
 }
@@ -168,6 +187,7 @@ void ApplicationController::reopenScopeRoot(unsigned panel, unsigned row) {
     navigator_.reset(row);
     showScopeMenu();
 }
+#if !defined(OPENOSC_LITE)
 void ApplicationController::openScopeWaveforms(ScopeWaveforms page) {
     beginScopeMenu();
     state_.settingsOpen = false;
@@ -183,8 +203,11 @@ void ApplicationController::openScopeLooks(bool colors) {
         openPanel(Panel::ScopeLayout, scopeLayout_);
     }
 }
+#endif
 void ApplicationController::preparePlotControls() {
+#if !defined(OPENOSC_LITE)
     plotControls_.filters = view_.waveform().filters();
+#endif
     for (unsigned c = 0; c < 2; ++c) plotControls_.enabled[c] = channelShown(c);
     plotControls_.view = view_.channelView(); // Swap CH1/CH2: the rows name inputs as the plot does.
     plotControls_.options = view_.waveform().options();
@@ -256,6 +279,7 @@ bool ApplicationController::scopeMenuKeys(uint32_t keys, uint32_t now) {
     }
 }
 void ApplicationController::scopeSoftKeys(ui::SoftKeys &keys) const {
+#if !defined(OPENOSC_LITE)
     if (cutoffKeypadOpen_ && panel_ == Panel::Channel) { // The keypad: F1 Unit (the one in force), F2 Delete, F3 Enter, F4 Back.
         keys = ui::SoftKeys::list(false);
         keys.keys[0] = {TextId::MsgUnit, ui::CutoffKeypad::unitName(cutoffKeypad_.unit()), true};
@@ -263,6 +287,7 @@ void ApplicationController::scopeSoftKeys(ui::SoftKeys &keys) const {
         keys.keys[2] = {TextId::KeypadEnter, "", true};
         return;
     }
+#endif
     if (navigator_.mode() != ui::PropertyNavigator::Mode::Browse) return;
     const bool menu = panel_ == Panel::Channel || panel_ == Panel::Trigger || panel_ == Panel::Analyze;
     if (menu) keys.keys[0] = {TextId::ScopeKeyMeasure, "", true};
@@ -304,7 +329,15 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         view_.cursorLines(cursors); queuePlotSave(now);
         syncCursorFocus();
         if (cursors.time || cursors.voltage) {
+#if defined(OPENOSC_LITE)
+            if (shown.mode == plot::Mode::XY) {
+                char path[96];
+                std::snprintf(path, sizeof path, "%s > %s > Y-T", tr(TextId::AnalyzeDisplay), tr(TextId::ControlsView));
+                view_.notify(Tooltip::Unavailable, path, now);
+            }
+#else
             if (shown.mode == plot::Mode::XY || shown.mode == plot::Mode::Waterfall || shown.mode == plot::Mode::Eye) view_.notify(Tooltip::Unavailable, tr(TextId::MsgCursorsNeedAYTOrFft), now);
+#endif
             else enterCursors(now); // The menu stays; the arrows move the cursors once it closes.
         }
         showScopeMenu();
@@ -319,6 +352,7 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         return;
     }
     switch (action) {
+#if !defined(OPENOSC_LITE)
     case Actions::Spectrum:
         preparePlotControls();
         plotControls_.channel=plotControls_.enabled[selectedChannel_] ? selectedChannel_ : selectedChannel_^1;
@@ -354,6 +388,7 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         sectionDirect_ = true; // Back returns to Analyze.
         pushScopeReturn();
         openPanel(Panel::Display, ui::DisplayProperties(plotControls_), plotControls_.index(plot::Controls::EyeClockSource)); return;
+#endif
     case Actions::Measurements: pushScopeReturn(); openMeasurements(); return;
     case Actions::Display:
         preparePlotControls();
@@ -362,13 +397,16 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         pushScopeReturn();
         openPanel(Panel::Display, ui::DisplayProperties(plotControls_)); return;
     case Actions::Acquisition: pushScopeReturn(); openAcquisition(ui::AcquisitionEditor::Timebase); return;
+#if !defined(OPENOSC_LITE)
     case Actions::Decoder: pushScopeReturn(); openDecoder(0); return; // Protocol: Off until chosen.
     case Actions::Bode: openBode(now); return; // Its own panel (its Back: openAnalyze), or a notice why not.
+#endif
     default:
         if (analyzeAction(action, now)) closePanel();
         return;
     }
 }
+#if !defined(OPENOSC_LITE)
 // The eye diagram's clock from the decoder (Analyze > Eye diagram): a UART line's input, bit rate and frame
 // (start, data, parity and stop bits); an SPI bus's data input and the clock edge it is sampled on (modes
 // 0 and 3: rising, 1 and 2: falling). Any other decoder, or none, leaves the eye's own settings.
@@ -392,6 +430,7 @@ void ApplicationController::eyeFromDecoder(plot::EyeOptions &eye) const {
         eye.bitRate = 0;
     }
 }
+#endif
 // ANALYZE's action rows, from its keys and ANAL:ACT: false when refused (said) or not an action.
 bool ApplicationController::analyzeAction(unsigned row, uint32_t now, const MenuRequest *remote) {
     switch (row) {
@@ -408,6 +447,7 @@ bool ApplicationController::analyzeAction(unsigned row, uint32_t now, const Menu
         if (!applyScope(request, now, ScopeApply::Resume)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgCannotArmSingleCapture), now); return false; }
         return true;
     }
+#if !defined(OPENOSC_LITE)
     case Actions::SaveCsvGz:
     case Actions::SaveRawGz: {
         // Streaming gzip: no uncompressed size is reserved first (ScopeRecorder::beginGzip).
@@ -419,6 +459,7 @@ bool ApplicationController::analyzeAction(unsigned row, uint32_t now, const Menu
         recordWatched_ = true;
         return true;
     }
+#endif
     default: return false;
     }
 }

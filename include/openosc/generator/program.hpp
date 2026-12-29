@@ -18,6 +18,15 @@ struct Program {
     uint16_t tenths = 50;
     uint8_t cycles = 3, idle = 4;
 
+#if defined(OPENOSC_LITE)
+    // LITE plays continuously. The fields stay for the callers both builds share. Any other mode is
+    // refused, and the constant answers drop the program branches at compile time.
+    static constexpr bool sweeping() { return false; }
+    static constexpr bool bursting() { return false; }
+    static constexpr bool active() { return false; }
+    static constexpr unsigned periods() { return 1; }
+    bool valid() const { return mode == Mode::Continuous; }
+#else
     bool sweeping() const { return mode == Mode::Linear || mode == Mode::Log; }
     bool bursting() const { return mode == Mode::Burst; }
     bool active() const { return mode != Mode::Continuous; }
@@ -26,6 +35,7 @@ struct Program {
         return mode <= Mode::Burst && direction <= Direction::UpDown && low < high && high < Bounds &&
                tenths >= 1 && tenths <= 6000 && cycles && cycles + idle <= MaximumCycles;
     }
+#endif
     bool sameOutput(const Program &p) const {
         if (mode != p.mode) return false;
         if (sweeping()) return direction == p.direction && low == p.low && high == p.high && tenths == p.tenths;
@@ -36,6 +46,8 @@ struct Program {
                tenths == p.tenths && cycles == p.cycles && idle == p.idle;
     }
     uint32_t firstHz() const { return Hertz[direction == Direction::Down ? high : low]; }
+#if !defined(OPENOSC_LITE)
     double frequency(uint32_t elapsedMs) const;
+#endif
 };
 } // namespace openosc::generator

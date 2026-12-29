@@ -9,6 +9,9 @@
 #include <cstring>
 
 namespace openosc::ui {
+#if defined(OPENOSC_LITE)
+static_assert(ScreenLayout::PlotHeight <= int(plot::MaximumHeight), "The plot fits its projection and the persistence bitmap");
+#endif
 void ScopeScreen::activate(const ApplicationState &state) {
     measurements_=state.scope.measurements.valid() ? state.scope.measurements : scope::ReadoutSelection{};
     host_.scopeFooter().selection(measurements_);
@@ -195,10 +198,14 @@ void ScopeScreen::cards() {
     } else if (plot::CursorControl::available(widget.options()))
         bar.item(3, TextId::CardCursor, plot::CursorControl::lineName(plot::CursorControl::first(cursors), spectrum));
     else
+#if defined(OPENOSC_LITE)
+        bar.item(3, TextId::CardAnalyze, widget.options().mode == plot::Mode::XY ? TextRef("XY") : TextRef(TextId::AnalyzeDisplay));
+#else
         bar.item(3, TextId::CardAnalyze, widget.options().mode == plot::Mode::XY ? TextRef("XY")
                  : widget.options().mode == plot::Mode::Waterfall ? TextRef(TextId::ControlsWaterfall)
                  : widget.options().mode == plot::Mode::Eye ? TextRef(TextId::ControlsEye) : spectrum ? TextRef("FFT")
                  : widget.options().mode == plot::Mode::SpectrumOverlay ? TextRef("Y-T+FFT") : TextRef(TextId::AnalyzeDisplay));
+#endif
     // Selected, each card takes the colour of what it acts on (issue #21): F1 Scale and F2 Position
     // the selected channel's, F3 Trigger the source channel's, F4 Analyze/Cursor neutral.
     using Tint = ParameterBar::Tint;

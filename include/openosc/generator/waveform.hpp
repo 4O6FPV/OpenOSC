@@ -12,7 +12,12 @@ namespace openosc::generator {
 // Arbitrary (GitHub #175, docs/AWG.md): codes 0..4095 loaded from a CSV file or over SCPI, played at
 // its own sample rate; on both boards, within each generator's ArbitraryLimits.
 enum class Shape : uint8_t { Sine, Square, Triangle, HalfSine, PositiveSine, Sawtooth, Arbitrary };
+#if defined(OPENOSC_LITE)
+// LITE offers the standard shapes. Arbitrary keeps its value and is refused as a setting.
+inline constexpr unsigned StandardShapes = 6, ShapeCount = StandardShapes;
+#else
 inline constexpr unsigned StandardShapes = 6, ShapeCount = 7;
+#endif
 enum class Level : uint8_t { Dedicated, Low, High, Custom };
 // How a Dedicated square leaves the ZT703S: Factory as GEN 703S apply 2406E65C (DAC samples 0/4000
 // below 1 kHz, TIM13 PWM from 1 kHz), or Pwm at every frequency (no DAC stream, exact duty).
@@ -39,7 +44,11 @@ struct Settings {
     Level limitLevel() const { return program.active() ? Level::Custom : level; }
     void continuous() { program.mode = Program::Mode::Continuous; }
     bool valid() const;
+#if defined(OPENOSC_LITE)
+    static constexpr bool arbitrary() { return false; } // valid() refuses that shape.
+#else
     bool arbitrary() const { return shape == Shape::Arbitrary; }
+#endif
     bool same(const Settings &other) const {
         return scale.millivolts == other.scale.millivolts && program.same(other.program) && sameWave(other);
     }
@@ -101,10 +110,16 @@ public:
     static constexpr i18n::TextId DriveTexts[] = {i18n::TextId::Factory, i18n::TextId::DrivePwm};
 };
 // Settings, file metadata and SCPI (English, fixed); the screens and menus use ShapeTexts.
+#if defined(OPENOSC_LITE)
+inline constexpr const char *ShapeNames[] = {"Sine", "Square", "Triangle", "Half sine", "Positive sine", "Sawtooth"};
+inline constexpr i18n::TextId ShapeTexts[] = {i18n::TextId::ShapeSine, i18n::TextId::ShapeSquare, i18n::TextId::ShapeTriangle,
+                                              i18n::TextId::ShapeHalfSine, i18n::TextId::ShapePositiveSine, i18n::TextId::ShapeSawtooth};
+#else
 inline constexpr const char *ShapeNames[] = {"Sine", "Square", "Triangle", "Half sine", "Positive sine", "Sawtooth", "Arbitrary"};
 inline constexpr i18n::TextId ShapeTexts[] = {i18n::TextId::ShapeSine, i18n::TextId::ShapeSquare, i18n::TextId::ShapeTriangle,
                                               i18n::TextId::ShapeHalfSine, i18n::TextId::ShapePositiveSine, i18n::TextId::ShapeSawtooth,
                                               i18n::TextId::ShapeArbitrary};
+#endif
 static_assert(sizeof ShapeNames / sizeof *ShapeNames == ShapeCount && sizeof ShapeTexts / sizeof *ShapeTexts == ShapeCount);
 // ZT703S: DAC2 + BDMA + TIM6 (TIM13 PWM for the dedicated square) on PA6. Frequencies in millihertz.
 struct DacCapabilities {
@@ -148,6 +163,7 @@ struct DacCapabilities {
             return highest;
         }
         constexpr uint64_t maxima[] = {344000000, 1000000000, 100000000, 129000000, 294000000, 100000000};
+#if !defined(OPENOSC_LITE)
         // Arbitrary plays at its own sample rate (ArbitraryLimits): the frequency kept for the other
         // shapes meanwhile may be any of theirs.
         if (shape == Shape::Arbitrary) {
@@ -158,6 +174,7 @@ struct DacCapabilities {
             }
             return highest;
         }
+#endif
         if (unsigned(shape) >= StandardShapes) return 0;
         // A square on the DAC: 100 kHz. A Dedicated square is PWM from 1 kHz up (either drive): no stream.
         if (shape == Shape::Square && level == Level::Dedicated) return maxima[1];

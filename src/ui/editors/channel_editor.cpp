@@ -19,17 +19,21 @@ PropertyKind ChannelEditor::kind(unsigned row) const {
     switch (row) {
     case Enabled: case Invert: case Visible: return PropertyKind::Toggle;
     case Zero: case DigitalGain: case DigitalOffset: return PropertyKind::Number;
+#if !defined(OPENOSC_LITE)
     case Cutoff: return PropertyKind::Action; // MENU: the frequency keypad.
+#endif
     default: return PropertyKind::Choice;
     }
 }
 TextId ChannelEditor::nameId(unsigned row) const {
     static constexpr TextId names[] = {TextId::Channel, TextId::Enabled, TextId::Coupling, TextId::ProbeType, TextId::Probe,
                                        TextId::ScalePerDivision, TextId::AnalogZero, TextId::Invert, TextId::TraceBrightness, TextId::Density};
+#if !defined(OPENOSC_LITE)
     if (row == DensityDetail)
         return plot_.channels[channel_].grade == plot::Grade::Colors ? TextId::DensityDuration : TextId::DensityColor;
     if (row == Filter) return TextId::ChannelFilter;
     if (row == Cutoff) return TextId::ControlsMathCutoff;
+#endif
     return row < DensityDetail ? names[row] : TextId::Count; // Visible and the digital rows: name().
 }
 namespace {
@@ -60,21 +64,31 @@ void ChannelEditor::setNumber(unsigned row, int32_t value) {
 }
 unsigned ChannelEditor::options(unsigned row) const {
     switch (row) {
+#if defined(OPENOSC_LITE)
+    case Channel: case Coupling: case Enabled: case Invert: case Visible: return 2;
+#else
     case Channel: case Coupling: case ProbeType: case Enabled: case Invert: case Visible: return 2;
+#endif
     case Probe: return scope::ProbeAttenuation::count(request_.probeKind[channel_]);
     case Scale: return scope::VoltageRanges::Count;
     case TraceBrightness: return plot::Brightness::choices(plot::Brightness::LowestTrace);
+#if !defined(OPENOSC_LITE)
     case Density: return unsigned(plot::Grade::Count);
     case Filter: return unsigned(plot::FilterKind::Count);
     case DensityDetail:
         if (plot_.channels[channel_].grade == plot::Grade::Colors) return plot::DensityDuration::Count;
         return plot_.channels[channel_].singleColor() ? 1 + ColorCatalog::Swatches : 0;
+#endif
     default: return 0;
     }
 }
 bool ChannelEditor::cycle(unsigned row) {
     switch (row) {
+#if defined(OPENOSC_LITE)
+    case Channel: case Coupling: return choose(row, option(row) ^ 1);
+#else
     case Channel: case Coupling: case ProbeType: return choose(row, option(row) ^ 1);
+#endif
     case Probe: {
         using Probe = scope::ProbeAttenuation;
         const auto kind = request_.probeKind[channel_];
@@ -90,13 +104,16 @@ unsigned ChannelEditor::option(unsigned row) const {
     case Channel: return channel_;
     case Enabled: return f.enabled[channel_];
     case Coupling: return unsigned(f.coupling[channel_]);
+#if !defined(OPENOSC_LITE)
     case ProbeType: return unsigned(request_.probeKind[channel_]);
+#endif
     case Probe: // A ratio outside the list (an older setting) is none of the options until one is chosen.
         return scope::ProbeAttenuation::index(request_.probeKind[channel_], request_.probeNumerator[channel_], request_.probeDenominator[channel_]);
     case Scale: return f.range[channel_];
     case Invert: return plot_.channels[channel_].invert;
     case Visible: return plot_.channels[channel_].visible;
     case TraceBrightness: return plot::Brightness::choice(plot_.channels[channel_].brightness, plot::Brightness::LowestTrace);
+#if !defined(OPENOSC_LITE)
     case Density: return unsigned(plot_.channels[channel_].grade);
     case Filter: return unsigned(filter().kind());
     case DensityDetail: {
@@ -105,6 +122,7 @@ unsigned ChannelEditor::option(unsigned row) const {
         const uint8_t color = channel.gradeColor;
         return color == plot::ChannelOptions::InheritColor ? 0 : 1U + color;
     }
+#endif
     default: return 0;
     }
 }
@@ -112,7 +130,9 @@ void ChannelEditor::optionName(unsigned row, unsigned index, char *output, size_
     switch (row) {
     case Channel: std::snprintf(output, capacity, "%s", view_.inputLabel(index)); break;
     case Coupling: std::snprintf(output, capacity, "%s", index ? "AC" : "DC"); break;
+#if !defined(OPENOSC_LITE)
     case ProbeType: i18n::copy(output, capacity, index ? TextId::ProbeCurrent : TextId::ProbeVoltage); break;
+#endif
     case Probe: {
         const auto kind = request_.probeKind[channel_];
         probe(kind, scope::ProbeAttenuation::values(kind)[index % scope::ProbeAttenuation::count(kind)], 1, output, capacity);
@@ -129,6 +149,7 @@ void ChannelEditor::optionName(unsigned row, unsigned index, char *output, size_
         std::snprintf(output, capacity, "%u%%", percent);
         break;
     }
+#if !defined(OPENOSC_LITE)
     case Density: {
         static constexpr TextId grades[] = {TextId::Off, TextId::DensityColors, TextId::DensityMono,
                                             TextId::DensityPhosphor, TextId::DensityPhosphorAuto, TextId::DensityPhosphorSoft};
@@ -154,15 +175,18 @@ void ChannelEditor::optionName(unsigned row, unsigned index, char *output, size_
             else std::snprintf(output, capacity, "%u s", tenths / 10);
         } else i18n::copy(output, capacity, index ? ColorCatalog::swatch(index - 1).name : TextId::Channel);
         break;
+#endif
     default: PropertyList::optionName(row, index, output, capacity); break;
     }
 }
+#if !defined(OPENOSC_LITE)
 bool ChannelEditor::optionSwatch(unsigned row, unsigned option, uint32_t &rgb) const {
     if (row != DensityDetail || !plot_.channels[channel_].singleColor() ||
         !option || option > ColorCatalog::Swatches) return false;
     rgb = ColorCatalog::swatch(option - 1).rgb;
     return true;
 }
+#endif
 void ChannelEditor::value(unsigned row, char *output, size_t capacity) const {
     const auto &f = request_.frontend;
     switch (row) {
@@ -176,7 +200,9 @@ void ChannelEditor::value(unsigned row, char *output, size_t capacity) const {
     }
     case Probe: probe(request_.probeKind[channel_], request_.probeNumerator[channel_], request_.probeDenominator[channel_], output, capacity); break;
     case Zero: std::snprintf(output, capacity, "%d/160", f.position[channel_]); break;
+#if !defined(OPENOSC_LITE)
     case Cutoff: plot::formatCutoff(filter().cutoffHz(), output, capacity); break;
+#endif
     case DigitalGain: case DigitalOffset: plot::Controls::channelValue(plot_.channels[channel_], viewRow(row), output, capacity); break;
     default: PropertyList::value(row, output, capacity); break;
     }
@@ -184,7 +210,9 @@ void ChannelEditor::value(unsigned row, char *output, size_t capacity) const {
 bool ChannelEditor::choose(unsigned row, unsigned index) {
     notice_ = nullptr;
     if (index >= options(row)) return false;
+#if !defined(OPENOSC_LITE)
     if (row == ProbeType) { request_.setProbeKind(channel_, scope::ProbeKind(index)); return true; }
+#endif
     if (row == Probe) {
         request_.probeNumerator[channel_] = uint16_t(scope::ProbeAttenuation::values(request_.probeKind[channel_])[index]);
         request_.probeDenominator[channel_] = 1;
@@ -192,6 +220,7 @@ bool ChannelEditor::choose(unsigned row, unsigned index) {
     }
     if (row == Scale) { request_.frontend.range[channel_] = index; return true; }
     if (row == TraceBrightness) { plot_.channels[channel_].brightness = plot::Brightness::percent(index, plot::Brightness::LowestTrace); return true; }
+#if !defined(OPENOSC_LITE)
     if (row == Density) { plot_.channels[channel_].grade = plot::Grade(index); return true; }
     if (row == Filter) { filters_.channels[channel_].kind(plot::FilterKind(index)); return true; }
     if (row == DensityDetail) {
@@ -200,6 +229,7 @@ bool ChannelEditor::choose(unsigned row, unsigned index) {
         else channel.gradeColor = index ? uint8_t(index - 1) : plot::ChannelOptions::InheritColor;
         return true;
     }
+#endif
     return PropertyList::choose(row, index);
 }
 void ChannelEditor::adjust(unsigned row, int direction) {
@@ -215,7 +245,9 @@ void ChannelEditor::adjust(unsigned row, int direction) {
         if (!request_.setChannel(channel_, !frontend.enabled[channel_])) notice_ = tr(view_.slot(channel_) ? TextId::Ch2LastOn : TextId::Ch1LastOn);
         break;
     case Coupling: frontend.coupling[channel_] = scope::Coupling(unsigned(frontend.coupling[channel_]) ^ 1); break;
+#if !defined(OPENOSC_LITE)
     case ProbeType: request_.setProbeKind(channel_, scope::ProbeKind(unsigned(request_.probeKind[channel_]) ^ 1)); break;
+#endif
     case Zero: frontend.position[channel_] = std::clamp(frontend.position[channel_] + (direction > 0 ? 1 : -1), 0, 160); break;
     case Visible: // X-Y draws both channels: neither is hidden there (as DISP:CONT VISIBLE).
         if (plot_.channels[channel_].visible && plot_.mode == plot::Mode::XY) { notice_ = tr(TextId::MsgXyNeedsCh1Ch2EnabledAndVisible); break; }

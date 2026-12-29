@@ -32,21 +32,27 @@ void ApplicationController::shutdownNotice(const char *text, uint32_t now) {
 // The controller's side of ShutdownSequence: what each step does on this instrument.
 class ApplicationController::ShutdownSteps final : public ShutdownSequence::Steps {
 public:
+#if !defined(OPENOSC_LITE)
     static constexpr TextId DecodeCsvShutdown = TextId::DecodeCsvCancelledShutdown, BodeCsvShutdown = TextId::BodeCsvCancelledShutdown;
+#endif
     explicit ShutdownSteps(ApplicationController &a) : a_(a) {}
     // Every background file user ends before the saves and the unmount: an unfinished decoded or FRA CSV or an
     // open firmware upload is closed and its .TMP removed now (its export ended), so nothing writes the volume
     // after it.
     bool prepare() override {
         a_.imageReader_.cancel(); a_.images_.cancelClear(); a_.upload_.cancel();
+#if !defined(OPENOSC_LITE)
         a_.leaveRecorder(0, MeasurementMode::Count);
         a_.closeCaptures();
         a_.closeSessions(false);
         a_.closeAwgFiles(false);
+#endif
 #if OPENOSC_PLUGINS
         a_.stopPlugins();
 #endif
+#if !defined(OPENOSC_LITE)
         cancelCsvFiles();
+#endif
 #if defined(__arm__)
         return companion::suspendFileStorage();
 #else
@@ -76,13 +82,19 @@ public:
         // has one of its own (GitHub #779). serviceCompanion() tells it; Link::powerOff bounds that wait.
         if (!companion::link().stopped()) return false;
 #endif
+#if defined(OPENOSC_LITE)
+        return a_.data_.shutdownReady();
+#else
         return !a_.recorder_ && a_.data_.shutdownReady();
+#endif
     }
     void cancelRecorders() override {
+#if !defined(OPENOSC_LITE)
         a_.closeRecorder();
         a_.data_.scopeRecorder().cancel(true); a_.data_.meterLogger().cancel(true); // Out of time: the .TMPs stay.
         a_.data_.meterSession().cancel(true);
         cancelCsvFiles(); // Already ended in prepare(): idempotent.
+#endif
     }
     // Finished steps, failed or not (each may end after a NOR timeout): watchdog progress.
     bool unmount() override {
@@ -109,10 +121,12 @@ public:
     bool resume() override;
 private:
     ApplicationController &a_;
+#if !defined(OPENOSC_LITE)
     static void cancelCsvFiles() {
         decodeCsvFile().cancel(DecodeCsvShutdown);
         bodeCsvFile().cancel(BodeCsvShutdown);
     }
+#endif
 };
 // RefusedRestart's steps on this instrument: every clock user is still stopped (beginShutdown).
 class ApplicationController::RefusedRestartSteps final : public RefusedRestart::Steps {
@@ -160,7 +174,9 @@ bool ApplicationController::ShutdownSteps::resume() {
 }
 void ApplicationController::requestShutdown(uint32_t now) {
     if (recoveryPending_ && confirmAction_ == ShutdownAction::Recovery) return; // An earlier Recovery dialog can still be open.
+#if !defined(OPENOSC_LITE)
     if (panel_ == Panel::Bode) finishBode(now, Tooltip::Done, nullptr); // Every source of a shutdown: the sweep ends, restored.
+#endif
     ShutdownSteps steps(*this);
     shutdownSequence_.begin(confirmAction_, now, steps);
     shutdown_ = shutdownSequence_.action();

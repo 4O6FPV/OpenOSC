@@ -87,6 +87,23 @@ class Repository(unittest.TestCase):
         self.assertEqual(i18n.render(i18n.build_locales({"OPENOSC_RELEASE_LANGUAGE": "en"})), i18n.render(default))
         self.assertEqual(["en", "fa"], [locale.code for locale in i18n.build_locales({"OPENOSC_RELEASE_LANGUAGE": "fa"})])
 
+    def test_lite_history_action_has_no_reference_trace(self):
+        languages = [locale.code for locale in i18n.load()]
+        env = {"OPENOSC_LANGUAGES": ",".join(languages)}
+        lite = i18n.build_locales(env, lite=True)
+        full = i18n.build_locales(env)
+        for regular, minimal in zip(full, lite):
+            with self.subTest(language=regular.code):
+                entry = regular.entries["controls_clear"]
+                self.assertTrue(entry.lite)
+                self.assertNotEqual(entry.variants["full"], entry.lite)
+                self.assertEqual(minimal.entries["controls_clear"].variants, {"full": entry.lite})
+        self.assertEqual("Clear history", lite[0].entries["controls_clear"].variants["full"])
+        self.assertEqual("Clear history and reference", full[0].entries["controls_clear"].variants["full"])
+
+    def test_lite_preserves_placeholders(self):
+        refused(self, {"en": {"amount": {"full": "Value {amount}", "lite": "Value"}}}, "placeholders")
+
     def test_development_image_lists_its_languages(self):
         selected = i18n.build_locales({"OPENOSC_LANGUAGES": "fa, pl"})
         self.assertEqual(["en", "pl", "fa"], [locale.code for locale in selected])  # Menu order.

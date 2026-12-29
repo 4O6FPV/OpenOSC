@@ -22,6 +22,7 @@ public:
     // AC V.F.C. is shown: V AC with the VFC flag (Result::vfc). Not a function of its own: the
     // factory selects, ranges and decodes it as V AC and only marks it.
     static bool vfc(const Result &result) { return result.vfc && identify(result) == Function::VoltageAc; }
+#if !defined(OPENOSC_LITE)
     // dBm of an AC voltage reading (GitHub #392) across `ohms` (dmm::DbmReference):
     // 10 log10(V_rms^2 / (ohms * 1 mW)), taken as 20 log10(V_rms) less the reference's
     // level so no square can underflow or overflow. Only the absolute shown AC V or mV primary
@@ -29,6 +30,7 @@ public:
     // positive value and the DMM's own REL (peerRelative: only the difference) give false, `dbm`
     // unchanged.
     static bool voltageDbm(const Result &result, unsigned ohms, double &dbm);
+#endif
     // The function has ranges the AUTO/RANGE key steps through (a Ranges table on both models): V, mV,
     // A, mA (DC, AC and 4-20 mA loop), resistance, capacitance. Diode, continuity, temperature and Unknown
     // have none.

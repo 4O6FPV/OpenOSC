@@ -133,7 +133,9 @@ bool Engine::common(const Command &c) {
         static constexpr struct { const char *name; uint32_t key; } keys[] = {
             {"F1",Keypad::F1},{"F2",Keypad::F2},{"F3",Keypad::F3},{"F4",Keypad::F4},{"MENU",Keypad::Menu},
             {"UP",Keypad::Up},{"DOWN",Keypad::Down},{"LEFT",Keypad::Left},{"RIGHT",Keypad::Right},
+#if !defined(OPENOSC_LITE)
             {"HOLD+MODE",Keypad::HoldSave | Keypad::Mode},
+#endif
             {"MODE",Keypad::Mode},{"HOLD",Keypad::HoldSave},{"AUTO",Keypad::AutoRange},{"REL",Keypad::Relative}};
         if (c.query) error(-108,true);
         else if (!*c.argument) error(-109);

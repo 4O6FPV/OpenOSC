@@ -41,7 +41,11 @@ const scope::FrameMetadata *InstrumentBackend::configuration() const {
 // A Bode sweep's settings in force (bodeOwns, both boards): the generator, the capture and its records are the
 // sweep's; the paths that would change them or hold its records refuse until they are restored.
 bool InstrumentBackend::configure(const ScopeRequest &r, bool level) {
+#if defined(OPENOSC_LITE)
+    if (application_.data_.zeroBusy()) return false;
+#else
     if (application_.data_.zeroBusy() || application_.bodeOwns()) return false;
+#endif
     auto &a = application_; if (!a.cancelAuto(Board::milliseconds())) return false;
     return a.applyFollowing(r,Board::milliseconds(),ApplicationController::ScopeApply::StageIfHeld,
                             level ? ApplicationController::LevelIntent::Set : ApplicationController::LevelIntent::Follow);
@@ -55,11 +59,17 @@ void InstrumentBackend::demand() const {
     data.frameHosts().demand(host_, now);
 }
 bool InstrumentBackend::run(bool single) {
+#if defined(OPENOSC_LITE)
+    if (application_.data_.zeroBusy()) return false;
+#else
     if (application_.data_.zeroBusy() || application_.bodeOwns()) return false;
+#endif
     application_.data_.frameHosts().rearm(host_, application_.data_.scopeFrameSequence(), Board::milliseconds());
+#if !defined(OPENOSC_LITE)
     // The decoded record kept for hosts is of before the new arm (and a share skips acquireScope's Single
     // stale guard): it goes; the new arm's records are shared again once decoded.
     application_.decoder_.dropHostRecord();
+#endif
     auto &a = application_; if (!a.cancelAuto(Board::milliseconds())) return false;
     if (single) {
         auto r = scopeRequest(); r.trigger.mode = scope::TriggerMode::Single;
@@ -70,7 +80,11 @@ bool InstrumentBackend::run(bool single) {
 bool InstrumentBackend::autoScale() {
     auto &a=application_;
     if (!a.data_.scopeEnabled() || a.data_.zeroBusy() ||
+#if defined(OPENOSC_LITE)
+        a.data_.scopeRecording() || a.autoBusy()) return false;
+#else
         a.data_.scopeRecording() || a.autoBusy() || a.bodeOwns()) return false;
+#endif
     a.startAuto(Board::milliseconds());
     return a.autoBusy();
 }
@@ -78,30 +92,47 @@ bool InstrumentBackend::autoScale() {
 // done are DataAccess's.
 bool InstrumentBackend::forceTrigger() {
     auto &a = application_;
+#if defined(OPENOSC_LITE)
+    if (!a.data_.scopeEnabled() || a.autoBusy()) return false;
+#else
     if (!a.data_.scopeEnabled() || a.autoBusy() || a.bodeOwns()) return false;
+#endif
     demand(); // The forced record is read next (Root HIL 2026-11-13: Normal TFOR lost it to the next capture).
     return a.data_.forceScope();
 }
 uint32_t InstrumentBackend::frameSequence() const {
     const auto &a = application_;
     const auto &d = a.data_;
+#if defined(OPENOSC_LITE)
+    if (!d.scopeEnabled() || d.zeroBusy() || a.autoBusy()) return 0;
+#else
     if (!d.scopeEnabled() || d.zeroBusy() || a.bodeOwns() || a.autoBusy()) return 0;
+#endif
     demand(); // ACQ:FRAME?: the host polls for the record it will read.
+#if defined(OPENOSC_LITE)
+    return d.scopeFrameSequence();
+#else
     if (!decodedRecords()) return d.scopeFrameSequence();
     // The decoder on (plan §5.3): the record record() serves: the decoded one kept for hosts, else the
     // newest only when it is the decoded one; 0 while none is (the host polls again).
     if (const auto *shared = a.decoder_.hostRecord()) return shared->metadata().sequence;
     const auto *published = a.decoder_.results().published();
     return published && published->key().sequence == d.scopeFrameSequence() ? published->key().sequence : 0;
+#endif
 }
+#if !defined(OPENOSC_LITE)
 // In RUN with the decoder on, a host reads only decoded records (UI and USB on the same record, all
 // three views); in HOLD the held record and its result share their key: as before. Off: as before.
 bool InstrumentBackend::decodedRecords() const {
     return application_.decoder_.settings().enabled && !application_.data_.scopeHeld();
 }
+#endif
 bool InstrumentBackend::record(scope::FrameLease &out) {
     auto &a = application_;
     if (a.autoBusy()) return false; // A streaming host must not pin an Auto Setup trial between steps.
+#if defined(OPENOSC_LITE)
+    return a.data_.acquireScope(out);
+#else
     if (!decodedRecords()) return a.data_.acquireScope(out);
     if (a.decoder_.takeHostRecord(out)) return true; // The decoded record kept for hosts.
     scope::FrameLease raw;
@@ -109,10 +140,13 @@ bool InstrumentBackend::record(scope::FrameLease &out) {
     if (!a.decoder_.shows(raw.view().metadata())) return false; // Not decoded (yet): nothing, not taken.
     out = std::move(raw);
     return true;
+#endif
 }
 void InstrumentBackend::stop() {
     auto &a=application_;
+#if !defined(OPENOSC_LITE)
     if (a.bodeOwns()) return;
+#endif
     if (!a.cancelAuto(Board::milliseconds(),true)) return;
     a.data_.holdScope(true); a.dataRefresh_=true;
 }
@@ -121,7 +155,9 @@ bool InstrumentBackend::waiting() const { return application_.data_.scopeWaiting
 bool InstrumentBackend::triggered() const { return application_.data_.scopeTriggered(); }
 const scope::FrameView *InstrumentBackend::frame(bool refresh) {
     if (refresh) releaseFrame();
+#if !defined(OPENOSC_LITE)
     if (application_.bodeOwns()) { releaseFrame(); return nullptr; } // Not a sweep's record: its lease would hold capture.
+#endif
     demand();
     if (!lease_.valid() && !record(lease_)) return nullptr;
     const auto &m = lease_.view().metadata();
@@ -133,7 +169,9 @@ const scope::FrameView *InstrumentBackend::frame(bool refresh) {
         lease_.release(); return nullptr; // Leave the store writable until a newer DMA frame is published.
     }
     freshFrame_ = false;
+#if !defined(OPENOSC_LITE)
     leaseKey_ = decoding::RecordKey::of(m, application_.decoder_.generation()); // Frozen with the lease.
+#endif
     return &lease_.view();
 }
 void InstrumentBackend::releaseFrame() {
@@ -165,14 +203,17 @@ bool InstrumentBackend::selectFunction(dmm::Function f) {
     return !application_.data_.meter().functionLockedByHold() &&
            application_.meterCommand(application_.data_.selectDmmFunction(f));
 }
+#if !defined(OPENOSC_LITE)
 dmm::TemperatureSettings InstrumentBackend::meterTemperature() const { return application_.prefs_.meter.temperature; }
 bool InstrumentBackend::meterTemperature(dmm::TemperatureSettings settings) {
     return application_.meterTemperatureSettings(settings, Board::milliseconds());
 }
+#endif
 bool InstrumentBackend::setAuto(bool value) { return application_.meterCommand(application_.data_.setDmmAuto(value)); }
 bool InstrumentBackend::setRange(unsigned index) { return application_.meterCommand(application_.data_.setDmmRange(index)); }
 bool InstrumentBackend::holdMeter(bool held) { return application_.data_.holdMeter(held); }
 bool InstrumentBackend::relativeMeter(bool enabled) { return application_.data_.relativeMeter(enabled); }
+#if !defined(OPENOSC_LITE)
 scpi::MeterHold InstrumentBackend::meterHold() const {
     const auto &cycle = application_.data_.meter().holdCycle();
     return {application_.prefs_.meter.hold, cycle.phase(), cycle.captured() != nullptr, cycle.captures(),
@@ -182,6 +223,7 @@ bool InstrumentBackend::meterHold(const dmm::HoldSettings &settings) {
     return application_.meterHoldSettings(settings, Board::milliseconds());
 }
 bool InstrumentBackend::armMeterHold() { return application_.data_.armMeterHold(); }
+#endif
 dmm::StatisticsView InstrumentBackend::meterStatistics() const {
     const auto &session = application_.data_.meter();
     const auto &shown = session.displayed();
@@ -195,7 +237,9 @@ bool InstrumentBackend::screen(MeasurementMode mode) {
 // The DMM entry's restore counts while it is owed (meterRestorePending): *OPC? does not report
 // complete between the function's confirmation and the range command it still triggers.
 bool InstrumentBackend::pressKey(uint32_t key, uint32_t ms) {
+#if !defined(OPENOSC_LITE)
     if (key == (Keypad::HoldSave | Keypad::Mode) && !application_.canOpenRecorder()) return false;
+#endif
     return InputService::inject(key, ms);
 }
 bool InstrumentBackend::busy() const {
@@ -216,9 +260,17 @@ uint32_t InstrumentBackend::operationTimeoutMs() const {
 DataStatus InstrumentBackend::operationStatus() const { return application_.data_.dmmCommandStatus(); }
 generator::Snapshot InstrumentBackend::generator() const { return application_.data_.generator().snapshot(); }
 bool InstrumentBackend::configureGenerator(const generator::Settings &s) {
+#if defined(OPENOSC_LITE)
+    return application_.applyGenerator(s,Board::milliseconds());
+#else
     return !application_.bodeOwns() && application_.applyGenerator(s,Board::milliseconds());
+#endif
 }
+#if defined(OPENOSC_LITE)
+bool InstrumentBackend::output(bool value) { return application_.requestGeneratorOutput(value, Board::milliseconds()); }
+#else
 bool InstrumentBackend::output(bool value) { return !application_.bodeOwns() && application_.requestGeneratorOutput(value, Board::milliseconds()); }
+#endif
 scpi::Backend::InterleaveStatus InstrumentBackend::interleave() const {
     const auto &a = application_;
     const uint32_t blockers = a.data_.interleaveBlockers();
@@ -228,10 +280,16 @@ scpi::Backend::InterleaveStatus InstrumentBackend::interleave() const {
             features.interleaveControl(), mode == scope::InterleaveMode::Auto}; // Auto: both boards' own rule.
 }
 bool InstrumentBackend::interleave(bool on) {
+#if !defined(OPENOSC_LITE)
     if (application_.bodeOwns()) return false;
+#endif
     return application_.selectInterleave(on ? scope::InterleaveMode::On : scope::InterleaveMode::Off, Board::milliseconds());
 }
+#if defined(OPENOSC_LITE)
+bool InstrumentBackend::interleaveAuto() { return application_.selectInterleave(scope::InterleaveMode::Auto, Board::milliseconds()); }
+#else
 bool InstrumentBackend::interleaveAuto() { return !application_.bodeOwns() && application_.selectInterleave(scope::InterleaveMode::Auto, Board::milliseconds()); }
+#endif
 bool InstrumentBackend::generatorStartup() const { return application_.prefs_.generatorStartup; }
 bool InstrumentBackend::generatorStartup(bool restore) {
     auto &a = application_;
@@ -282,7 +340,9 @@ int InstrumentBackend::coreMhz(uint32_t mhz) {
     uint32_t mode = 0;
     while (mode < RunModeCount && RunModes[mode].coreHz != mhz * 1000000ULL) ++mode;
     if (mode == RunModeCount) return -224; // Only the profiles of the Settings menu.
+#if !defined(OPENOSC_LITE)
     if (application_.bodeOwns()) return -221; // The generator and the capture are the sweep's (the DAC's clock too).
+#endif
     switch (application_.changeRunMode(mode, Board::milliseconds()).outcome) {
     case RunModeSwitch::Outcome::Applied:
     case RunModeSwitch::Outcome::Unchanged: return 0;
@@ -329,16 +389,23 @@ int InstrumentBackend::fileOpen(const char *path, uint32_t &bytes) {
         return found == FR_OK || found == FR_NO_FILE || found == FR_NO_PATH ? -256 : found == FR_INVALID_NAME ? -257 : -250; // As MMEM:CAT? lists.
     const bool screenshot = shots && screenshot::ImageCatalog::supportedName(info.fname);
     if (screenshot && application_.images_.clearing()) return -221;
+#if !defined(OPENOSC_LITE)
     if (application_.logsClearing() && !strncasecmp(path, storage::Layout::Logs, std::strlen(storage::Layout::Logs))) return -221;
     // A waveform export (GitHub #186): none is opened while Clear waveforms runs.
     const bool capture = !std::strncmp(path, CaptureFiles::Directory, std::strlen(CaptureFiles::Directory)) &&
                          CaptureFiles::supportedName(info.fname);
     if (capture && application_.captures_ && application_.captures_->clearing()) return -221;
+#endif
     const FRESULT result = f_open(&file_, path, FA_READ);
     if (result != FR_OK) return result == FR_NO_FILE || result == FR_NO_PATH ? -256 : result == FR_INVALID_NAME ? -257 : -250;
     fileOpen_ = true;
+#if defined(OPENOSC_LITE)
+    fileShot_ = screenshot;
+    ++storage::openReaders; storage::screenshotReaders += fileShot_;
+#else
     fileShot_ = screenshot; fileCapture_ = capture;
     ++storage::openReaders; storage::screenshotReaders += fileShot_; storage::captureReaders += fileCapture_;
+#endif
     bytes = uint32_t(f_size(&file_));
     return 0;
 }
@@ -348,8 +415,13 @@ size_t InstrumentBackend::fileRead(uint32_t at, uint8_t *out, size_t size) {
     return n;
 }
 void InstrumentBackend::fileClose() {
+#if defined(OPENOSC_LITE)
+    if (fileOpen_) { f_close(&file_); --storage::openReaders; storage::screenshotReaders -= fileShot_; }
+    fileOpen_ = fileShot_ = false;
+#else
     if (fileOpen_) { f_close(&file_); --storage::openReaders; storage::screenshotReaders -= fileShot_; storage::captureReaders -= fileCapture_; }
     fileOpen_ = fileShot_ = fileCapture_ = false;
+#endif
 }
 int InstrumentBackend::fileDelete(const char *path) {
     if (!application_.fs_.mounted()) return -250;
@@ -358,15 +430,19 @@ int InstrumentBackend::fileDelete(const char *path) {
     FILINFO info{};
     if (const FRESULT found = f_stat(path, &info); found != FR_OK || (info.fattrib & (AM_DIR | AM_HID | AM_SYS)))
         return found == FR_OK || found == FR_NO_FILE || found == FR_NO_PATH ? -256 : found == FR_INVALID_NAME ? -257 : -250;
+#if !defined(OPENOSC_LITE)
     // A DMM session's file: none while the saved sessions are browsed (one may be read), nor the .TMP being written.
     const char *recording = a.data_.meterSession().active() ? a.data_.meterSession().path() : nullptr;
     const size_t length = recording ? std::strlen(recording) : 0;
     const bool written = length > 3 && std::strlen(path) == length && !strncasecmp(path, recording, length - 3);
     if (written || ((a.recorder_ || a.sessionsBrowsing()) && !strncasecmp(path, storage::Layout::Logs, std::strlen(storage::Layout::Logs)))) return -221;
+#endif
     if (storage::openReaders || (shots && (a.imageReader_.busy() || a.images_.clearing() || a.panel_ == ApplicationController::Panel::Images ||
         (a.panel_ == ApplicationController::Panel::Confirmation && a.confirmationImages_)))) return -221; // Being read or browsed.
+#if !defined(OPENOSC_LITE)
     // Settings > Files & USB > Waveforms (GitHub #186): listed, confirmed or cleared there, deleted only there.
     if (a.capturesBrowsing() && !strncasecmp(path, CaptureFiles::Directory, std::strlen(CaptureFiles::Directory))) return -221;
+#endif
 #if OPENOSC_PLUGINS
     if (a.pluginsBrowsing() && !strncasecmp(path, plugin::Catalog::Directory, std::strlen(plugin::Catalog::Directory))) return -221;
 #endif
@@ -484,7 +560,11 @@ int InstrumentBackend::calibrate(Calibration kind, unsigned channel, unsigned ra
     const uint32_t now = Board::milliseconds();
     if (a.recoveryPending_ || a.shutdown_ != ShutdownAction::None || a.shutdownSequence_.active() ||
         !a.uiReady_ || a.state_.mode != MeasurementMode::Oscilloscope || !a.data_.scopeEnabled() ||
+#if defined(OPENOSC_LITE)
+        a.remote_ || a.autoBusy() ||
+#else
         a.remote_ || a.bodeOwns() || a.autoBusy() ||
+#endif
         a.data_.zeroBusy() || a.data_.interleaveMeasurement().active() || a.confirmationHandler_ ||
         a.panel_ != Panel::None || a.state_.settingsOpen || InputService::injecting()) return -221; // A key in flight would cancel it.
     switch (kind) {
@@ -569,6 +649,7 @@ bool InstrumentBackend::calibrationStatus(CalibrationStatus &s) {
 const char *InstrumentBackend::version() const { return OPENOSC_VERSION; }
 scpi::InstrumentFeatures InstrumentBackend::instrumentFeatures() const { return {board::Current::Name, board::Current::Features}; }
 bool InstrumentBackend::legacyIdentity() const { return application_.prefs_.legacyIdentity; }
+#if !defined(OPENOSC_LITE)
 scpi::SpectrumReading InstrumentBackend::spectrumReading() const {
     const auto &a = application_;
     if (!a.uiReady_ || a.state_.mode != MeasurementMode::Oscilloscope || a.state_.settingsOpen ||
@@ -655,4 +736,5 @@ size_t InstrumentBackend::decodeRead(uint32_t ticket, uint8_t *output, size_t ca
 void InstrumentBackend::decodeEnd(uint32_t ticket) { decoding::workspaceExport().end(ticket); }
 int16_t InstrumentBackend::decodeSave() { return application_.saveDecoderCsv(Board::milliseconds()); }
 const char *InstrumentBackend::decodeSaved() const { return application_.decoderCsvSaved(); }
+#endif
 } // namespace openosc

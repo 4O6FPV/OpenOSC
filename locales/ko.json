@@ -1401,7 +1401,7 @@
     "controls_cursor_b_level": "커서 b 레벨",
     "controls_math_coupling": "MATH 커플링",
     "controls_capture_reference": "CH{channel} 기준 수집",
-    "controls_clear": "이력과 기준 지우기",
+    "controls_clear": {"full": "이력과 기준 지우기", "lite": "이력 지우기"},
     "controls_samples": "샘플",
     "controls_interpolation": "보간",
     "controls_fft_source": "FFT 소스",

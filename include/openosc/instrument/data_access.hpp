@@ -17,7 +17,11 @@
 #include "openosc/acquisition/arena.hpp"
 #include "openosc/acquisition/pulse_counters.hpp"
 #include "openosc/board/drivers.hpp"
+#if defined(OPENOSC_LITE)
+#include "openosc/measurement/dmm/session.hpp"
+#else
 #include "openosc/data/recorders.hpp"
+#endif
 #include "openosc/instrument/mode.hpp"
 #include "openosc/instrument/clock_suspend.hpp"
 #include "openosc/measurement/dmm/packet.hpp"
@@ -27,7 +31,9 @@
 #include "openosc/measurement/dmm/meter_commands.hpp"
 #include "openosc/measurement/dmm/exit_voltage.hpp"
 #include "openosc/measurement/dmm/ranges.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/measurement/dmm/sensor_switch.hpp"
+#endif
 #include "openosc/calibration/zero_operation.hpp"
 #include "openosc/calibration/zero_file.hpp"
 #include "openosc/calibration/zero_selection.hpp"
@@ -157,12 +163,18 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     // controller does is read from its packets. SCPI and the restore select a function instead.
     bool sendDmmGroup(dmm::CommandGroup group);
     bool selectDmmFunction(dmm::Function function);
+#if !defined(OPENOSC_LITE)
     // The temperature's settings. A thermocouple and an RTD (GitHub #641) read different DMM functions: while a
     // temperature is shown the DMM follows a change of sensor, once a command under way has ended.
     void configureMeterTemperature(const dmm::TemperatureSettings &settings);
+#endif
     // AUTO/RANGE (pressDmmRange, setDmmAuto, setDmmRange, stepDmmRange) only where the function shown
     // has ranges (dmm::Ranges::selectable): elsewhere refused at once, nothing sent, nothing busy.
+#if defined(OPENOSC_LITE)
+    bool dmmRanged() const { return dmm::Ranges::selectable(dmm::Functions::identify(meter_.latest())); }
+#else
     bool dmmRanged() const { return !meter_.thermocouple() && dmm::Ranges::selectable(dmm::Functions::identify(meter_.latest())); }
+#endif
     // The physical AUTO/RANGE key as the factory's KEY5 (dmm::RangeStroke, one held state): its
     // qualified press sends 20 20 and opens the stroke (a NextRange command, refused while busy);
     // releaseDmmRange(true), let go within the factory's 500 ms window, ends it with 21 21; (false), let go
@@ -180,25 +192,36 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     bool setDmmAuto(bool automatic);
     // The manual HOLD (and the DMM's own, released by its key); off also ends a mode's cycle.
     bool holdMeter(bool held);
+#if !defined(OPENOSC_LITE)
     // Delayed/Stable/Auto (dmm::HoldDetector): the cycle armed now (false outside the DMM, in Manual,
     // under the manual HOLD), cancelled; settings applied (cancels a cycle, never arms one). Leaving
     // the DMM cancels it.
     bool armMeterHold();
     void cancelMeterHold() { meter_.cancelHold(); }
     void configureMeterHold(const dmm::HoldSettings &settings) { meter_.configureHold(settings); }
+#endif
     bool relativeMeter(bool enabled);
     bool setDmmRange(unsigned index);
     bool stepDmmRange(int direction);
+#if !defined(OPENOSC_LITE)
     bool serialMeter(bool enabled);
     const board::DmmSerialOutput &meterSerial() const { return serial_; }
+#endif
     bool dmmBusy() const { return dmm_.busy(); }
+#if defined(OPENOSC_LITE)
+    bool dmmFunctionPending() const { return dmm_.functionPending(meter_.latest()); }
+#else
     bool dmmFunctionPending() const { return sensorSwitch_.pending() || dmm_.functionPending(meter_.latest()); }
+#endif
     // DMM chip restarts that brought it back (dmm::LinkWatchdog); its function is then lost.
     uint32_t dmmRestarts() const { return watchdog_.restarts(); }
     uint32_t dmmReselects() const { return watchdog_.reselects(); } // Powered again in its default function, silently.
     DataStatus dmmCommandStatus() const { return dmm_.status(); }
     i18n::TextId dmmCommandName() const { return dmm_.operation(); }
     DataStatus dmmSelectionStatus() const { return dmm_.selectionStatus(); }
+#if defined(OPENOSC_LITE)
+    static constexpr bool scopeRecording() { return false; }
+#else
     bool recordScope(ScopeRecorder::Format format);
     ScopeRecorder &scopeRecorder() { return recorder_; }
     bool scopeRecording() const { return recordPending_ || recorder_.busy(); }
@@ -212,6 +235,7 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     void stopMeterSession() { session_.stop(timeUs_, dmm::LogEnd::Manual); }
     const DmmSessionRecorder &meterSession() const { return session_; }
     DmmSessionRecorder &meterSession() { return session_; }
+#endif
     uint32_t scopeCaptures() const { return capture_.completed(); }
     // The Wireless Module's turn on the bus (Link::poll): true when no fast capture runs now.
     bool companionWindow(bool stopping, bool starved);
@@ -366,8 +390,12 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     // The ZT706S module's OFF frame goes out first (bounded: ModuleLink::ExchangeMs). Ready also
     // when it was not acknowledged: power off, restart and Recovery do not hang on the module;
     // generatorOffConfirmed() says which, and the next boot sends OFF again.
+#if defined(OPENOSC_LITE)
+    bool shutdownReady() const { return stopping_ && !dmmClosing_ && !generator_.busy(); }
+#else
     bool shutdownReady() const { return stopping_ && !dmmClosing_ && !recorder_.busy() && !logger_.active() && !session_.active() &&
                                          !generator_.busy(); }
+#endif
     bool generatorOffConfirmed() const { return generator_.offConfirmed(); }
     DataStatus status() const { return status_; }
     uint64_t nowUs() const { return timeUs_; }
@@ -552,13 +580,18 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     dmm::UartDma uart_;
     bool parallel_ = false;
     board::GeneratorOutput generator_;
+#if defined(OPENOSC_LITE)
+    bool clockSuspended_ = false, generatorRetime_ = false;
+#else
     board::DmmSerialOutput serial_;
     bool clockSuspended_ = false, generatorRetime_ = false, serialRetime_ = false;
+#endif
     // busLoad_: the bus load the plans follow; busAnnounced_: a DAC stream starts right now.
     bool busLoad_ = false, busAnnounced_ = false;
     dmm::PacketFramer framer_;
     dmm::Session meter_;
     dmm::MeterCommands dmm_; // Every DMM command on uart_ (selector, keys, range, the AUTO/RANGE stroke).
+#if !defined(OPENOSC_LITE)
     ScopeRecorder recorder_;
     DmmCsvLogger logger_;
 #ifdef OPENOSC_APPLICATION
@@ -570,6 +603,7 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     dmm::ThermocoupleType thermocoupleType() const; // The curve of a thermocouple reading; Count otherwise (an RTD too).
     dmm::TemperatureSensor temperatureSensor() const; // The sensor of a temperature reading; Thermocouple otherwise.
     void serviceTemperatureSensor();
+#endif
     scope::FrameLease heldFrame_;
     scope::HeldTrigger heldTrigger_;
     scope::InterleaveTracker interleave_; // ZT706S: CH1's frequency, range correction and gain (InterleaveTracker).
@@ -620,17 +654,25 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     // A capture fault (HardwareError, Timeout, Overflow) is owed a restart until a start succeeds: HOLD
     // waits for that restart (holdScopeCore) also in the pass its retry came due but could not start.
     bool captureRestartOwed_ = false;
+#if defined(OPENOSC_LITE)
+    bool initialized_ = false, active_ = false, stopping_ = false, scopeHeld_ = false, singleDone_ = false, captureFailed_ = false;
+#else
     bool initialized_ = false, active_ = false, stopping_ = false, scopeHeld_ = false, singleDone_ = false, captureFailed_ = false,
          recordPending_ = false;
     dmm::SensorSwitch sensorSwitch_;
     ScopeRecorder::Format recordFormat_ = ScopeRecorder::Format::Raw;
+#endif
     uint32_t sequence_ = 0, previousTick_ = 0, receiveErrors_ = 0, receiveOverflows_ = 0;
     uint64_t timeUs_ = 0;
     uint32_t armSequence_ = 0, captureRetryAt_ = 0;
     static constexpr uint32_t CaptureRetryMs = 50;
     bool triggerWaiting_ = false, acceptedTriggered_ = false; // acceptedTriggered_: TRIG:STAT? TD.
+#if defined(OPENOSC_LITE)
+    uint64_t dmmActivatedAtUs_ = 0;
+#else
     uint64_t dmmActivatedAtUs_ = 0, recordDeadlineUs_ = 0;
     DataStatus recordStatus_ = DataStatus::NoData;
+#endif
     // followTriggerWait: since when (armedAt_) the capture armedSequence_ has been seen Armed.
     static constexpr uint32_t TriggerWaitMs = 250;
     uint32_t armedSequence_ = 0, armedAt_ = 0;

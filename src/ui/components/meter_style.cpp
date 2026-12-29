@@ -2,7 +2,9 @@
 #include "openosc/i18n/text.hpp"
 #include "openosc/plugin/abi.h"
 #include "openosc/ui/components/elements.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/ui/components/tube_digits.hpp"
+#endif
 #include "openosc/ui/fonts.hpp"
 #include <algorithm>
 #include <cstring>
@@ -21,7 +23,11 @@ BaseColors baseColors(const MeterPalette &p, uint32_t digits, uint32_t highlight
 }
 } // namespace
 const char *MeterStyles::faceName(unsigned face) { // The typefaces' own names, and the segment display's.
+#if defined(OPENOSC_LITE)
+    static constexpr TextId names[] = {TextId::FaceIbm, TextId::FaceMono, TextId::FaceSegment};
+#else
     static constexpr TextId names[] = {TextId::FaceIbm, TextId::FaceMono, TextId::FaceSegment, TextId::FacePanaplex, TextId::FaceNixie};
+#endif
     return tr(names[face < Faces ? face : unsigned(Ibm)]);
 }
 const char *MeterStyles::paletteName(unsigned scheme) {
@@ -56,8 +62,12 @@ MeterLook MeterStyles::look(unsigned scheme, unsigned face, const MeterAppearanc
     const auto p = look.palette = palette(scheme, theme);
     const auto reading = appearance[MeterRole::Reading].font; // Default: the legacy face (Digits).
     look.face = reading != MeterRoleStyle::Inherit ? reading : face < Faces ? face : unsigned(Ibm);
+#if defined(OPENOSC_LITE)
+    const uint32_t digits = p.ink;
+#else
     // The gas-discharge faces glow amber over the Dark base colours.
     const uint32_t digits = scheme == Dark && (look.face == Panaplex || look.face == Nixie) ? TubeDigits::Neon : p.ink;
+#endif
     using R = MeterRole;
     const auto base = baseColors(p, digits, colorsShell(scheme) ? p.accent : parameters);
     for (unsigned i = 0; i < MeterAppearance::Roles; ++i) {
@@ -101,9 +111,13 @@ ReadingFonts MeterStyles::reading(unsigned face, unsigned size) {
     // 72 and 80: the large reading (Primary without bar graph and statistics).
     static const Sized faces[Faces][4] = {{{80, &openosc_ibm_80}, {72, &openosc_ibm_72}, {64, &openosc_ibm_64}, {52, &openosc_ibm_52}},
                                           {{80, &openosc_mono_80}, {72, &openosc_mono_72}, {64, &openosc_mono_64}, {56, &openosc_numeric_56}},
+#if defined(OPENOSC_LITE)
+                                          {{80, &openosc_segment_80}, {72, &openosc_segment_72}, {64, &openosc_segment_64}, {52, &openosc_segment_52}}};
+#else
                                           {{80, &openosc_segment_80}, {72, &openosc_segment_72}, {64, &openosc_segment_64}, {52, &openosc_segment_52}},
                                           {{72, &TubeDigits::PanaplexLarge}, {52, &TubeDigits::PanaplexSmall}},
                                           {{72, &TubeDigits::NixieLarge}, {52, &TubeDigits::NixieSmall}}};
+#endif
     static const Sized shared[] = {{40, &openosc_numeric_40}, {32, &openosc_numeric_32}, {24, &openosc_ui_24},
                                    {14, &openosc_ui_14}, {12, &openosc_ui_12}};
     ReadingFonts result;

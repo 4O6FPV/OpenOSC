@@ -53,6 +53,7 @@ struct HoldSettings {
         return false;
     }
 };
+#if !defined(OPENOSC_LITE)
 // The capture side of Delayed/Stable/Auto, apart from the manual HOLD and the DMM's own (packetHold).
 // Fed with every decoded packet (observe, before Session's HOLD stop: it never freezes with the
 // display) and serviced periodically (the countdown, freshness). No heap, no wait. The plateau is a
@@ -114,4 +115,5 @@ private:
     uint32_t lastSequence_ = 0, captures_ = 0;
     bool captured_ = false;
 };
+#endif
 } // namespace openosc::dmm

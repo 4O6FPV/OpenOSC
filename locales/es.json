@@ -2213,6 +2213,7 @@
         },
         "controls_capture_reference": "Capturar referencia CH{channel}",
         "controls_clear": {
+            "lite": "Borrar historial",
             "full": "Borrar historial y referencia",
             "short": "Borrar historial"
         },

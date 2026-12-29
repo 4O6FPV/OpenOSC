@@ -17,15 +17,19 @@ constexpr Route Rows[] = {
     {"ACQuire:CONTrol", Menu::Acquisition, Profile::Scope},
     {"MEASure:CONTrol", Menu::Measurements, Profile::Scope},
     {"SYSTem:DMM:CONTrol", Menu::Meter, Profile::Meter},
+#if !defined(OPENOSC_LITE)
     {"ANALyze:LAYout", Menu::ScopeLayout, Profile::Scope},
     {"SOURce:LAYout", Menu::GeneratorLayout, Profile::Any},
     {"SYSTem:DMM:LAYout", Menu::MeterLayout, Profile::Meter},
     {"ANALyze:COLor", Menu::ScopeColors, Profile::Scope},
     {"BODE:CONTrol", Menu::Bode, Profile::Scope},
+#endif
 };
 constexpr Route Actions[] = {
     {"ANALyze:ACTion", Menu::Analyze, Profile::Scope},
+#if !defined(OPENOSC_LITE)
     {"BODE:ACTion", Menu::Bode, Profile::Scope},
+#endif
 };
 constexpr size_t NameBytes = 24;
 // The header's route, with :OPTions after a row menu's (options); channel: CHANnel<n>'s n.

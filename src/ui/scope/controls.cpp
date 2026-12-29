@@ -24,6 +24,7 @@ uint16_t stepGain(uint16_t percent, int direction) {
     return uint16_t(std::clamp(next, Lowest, Highest));
 }
 } // namespace
+#if !defined(OPENOSC_LITE)
 unsigned Controls::fftInput(unsigned index) const {
     if (enabled[0] && enabled[1]) return view.input(index - 1);
     return enabled[0] ? 0 : 1;
@@ -38,6 +39,7 @@ bool Controls::chooseFftSource(unsigned index) {
     options.spectrum.channel = uint8_t(fftInput(index));
     return true;
 }
+#endif
 void Controls::adjustPan(int direction, bool fine) {
     const int sign = direction > 0 ? 1 : -1;
     constexpr unsigned RepeatsPerStep = 5, MaxRepeats = 4 * RepeatsPerStep;
@@ -89,6 +91,7 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
     case View:
         options.mode = Mode((unsigned(options.mode) + choices(View) + direction) % choices(View));
         break;
+#if !defined(OPENOSC_LITE)
     case EyeChannel: case EyeClockSource: case EyeBitRate: case EyeThreshold: case EyeWindow: case EyeMask: case EyeFrame:
     case EyeHistory: {
         auto eye = options.eye();
@@ -124,6 +127,7 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
         if (next) options.spectrum.distortion = uint8_t(next - 1);
         break;
     }
+#endif
     case CounterSource: options.counter.source=uint8_t((options.counter.source+3+direction)%3); break;
     case CounterAverage: cycle(options.counter.average, direction, counterAverages); break;
     case CounterDecimals: cycle(options.counter.decimals, direction, counterDecimals); break;
@@ -160,18 +164,22 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
     case GeneratorDetails:
         options.showGeneratorDetails = !options.showGeneratorDetails;
         break;
+#if !defined(OPENOSC_LITE)
     case FilterDetails:
         filters.details(!filters.details());
         break;
+#endif
     case DelayReadout:
         options.delayLabel = DelayLabel((unsigned(options.delayLabel) + choices(row) + direction) % choices(row));
         break;
     case PeakHold:
         options.peakHold = !options.peakHold;
         break;
+#if !defined(OPENOSC_LITE)
     case Glow:
         options.glow = !options.glow;
         break;
+#endif
     case Zoom: // From a Zoom & Pan factor below 1x: 1x first, then the list.
         if (options.zoomOut > 1) { options.zoomOut = 1; options.zoom = 1; }
         else cycle(options.zoom, direction, zooms);
@@ -205,9 +213,11 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
         chooseMath((choice(row) + n + (direction % int(n))) % n);
         break;
     }
+#if !defined(OPENOSC_LITE)
     case MathInput: options.mathInput ^= 1U; break;
     case MathCutoff: options.mathCutoff((options.mathCutoff() + MathFilter::CutoffCount + direction) % MathFilter::CutoffCount); break;
     case MathPoints: options.mathPoints((options.mathPoints() + MathFilter::PointsCount + direction) % MathFilter::PointsCount); break;
+#endif
     case MathCoupling:
         options.mathView.removeDc = !options.mathView.removeDc;
         break;

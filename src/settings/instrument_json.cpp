@@ -1,9 +1,13 @@
 #include "openosc/settings/instrument_json.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/settings/arrangement_json.hpp"
+#endif
 #include "openosc/settings/color_value.hpp"
 #include "openosc/settings/scope_appearance_json.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/acquisition/bode.hpp"
 #include <cstdio>
+#endif
 #include <cstring>
 
 namespace openosc {
@@ -29,24 +33,33 @@ template<class T, size_t N> bool choice(JsonObjectConst object, const char *name
     return false;
 }
 constexpr const char *couplings[] = {"dc", "ac"}, *edges[] = {"rising", "falling"};
+#if !defined(OPENOSC_LITE)
 constexpr const char *probeKinds[] = {"voltage", "current"};
 static_assert(sizeof probeKinds / sizeof *probeKinds == unsigned(scope::ProbeKind::Count), "a key per probe type");
+#endif
 constexpr const char *triggerModes[] = {"auto", "normal", "single"};
+#if defined(OPENOSC_LITE)
+constexpr const char *triggerTypes[] = {"edge", "width", "runt", "transition"};
+#else
 constexpr const char *triggerTypes[] = {"edge", "width", "runt", "transition", "video"};
 constexpr const char *videoStandards[] = {"pal", "ntsc"};
 constexpr const char *videoEvents[] = {"any_field", "field_1", "field_2", "any_line", "line"};
+#endif
 constexpr const char *triggerConditions[] = {"any", "less", "greater", "inside", "outside"};
+#if !defined(OPENOSC_LITE)
 constexpr const char *junctionSources[] = {"manual", "startup", "live"};
 constexpr const char *thermocoupleTypes[] = {"b", "e", "j", "k", "n", "r", "s", "t"};
 static_assert(sizeof thermocoupleTypes / sizeof *thermocoupleTypes == unsigned(dmm::ThermocoupleType::Count), "a key per thermocouple type");
 // GitHub #641: "thermocouple" is the key absent.
 constexpr const char *temperatureSensors[] = {"thermocouple", "pt100", "pt200", "pt500", "pt1000", "pt2000"};
 static_assert(sizeof temperatureSensors / sizeof *temperatureSensors == unsigned(dmm::TemperatureSensor::Count), "a key per sensor");
+#endif
 constexpr const char *factoryRecordFormats[] = {"auto", "long", "compact", "mkr"}; // FactoryRecordPolicy.
 constexpr const char *displays[] = {"primary", "statistics", "trend", "analog"};
 constexpr const char *faces[] = {"ibm", "mono", "segment"}, *palettes[] = {"dark", "amber", "paper"};
 constexpr const char *f2Priorities[] = {"default", "resistance", "continuity", "diode", "capacitance"};
 static_assert(sizeof f2Priorities / sizeof *f2Priorities == MeterPreferences::F2Priorities, "a key per F2 priority");
+#if !defined(OPENOSC_LITE)
 constexpr uint32_t trendSpans[] = {10, 30, 60, 120, 300, 600, 1800, 3600, 10800, 21600, 43200, 86400}; // dmm::History::SpanSeconds.
 static_assert(sizeof trendSpans / sizeof *trendSpans == MeterPreferences::TrendSpans, "a span per trend window");
 // The trendSpans index in [from, to) of `seconds`; `to` when none.
@@ -54,9 +67,13 @@ unsigned trendSpanIndex(uint32_t seconds, unsigned from, unsigned to) {
     while (from < to && trendSpans[from] != seconds) ++from;
     return from;
 }
+#endif
+#if !defined(OPENOSC_LITE)
 constexpr const char *presets[] = {"custom", "hybrid"}; // meter.appearance_preset (MeterPreferences::preset).
+#endif
 // Keep the original F2 and F4 names so existing settings files retain their assignments.
 constexpr const char *autoKeys[] = {"quick", "classic"};
+#if !defined(OPENOSC_LITE)
 constexpr const char *holdNames[] = {"f1_hold", "f2_hold", "f3_hold", "f4_hold"};
 constexpr const char *shortcuts[] = {"probe", "coupling", "home_view", "reset_zoom_pan", "trigger_midpoint",
                                      "cursor_settings", "measurements", "acquisition", "record_memory", "recorder",
@@ -65,9 +82,14 @@ constexpr const char *shortcuts[] = {"probe", "coupling", "home_view", "reset_zo
                                      "plugin",
 #endif
 };
+#endif
+#if defined(OPENOSC_LITE)
+static_assert(sizeof autoKeys / sizeof *autoKeys == unsigned(ScopeKeys::Auto::Count));
+#else
 static_assert(sizeof autoKeys / sizeof *autoKeys == unsigned(ScopeKeys::Auto::Count) &&
               sizeof holdNames / sizeof *holdNames == ScopeKeys::FunctionCount &&
               sizeof shortcuts / sizeof *shortcuts == unsigned(ScopeKeys::Shortcut::Count));
+#endif
 // Each field stands alone: an unknown name or type, or a destination this board does not offer,
 // keeps that field's default, never the reason to drop the rest of the file.
 template<class E, size_t N> void option(JsonObjectConst object, const char *name, E &output, const char *const (&names)[N]) {
@@ -76,11 +98,13 @@ template<class E, size_t N> void option(JsonObjectConst object, const char *name
 }
 void keys(JsonObjectConst object, ScopeKeys &output) {
     option(object, "auto", output.automatic, autoKeys);
+#if !defined(OPENOSC_LITE)
     for (unsigned key = 0; key < ScopeKeys::FunctionCount; ++key) {
         auto shortcut = output.holds[key];
         option(object, holdNames[key], shortcut, shortcuts);
         if (ScopeKeys::available(shortcut)) output.holds[key] = shortcut;
     }
+#endif
     output.keepZoom = object["keep_zoom"] | bool(output.keepZoom);
     output.invertScale = object["invert_scale"] | bool(output.invertScale);
     output.keepOffset = object["keep_offset"] | bool(output.keepOffset);
@@ -88,7 +112,12 @@ void keys(JsonObjectConst object, ScopeKeys &output) {
     output.allScaleSteps = object["all_scale_steps"] | bool(output.allScaleSteps);
 }
 static_assert(sizeof displays / sizeof *displays == MeterPreferences::Displays && sizeof faces / sizeof *faces == MeterPreferences::LegacyFaces &&
+#if defined(OPENOSC_LITE)
+              sizeof palettes / sizeof *palettes == MeterPreferences::Palettes);
+#else
               sizeof palettes / sizeof *palettes == MeterPreferences::Palettes && sizeof presets / sizeof *presets == MeterPreferences::Presets);
+#endif
+#if !defined(OPENOSC_LITE)
 // A colour's file text: a named colour by its static key (not copied), Custom as "#rrggbb" (copied
 // into the document), Inherit not written.
 void color(JsonObject object, const ColorValue &value) {
@@ -204,6 +233,7 @@ void sessionLog(JsonObject meter, const dmm::LogSettings &values) {
     auto array = meter.createNestedArray("log");
     array.add(unsigned(values.mode())); array.add(values.intervalS()); array.add(values.durationS()); array.add(values.thresholdPermille());
 }
+#endif
 // meter.voltage_warning (GitHub #327) as [enabled, dc_v, ac_v, "<colour key>" | "default"], absent at the
 // defaults: the shortest form, as meter.log. "default" is the reading's own colour (ColorValue::Inherit).
 // Each element stands alone: a wrong type, a threshold outside VoltageWarning's limits, a custom RGB or
@@ -235,6 +265,7 @@ void voltageWarning(JsonObject meter, const MeterPreferences &values) {
     array.add(values.voltageWarning.enabled); array.add(values.voltageWarning.dcVolts); array.add(values.voltageWarning.acVolts);
     array.add(values.voltageWarningColor < ColorCatalog::Swatches ? ColorCatalog::swatch(values.voltageWarningColor).key : ownColor);
 }
+#if !defined(OPENOSC_LITE)
 // meter.current_loop (GitHub #276) as [low_tenths, high_tenths, unit, flags], absent at the defaults
 // (4-20 mA, linear, 0.0..100.0 %, NAMUR off, mA in the digits). unit: dmm::LoopUnit's index; flags:
 // dmm::CurrentLoopSettings' bits (1 0-20 mA, 2 square root, 4 NAMUR NE43, 8 scaled digits, 16 whole
@@ -489,6 +520,7 @@ void encodeBode(JsonObject scope, const BodePreferences &b) {
     object["drive"] = bodeDrives[b.drive];
     auto codes = object.createNestedArray("custom_codes"); codes.add(b.customLow); codes.add(b.customHigh);
 }
+#endif
 }
 bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Preferences &output) {
     auto &s = output.scope;
@@ -522,7 +554,12 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
         !boolean(meter, "statistics", output.meter.statistics) || !boolean(meter, "bar_graph", output.meter.bar) ||
         !boolean(meter, "bar_scale_unit", output.meter.barUnit) || !boolean(meter,"auto",output.meter.automatic) ||
         !number(meter,"range_index",output.meter.range) || !choice(meter, "face", output.meter.face, faces) ||
+#if defined(OPENOSC_LITE)
+        !choice(meter, "palette", output.meter.palette, palettes)) return false;
+#else
         !choice(meter, "palette", output.meter.palette, palettes) || !choice(meter, "appearance_preset", output.meter.preset, presets)) return false;
+#endif
+#if !defined(OPENOSC_LITE)
     // meter.face is one of the LegacyFaces: builds before the gas-discharge faces refuse the file for any other
     // value. A tube face is written there as Segment and in the optional meter.tube, which they ignore:
     // 1 Panaplex, 2 Nixie. The number keeps the longest file within MaxBytes. The key counts only with the
@@ -531,11 +568,15 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
         const unsigned tube = meter["tube"] | 0u;
         if (tube <= MeterPreferences::Faces - MeterPreferences::LegacyFaces) output.meter.face = uint8_t(output.meter.face + tube);
     }
+#endif
+#if !defined(OPENOSC_LITE)
     // Old files and unrecognised values keep both F4 functions available.
     output.meter.f4.temperature = meter["f4_temperature"] | true;
     output.meter.f4.currentLoop = meter["f4_current_loop"] | true;
+#endif
     // A Statistics display saved with the statistics on (no longer offered) opens as Primary.
     if (!MeterPreferences::displayOffered(output.meter.display, output.meter.statistics)) output.meter.display = 0;
+#if !defined(OPENOSC_LITE)
     if (meter["appearance"].is<JsonObjectConst>()) appearance(meter["appearance"].as<JsonObjectConst>(), output.meter.appearance);
     // Files before the preset (GitHub #68): choosing Hybrid wrote its look over the Custom one. That exact
     // look is Hybrid, its Custom the base (the one before it is gone); any other look stays the Custom.
@@ -563,12 +604,16 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
     }
     if (meter["hold"].is<JsonObjectConst>()) hold(meter["hold"].as<JsonObjectConst>(), output.meter.hold);
     if (meter["log"].is<JsonArrayConst>()) sessionLog(meter["log"].as<JsonArrayConst>(), output.meter.log);
+#endif
     if (meter["voltage_warning"].is<JsonArrayConst>()) voltageWarning(meter["voltage_warning"].as<JsonArrayConst>(), output.meter);
+#if !defined(OPENOSC_LITE)
     if (meter["current_loop"].is<JsonArrayConst>()) currentLoop(meter["current_loop"].as<JsonArrayConst>(), output.meter.currentLoop);
     output.meter.clamp = clamp(meter["clamp_mv_per_a"]);
     dbmReference(meter["dbm_ohms"].as<JsonArrayConst>(), output.meter);
+#endif
     // meter.diode_tones (GitHub #49): only on a board with the capability; a wrong type keeps it off.
     if (board::Current::Features.diodeTones && meter["diode_tones"].is<bool>()) output.meter.diodeTones = meter["diode_tones"].as<bool>();
+#if !defined(OPENOSC_LITE)
     if (const auto temperature = meter["temperature"].as<JsonObjectConst>(); !temperature.isNull()) {
         dmm::TemperatureSettings settings;
         uint32_t fahrenheit = 0, mcuSensor = 0;
@@ -611,10 +656,15 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
     arrangement(meter, "arrangement_digital", output.meter.digitalArrangement);
     arrangement(meter, "arrangement_analog", output.meter.analogArrangement);
     arrangement(scope, "arrangement", s.arrangement);
+#endif
     if (scope["appearance"].is<JsonObjectConst>()) ScopeAppearanceJson::parse(scope["appearance"].as<JsonObjectConst>(), s.appearance);
+#if !defined(OPENOSC_LITE)
     if (scope["decoder"].is<JsonObjectConst>()) decoder(scope["decoder"].as<JsonObjectConst>(), s.decoder);
+#endif
     if (scope["keys"].is<JsonObjectConst>()) keys(scope["keys"].as<JsonObjectConst>(), s.keys);
+#if !defined(OPENOSC_LITE)
     if (scope["bode"].is<JsonObjectConst>()) bode(scope["bode"].as<JsonObjectConst>(), output.bode);
+#endif
     // An older file without a range owner leaves it unknown.
     if (!readFunction(meter, "range_function", "range_function_exact", output.meter.rangeFunction)) return false;
     if (scope.containsKey("channels")) {
@@ -626,25 +676,39 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
             if (!boolean(channel, "enabled", s.enabled[c]) || !choice(channel, "coupling", s.coupling[c], couplings) ||
                 !number(channel, "position", s.position[c]) || !number(channel, "probe_numerator", s.probeNumerator[c]) ||
                 !number(channel, "probe_denominator", s.probeDenominator[c])) return false;
+#if !defined(OPENOSC_LITE)
             auto kind = scope::ProbeKind::Voltage;
             option(channel, "probe_type", kind, probeKinds); // Unknown (a newer type): Voltage.
             s.probeKind(c, kind);
+#endif
         }
     }
     if (scope.containsKey("trigger")) {
         if (!scope["trigger"].is<JsonObjectConst>()) return false;
         const auto trigger = scope["trigger"].as<JsonObjectConst>();
+#if !defined(OPENOSC_LITE)
         uint8_t videoStandard = s.triggerVideoStandard(), videoEvent = s.triggerVideoEvent();
+#endif
         if (!number(trigger, "source", s.triggerSource) || !number(trigger, "level_codes", s.triggerLevel) ||
             !number(trigger,"position_permille",s.triggerPosition) || !boolean(trigger,"noise_reject",s.triggerReject) ||
             !choice(trigger, "edge", s.triggerEdge, edges) || !choice(trigger, "mode", s.triggerMode, triggerModes) ||
+#if defined(OPENOSC_LITE)
+            !choice(trigger, "condition", s.triggerCondition, triggerConditions) ||
+#else
             !choice(trigger, "type", s.triggerType, triggerTypes) || !choice(trigger, "condition", s.triggerCondition, triggerConditions) ||
+#endif
             !number(trigger, "level_2_codes", s.triggerLevel2) || !number(trigger, "minimum_ns", s.triggerMinimumNs) ||
+#if defined(OPENOSC_LITE)
+            !number(trigger, "maximum_ns", s.triggerMaximumNs) || !number(trigger, "holdoff_us", s.triggerHoldoffUs))
+            return false;
+        option(trigger, "type", s.triggerType, triggerTypes); // The full firmware's Video: the default.
+#else
             !number(trigger, "maximum_ns", s.triggerMaximumNs) || !number(trigger, "holdoff_us", s.triggerHoldoffUs) ||
             !choice(trigger, "video_standard", videoStandard, videoStandards) ||
             !choice(trigger, "video_event", videoEvent, videoEvents) || !number(trigger, "video_line", s.triggerVideoLine))
             return false;
         s.triggerVideoMode(videoStandard, videoEvent);
+#endif
     }
     if (scope.containsKey("measurements")) {
         const auto measurements = scope["measurements"].as<JsonArrayConst>();
@@ -696,7 +760,9 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
         channel["enabled"] = bool(s.enabled[c]); channel["coupling"] = couplings[s.coupling[c]];
         channel["position"] = s.position[c]; channel["probe_numerator"] = s.probeNumerator[c];
         channel["probe_denominator"] = s.probeDenominator[c];
+#if !defined(OPENOSC_LITE)
         if (s.probeKind(c) != scope::ProbeKind::Voltage) channel["probe_type"] = probeKinds[unsigned(s.probeKind(c))]; // Absent: voltage.
+#endif
     }
     auto trigger = scope.createNestedObject("trigger");
     trigger["source"] = s.triggerSource; trigger["edge"] = edges[s.triggerEdge];
@@ -707,10 +773,12 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     trigger["level_2_codes"] = s.triggerLevel2;
     trigger["minimum_ns"] = s.triggerMinimumNs; trigger["maximum_ns"] = s.triggerMaximumNs;
     if (s.triggerHoldoffUs) trigger["holdoff_us"] = s.triggerHoldoffUs; // Off is not written.
+#if !defined(OPENOSC_LITE)
     if (s.triggerVideo || s.triggerVideoLine != 1) { // Written only when changed from the defaults.
         trigger["video_standard"] = videoStandards[s.triggerVideoStandard()]; trigger["video_event"] = videoEvents[s.triggerVideoEvent() % 5];
         trigger["video_line"] = s.triggerVideoLine;
     }
+#endif
     auto measurements = scope.createNestedArray("measurements");
     for (const auto &channel : s.measurements.values) {
         auto row=measurements.createNestedArray();
@@ -718,50 +786,75 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     }
     scope["measure_basis"] = s.measurements.basis==scope::ReadoutBasis::Record ? "record" : "screen";
     if (s.measurements.shortWindowCounter) scope["measure_short_window_counter"] = true; // Only On.
+#if !defined(OPENOSC_LITE)
     arrangement(scope, "arrangement", s.arrangement);
+#endif
     ScopeAppearanceJson::encode(scope, s.appearance);
+#if !defined(OPENOSC_LITE)
     encodeDecoder(scope, s.decoder);
+#endif
     auto keys = scope.createNestedObject("keys");
     keys["auto"] = autoKeys[unsigned(s.keys.automatic)];
+#if !defined(OPENOSC_LITE)
     for (unsigned key = 0; key < ScopeKeys::FunctionCount; ++key) {
         const auto shortcut = s.keys.destination(key);
         // Keep the original file layout until a new binding is actually used.
         if ((key == ScopeKeys::F1 || key == ScopeKeys::F3) && shortcut == ScopeKeys::Defaults[key]) continue;
         keys[holdNames[key]] = shortcuts[unsigned(shortcut)];
     }
+#endif
     if (s.keys.keepZoom) keys["keep_zoom"] = true;
     if (s.keys.invertScale) keys["invert_scale"] = true;
     if (s.keys.keepOffset) keys["keep_offset"] = true;
     if (s.keys.channelMenuCycle) keys["channel_menu_cycle"] = true;
     if (s.keys.allScaleSteps) keys["all_scale_steps"] = true; // GitHub #649: absent while off.
+#if !defined(OPENOSC_LITE)
     encodeBode(scope, values.bode);
+#endif
     meter["display"] = displays[values.meter.display]; meter["statistics"] = bool(values.meter.statistics); meter["bar_graph"] = bool(values.meter.bar);
     meter["large_reading"] = values.meter.largeReading;
+#if !defined(OPENOSC_LITE)
     if (!values.meter.f4.temperature) meter["f4_temperature"] = false;
     if (!values.meter.f4.currentLoop) meter["f4_current_loop"] = false;
+#endif
     if (values.meterRememberFunction) meter["remember_function"] = true; // Older builds never see the key while it is off.
     if (values.meter.f2Priority && values.meter.f2Priority < MeterPreferences::F2Priorities)
         meter["f2_priority"] = f2Priorities[values.meter.f2Priority]; // Only a chosen function: Default is the key absent.
     meter["bar_scale_unit"] = values.meter.barUnit;
+#if !defined(OPENOSC_LITE)
     const unsigned span = values.meter.trendSpan < MeterPreferences::TrendSpans ? values.meter.trendSpan : MeterPreferences::DefaultTrendSpan;
     if (span < MeterPreferences::LegacyTrendSpans) meter["trend_span_s"] = trendSpans[span];
     else { meter["trend_span_s"] = trendSpans[MeterPreferences::LegacyTrendSpans - 1]; meter["trend_span_long_s"] = trendSpans[span]; }
+#endif
     meter["auto"] = bool(values.meter.automatic); meter["range_index"] = values.meter.range;
+#if defined(OPENOSC_LITE)
+    meter["face"] = faces[values.meter.face];
+#else
     if (values.meter.face < MeterPreferences::LegacyFaces) meter["face"] = faces[values.meter.face];
     else { meter["face"] = faces[MeterPreferences::LegacyFaces - 1]; meter["tube"] = values.meter.face - (MeterPreferences::LegacyFaces - 1); }
+#endif
     meter["palette"] = palettes[values.meter.palette];
+#if !defined(OPENOSC_LITE)
     meter["appearance_preset"] = presets[values.meter.preset]; // Always: without it a Custom equal to Hybrid would migrate.
     arrangement(meter, "arrangement_digital", values.meter.digitalArrangement);
     arrangement(meter, "arrangement_analog", values.meter.analogArrangement);
+#endif
     if (values.meter.rangeFunction < MeterFunctionCount) writeFunction(meter, "range_function", "range_function_exact", values.meter.rangeFunction);
+#if !defined(OPENOSC_LITE)
     appearance(meter, values.meter.appearance, packed);
     hold(meter, values.meter.hold);
     sessionLog(meter, values.meter.log);
+#endif
     voltageWarning(meter, values.meter);
+#if !defined(OPENOSC_LITE)
     currentLoop(meter, values.meter.currentLoop);
     if (values.meter.clamp != dmm::CurrentClamp::Off) meter["clamp_mv_per_a"] = dmm::CurrentClamp::millivoltsPerAmpere(values.meter.clamp);
     dbmReference(meter, values.meter);
+#endif
     if (board::Current::Features.diodeTones && values.meter.diodeTones) meter["diode_tones"] = true; // Absent while off.
+#if defined(OPENOSC_LITE)
+    (void)packed; // Of the per-element looks.
+#else
     const auto &temperature = values.meter.temperature;
     if (!(temperature == dmm::TemperatureSettings{})) {
         auto object = meter.createNestedObject("temperature");
@@ -775,12 +868,18 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
         if (temperature.leadCentiOhms) object["lead_centi_ohm"] = temperature.leadCentiOhms;
         if (temperature.offsetDeciC) object["offset_deci_c"] = int(temperature.offsetDeciC); // Absent at 0.
     }
+#endif
 }
 void InstrumentJson::writeFunction(JsonObject meter, const char *key, const char *exactKey, unsigned function) {
     if (function >= MeterFunctionCount) return;
+#if defined(OPENOSC_LITE)
+    meter[key] = MeterFunctions[function].key;
+    (void)exactKey; // The 4-20 mA loop's.
+#else
     const bool newer = function == unsigned(dmm::Function::CurrentLoop);
     meter[key] = MeterFunctions[newer ? unsigned(dmm::Function::MilliampsDc) : function].key;
     if (newer) meter[exactKey] = MeterFunctions[function].key;
+#endif
 }
 bool InstrumentJson::readFunction(JsonObjectConst meter, const char *key, const char *exactKey, uint32_t &function) {
     if (!meter.containsKey(key)) return true;
@@ -788,6 +887,10 @@ bool InstrumentJson::readFunction(JsonObjectConst meter, const char *key, const 
     unsigned base = 0;
     while (base < MeterFunctionCount && std::strcmp(meter[key], MeterFunctions[base].key)) ++base;
     if (base == MeterFunctionCount) return false;
+#if defined(OPENOSC_LITE)
+    if (MeterPreferences::functionOffered(base)) function = base; // Another one of the full firmware: the default.
+    (void)exactKey;
+#else
     function = base;
     // An older editor may have changed the base function and left a stale extension behind.
     if (base == unsigned(dmm::Function::MilliampsDc) && meter.containsKey(exactKey)) {
@@ -795,6 +898,7 @@ bool InstrumentJson::readFunction(JsonObjectConst meter, const char *key, const 
         constexpr unsigned loop = unsigned(dmm::Function::CurrentLoop);
         if (!std::strcmp(meter[exactKey], MeterFunctions[loop].key)) function = loop;
     }
+#endif
     return true;
 }
 } // namespace openosc

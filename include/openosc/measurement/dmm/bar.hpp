@@ -1,9 +1,15 @@
 #pragma once
+#if !defined(OPENOSC_LITE)
 #include "openosc/measurement/dmm/current_loop.hpp"
+#endif
 #include "openosc/measurement/dmm/ranges.hpp"
 #include "openosc/measurement/dmm/relative.hpp"
 #include "openosc/measurement/dmm/resolution.hpp"
+#if defined(OPENOSC_LITE)
+#include "openosc/measurement/dmm/scale.hpp"
+#else
 #include "openosc/measurement/dmm/temperature_axis.hpp"
+#endif
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -16,21 +22,27 @@ struct BarReading {
     CountScale scale = BoardScale;
     int counts = 0;
     DataStatus status = DataStatus::NoData;
+#if !defined(OPENOSC_LITE)
     // Temperature and current-loop scales can share all tick positions but use different units.
     bool temperature = false, loopPercent = false;
+#endif
     // Position within the scale. Temperature counts are measured from its signed lower bound.
     float fraction() const { return float(std::abs(counts)) / float(scale.fullScale); }
     // The decimals the dial numbers this scale with (AnalogDial::scale; 255: unknown): fixed for the
     // temperature and the diode, else the reading's layout.
     unsigned decimals(const Result &result) const {
+#if !defined(OPENOSC_LITE)
         if (temperature) return TemperatureAxis::Decimals;
         if (loopPercent) return CurrentLoopDecimals;
+#endif
         if (scale == DiodeScale) return DiodeDecimals;
         return result.primary.valid() ? Resolution::decimals(result) : result.decimals;
     }
     // The unit of those numbers: the diode's are volts, also before a packet carries its unit.
     const char *unit(const Result &result) const {
+#if !defined(OPENOSC_LITE)
         if (loopPercent) return "%";
+#endif
         return scale == DiodeScale ? "V" : result.unit;
     }
 
@@ -54,6 +66,11 @@ struct BarReading {
         return limit % (Divisions * Minor) ? CountScale{limit, 1, 0, limit / Divisions}
                                            : CountScale{limit, Minor, 0, limit / (Divisions * Minor)};
     }
+#if defined(OPENOSC_LITE)
+    static BarReading from(const Result &result, DataStatus health, const RelativeReading *relative = nullptr) {
+        BarReading bar;
+        bar.scale = rangeScale(result);
+#else
     static BarReading from(const Result &result, DataStatus health,
                            const RelativeReading *relative = nullptr, TemperatureAxis *axis = nullptr,
                            const CurrentLoopSettings *currentLoop = nullptr) {
@@ -64,8 +81,10 @@ struct BarReading {
         bar.loopPercent = loop;
         bar.scale = loop ? CurrentLoopScale : rangeScale(result);
         bar.temperature = result.primary.quantity == Quantity::Temperature;
+#endif
         bar.status = health == DataStatus::Ok ? result.primary.status : health;
         const bool delta = relative && relative->matches(result);
+#if !defined(OPENOSC_LITE)
         if (bar.temperature) {
             const bool live = bar.status == DataStatus::Ok && result.primary.valid();
             const double degrees = live ? TemperatureUnits::display(delta ? relative->apply(result).si : result.primary.si,
@@ -81,6 +100,7 @@ struct BarReading {
             return bar;
         }
         if (axis && result.primary.quantity != Quantity::Unknown) axis->reset();
+#endif
         const int full = bar.scale.fullScale;
         if (bar.status == DataStatus::Overload) {
             bar.counts = result.mainText[0] == '-' ? -full : full;
@@ -88,12 +108,14 @@ struct BarReading {
         }
         if (bar.status != DataStatus::Ok) return bar;
         if (!result.primary.valid()) { bar.status = DataStatus::Unsupported; return bar; }
+#if !defined(OPENOSC_LITE)
         if (loop) {
             const double percent = currentLoop->fraction(result.primary.si * 1000.0) * 100.0;
             if (!std::isfinite(percent)) { bar.status = DataStatus::Unsupported; return bar; }
             bar.counts = int(std::lround(std::clamp(percent * 10.0, 0.0, double(full))));
             return bar;
         }
+#endif
         double magnitude = result.rawMagnitude;
         bool negative = result.primary.si < 0;
         if (bar.scale == DiodeScale) { // The physical volts, whatever decimals the display uses.

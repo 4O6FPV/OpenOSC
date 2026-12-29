@@ -1,11 +1,17 @@
 #include "openosc/settings/plot_json.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/settings/color_value.hpp"
 #include "openosc/acquisition/spectrum_level.hpp"
+#endif
 
 namespace openosc {
 void PlotJson::encode(JsonObject root, const plot::Options &o) {
+#if defined(OPENOSC_LITE)
+    static constexpr const char *modes[] = {"yt", "xy"}, *styles[] = {"vectors", "points", "envelope"};
+#else
     static constexpr const char *modes[] = {"yt", "xy", "fft", "yt_fft", "waterfall", "eye"}, *styles[] = {"vectors", "points", "envelope"};
     static_assert(sizeof modes / sizeof *modes == unsigned(plot::Mode::Eye) + 1, "Every view has its name");
+#endif
     static constexpr const char *grids[] = {"full", "major", "axes", "none"};
     root["mode"] = modes[unsigned(o.mode)];
     root["style"] = styles[unsigned(o.style)];
@@ -18,6 +24,7 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
         mathView["remove_dc"] = o.mathView.removeDc;
         if (o.mathView.scaleStep) mathView["scale_step"] = o.mathView.scaleStep;
     }
+#if !defined(OPENOSC_LITE)
     // The one-input operations' settings (docs/SCOPE_MATH.md): written only when not their defaults.
     if (o.mathInput || o.mathFilter != plot::MathFilter::DefaultPacked) {
         auto advanced = root.createNestedObject("math_filter");
@@ -25,6 +32,7 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
         advanced["cutoff_hz"] = plot::MathFilter::CutoffsHz[o.mathCutoff()];
         advanced["points"] = plot::MathFilter::Points[o.mathPoints()];
     }
+#endif
     static constexpr const char *reductions[]={"peak","mean","auto"};
     root["reduction"]=reductions[unsigned(o.reduction)];
     constexpr const char *interpolations[]={"linear","sinc","spline"};
@@ -40,12 +48,15 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
     root["show_trigger"] = o.showTrigger;
     if (o.triggerLinesOnFocus) root["trigger_lines_on_focus"] = true;
     root["show_zero"] = o.showZero;
+#if !defined(OPENOSC_LITE)
     root["glow"] = o.glow;
+#endif
     root["peak_hold"] = o.peakHold;
     root["show_scale"] = o.showScale;
     if (!o.showGeneratorDetails) root["show_generator_details"] = false;
     root["grid_brightness"] = o.gridBrightness;
     if (o.squareGrid) root["square_grid"] = true; // GitHub #223: older themes and firmware read 10 x 8.
+#if !defined(OPENOSC_LITE)
     auto spectrum=root.createNestedObject("fft");
     constexpr const char *windows[]={"rectangular","hann","hamming","blackman"};
     spectrum["channel"]=o.spectrum.channel;
@@ -79,6 +90,7 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
         if (e.frameBits != d.frameBits) eye["frame_bits"] = e.frameBits;
         if (e.history != d.history) eye["history"] = e.history;
     }
+#endif
     auto counter=root.createNestedObject("counter");
     counter["source"]=o.counter.source; counter["average"]=o.counter.average; counter["ppm"]=o.counter.ppm;
     if (o.counter.estimate) counter["estimate"]=o.counter.estimate; // #172, #173: written only when on.
@@ -94,9 +106,11 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
         item["visible"] = c.visible;
         item["invert"] = c.invert;
         item["trace_brightness"] = c.brightness;
+#if !defined(OPENOSC_LITE)
         item["grade"] = Grades[unsigned(c.grade) % unsigned(plot::Grade::Count)];
         if (c.gradeColor != plot::ChannelOptions::InheritColor) item["grade_color"] = ColorCatalog::swatch(c.gradeColor).key;
         if (c.densityDuration) item["density_duration_ms"] = c.densityDurationMs();
+#endif
     }
     auto cursor = root.createNestedObject("cursors");
     const auto &c = o.cursors;
@@ -109,6 +123,7 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
     cursor["a_y"] = c.yA;
     cursor["b_y"] = c.yB;
 }
+#if !defined(OPENOSC_LITE)
 void PlotJson::encodeFilters(JsonObject object, const plot::ChannelFilters &filters) {
     static constexpr const char *keys[] = {"ch1", "ch2"};
     for (unsigned c = 0; c < 2; ++c) {
@@ -120,4 +135,5 @@ void PlotJson::encodeFilters(JsonObject object, const plot::ChannelFilters &filt
     }
     if (!filters.details()) object["details"] = false;
 }
+#endif
 } // namespace openosc

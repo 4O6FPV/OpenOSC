@@ -24,22 +24,36 @@ bool TriggerEditor::midpoint(const scope::FrameView &frame, scope::Channel chann
     return true;
 }
 TriggerEditor::Page TriggerEditor::page() const {
+#if defined(OPENOSC_LITE)
+    return page_ == Page::Timing && settings_.qualified() ? Page::Timing : Page::Root;
+#else
     const bool video = settings_.type == TriggerType::Video;
     if (page_ == Page::Video && video) return Page::Video;
     return page_ == Page::Timing && settings_.qualified() && !video ? Page::Timing : Page::Root;
+#endif
 }
 const char *TriggerEditor::title() const {
     const auto shown = page();
+#if defined(OPENOSC_LITE)
+    return tr(shown == Page::Timing ? TextId::ScopeTriggerTiming : TextId::TriggerTitle);
+#else
     return tr(shown == Page::Timing ? TextId::ScopeTriggerTiming : shown == Page::Video ? TextId::TriggerVideo : TextId::TriggerTitle);
+#endif
 }
 unsigned TriggerEditor::rows(Field (&out)[Fields]) const {
     unsigned n = 0;
+#if !defined(OPENOSC_LITE)
     const bool video = settings_.type == TriggerType::Video;
+#endif
     switch (page()) {
+#if defined(OPENOSC_LITE)
+    case Page::Video: break;
+#else
     case Page::Video:
         out[n++] = Standard; out[n++] = Event;
         if (settings_.videoEvent == scope::VideoEvent::Line) out[n++] = VideoLine;
         return n;
+#endif
     case Page::Timing: {
         out[n++] = Condition;
         const auto c = settings_.condition;
@@ -50,10 +64,18 @@ unsigned TriggerEditor::rows(Field (&out)[Fields]) const {
     case Page::Root: break;
     }
     for (const Field f : {Source, Type, Slope, Level}) out[n++] = f;
+#if defined(OPENOSC_LITE)
+    if (settings_.twoLevels()) out[n++] = Level2; // The band's two ends stay together.
+#else
     if (!video && settings_.twoLevels()) out[n++] = Level2; // The band's two ends stay together.
+#endif
     for (const Field f : {Midpoint, Mode, Reject, Holdoff, Pretrigger, Center, Rearm}) out[n++] = f;
+#if defined(OPENOSC_LITE)
+    if (settings_.qualified()) out[n++] = Timing;
+#else
     if (video) out[n++] = Video;
     else if (settings_.qualified()) out[n++] = Timing;
+#endif
     return n;
 }
 unsigned TriggerEditor::count() const { Field shown[Fields]; return rows(shown); }
@@ -106,9 +128,13 @@ unsigned TriggerEditor::options(unsigned row) const {
     switch (field(row)) {
     case Source: case Slope: case Reject: return 2;
     case Mode: return 3;
+#if defined(OPENOSC_LITE)
+    case Type: return unsigned(TriggerType::Video);
+#else
     case Type: return 5;
     case Standard: return 2;
     case Event: return 5;
+#endif
     case Condition: return settings_.type == TriggerType::Runt ? 5 : 4; // Any: a runt of any width.
     default: return 0;
     }
@@ -120,8 +146,10 @@ unsigned TriggerEditor::option(unsigned row) const {
     case Mode: return unsigned(settings_.mode);
     case Reject: return unsigned(settings_.reject);
     case Type: return unsigned(settings_.type);
+#if !defined(OPENOSC_LITE)
     case Standard: return unsigned(settings_.videoStandard);
     case Event: return unsigned(settings_.videoEvent);
+#endif
     case Condition: {
         const unsigned c = unsigned(settings_.condition);
         return (c + 4) % 5; // Any is displayed when sent over SCPI, and selectable for Runt.
@@ -139,10 +167,14 @@ TextId TriggerEditor::modeName(scope::TriggerMode mode) {
     return modes[unsigned(mode)];
 }
 void TriggerEditor::optionName(unsigned row, unsigned index, char *output, size_t capacity) const {
+#if defined(OPENOSC_LITE)
+    static constexpr TextId types[] = {TextId::TriggerEdge, TextId::TriggerPulseWidth, TextId::TriggerRunt, TextId::TriggerTransition};
+#else
     static constexpr TextId types[] = {TextId::TriggerEdge, TextId::TriggerPulseWidth, TextId::TriggerRunt, TextId::TriggerTransition,
                                        TextId::TriggerVideo};
     static constexpr TextId events[] = {TextId::TriggerVideoAnyField, TextId::TriggerVideoField1, TextId::TriggerVideoField2,
                                         TextId::TriggerVideoAnyLine, TextId::TriggerVideoLine};
+#endif
     const Field f = field(row);
     const bool positive = !index;
     if (f == Source) std::snprintf(output, capacity, "%s", view_.inputLabel(index));
@@ -150,9 +182,13 @@ void TriggerEditor::optionName(unsigned row, unsigned index, char *output, size_
                                                      : settings_.type == TriggerType::Transition ? (positive ? TextId::TriggerRise : TextId::TriggerFall)
                                                      : positive ? TextId::TriggerPositive : TextId::TriggerNegative);
     else if (f == Mode && index < 3) i18n::copy(output, capacity, modeName(scope::TriggerMode(index)));
+#if defined(OPENOSC_LITE)
+    else if (f == Type && index < 4) i18n::copy(output, capacity, types[index]);
+#else
     else if (f == Type && index < 5) i18n::copy(output, capacity, types[index]);
     else if (f == Standard) i18n::copy(output, capacity, index ? TextId::TriggerVideoNtsc : TextId::TriggerVideoPal);
     else if (f == Event && index < 5) i18n::copy(output, capacity, events[index]);
+#endif
     else if (f == Condition && index < 5) i18n::copy(output, capacity, conditionName(index));
     else PropertyList::optionName(row, index, output, capacity); // Noise reject: Off/On.
 }
@@ -176,9 +212,13 @@ void TriggerEditor::value(unsigned row, char *output, size_t capacity) const {
         if (!settings_.holdoffUs) i18n::copy(output, capacity, TextId::Off);
         else plot::Format::quantity(settings_.holdoffUs * 1e-6, "s", output, capacity, 3);
     } else if (f == Pretrigger) std::snprintf(output,capacity,"%u.%u%%",settings_.position/10,settings_.position%10);
+#if !defined(OPENOSC_LITE)
     else if (f == VideoLine) std::snprintf(output, capacity, "%u", unsigned(settings_.videoLine));
+#endif
     else if (f == Timing) i18n::copy(output, capacity, conditionName((unsigned(settings_.condition) + 4) % 5)); // As Condition's option.
+#if !defined(OPENOSC_LITE)
     else if (f == Video) i18n::copy(output, capacity, settings_.videoStandard == scope::VideoStandard::Ntsc ? TextId::TriggerVideoNtsc : TextId::TriggerVideoPal);
+#endif
     else PropertyList::value(row, output, capacity);
 }
 int32_t TriggerEditor::number(unsigned row) const {
@@ -187,7 +227,9 @@ int32_t TriggerEditor::number(unsigned row) const {
     case Pretrigger: return settings_.position;
     case Lower: return int32_t(settings_.minimumNs);
     case Upper: return int32_t(settings_.maximumNs);
+#if !defined(OPENOSC_LITE)
     case VideoLine: return settings_.videoLine;
+#endif
     case Holdoff: return int32_t(settings_.holdoffUs);
     default: return 0;
     }
@@ -199,9 +241,11 @@ void TriggerEditor::setNumber(unsigned row, int32_t value) {
     case Lower: settings_.minimumNs = uint32_t(value); break;
     case Upper: settings_.maximumNs = uint32_t(value); break;
     case Holdoff: settings_.holdoffUs = uint32_t(value); break;
+#if !defined(OPENOSC_LITE)
     case VideoLine:
         settings_.videoLine = uint16_t(std::clamp<int32_t>(value, 1, int32_t(scope::TriggerSettings::videoLines(settings_.videoStandard))));
         break;
+#endif
     default: break;
     }
 }
@@ -247,7 +291,11 @@ void TriggerEditor::adjust(unsigned row, int direction) {
     }
     case Mode: settings_.mode = scope::TriggerMode((unsigned(settings_.mode) + 3 + step) % 3); break;
     case Type:
+#if defined(OPENOSC_LITE)
+        settings_.type = TriggerType((unsigned(settings_.type) + 4 + step) % 4);
+#else
         settings_.type = TriggerType((unsigned(settings_.type) + 5 + step) % 5);
+#endif
         if (settings_.type != TriggerType::Runt && settings_.condition == TriggerCondition::Any)
             settings_.condition = TriggerCondition::Greater; // Any is a runt's only.
         break;
@@ -268,6 +316,7 @@ void TriggerEditor::adjust(unsigned row, int direction) {
     }
     case Holdoff: settings_.holdoffUs = stepHoldoff(settings_.holdoffUs, direction); break;
     case Pretrigger: settings_.position=std::clamp<int>(int(settings_.position)+(direction>0 ? 25 : -25),0,1000); break;
+#if !defined(OPENOSC_LITE)
     case Standard:
         settings_.videoStandard = scope::VideoStandard(unsigned(settings_.videoStandard) ^ 1);
         settings_.videoLine = uint16_t(std::min<unsigned>(settings_.videoLine, scope::TriggerSettings::videoLines(settings_.videoStandard)));
@@ -278,6 +327,7 @@ void TriggerEditor::adjust(unsigned row, int direction) {
         settings_.videoLine = uint16_t(std::clamp(int(settings_.videoLine) + direction, 1, lines));
         break;
     }
+#endif
     case Reject: settings_.reject = !settings_.reject; break;
     default: break;
     }

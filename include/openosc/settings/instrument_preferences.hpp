@@ -4,6 +4,9 @@
 #include "openosc/measurement/dmm/current_clamp.hpp"
 #include "openosc/measurement/dmm/current_loop.hpp"
 #include "openosc/measurement/dmm/dbm_reference.hpp"
+#if defined(OPENOSC_LITE)
+#include "openosc/measurement/dmm/function.hpp"
+#endif
 #include "openosc/measurement/dmm/hold.hpp"
 #include "openosc/measurement/dmm/log_settings.hpp"
 #include "openosc/measurement/dmm/temperature.hpp"
@@ -52,9 +55,11 @@ struct ScopePreferences {
     // status bar, and the colour scheme with its per-role overrides. Files before them: defaults.
     ScopeArrangement arrangement;
     ScopeAppearance appearance;
+#if !defined(OPENOSC_LITE)
     // The protocol decoder (docs/SCOPE_PROTOCOL_DECODERS_PLAN.md): off by default; files before it, or
     // an unreadable "decoder" object: the defaults, the rest of the file as it is.
     decoding::Settings decoder;
+#endif
     ScopeKeys keys; // AUTO and the F1-F4 holds on the waveform screen (Settings > Keys & tips > Scope shortcuts).
     // The video trigger's event (bits 0-2) and standard (bit 3), packed into the tail padding so that
     // Preferences does not grow.
@@ -75,7 +80,12 @@ struct ScopePreferences {
 struct MeterPreferences {
     // display: 0 primary, 1 statistics (MIN/MAX/AVG always shown), 2 trend, 3 analog dial (appended: 0..2 keep their meaning).
     // The first LegacyFaces are those builds before the gas-discharge faces read (GitHub #732).
+#if defined(OPENOSC_LITE)
+    // LITE draws those alone, and has no trend (displayOffered).
+    static constexpr uint32_t Displays = 4, TrendDisplay = 2, Faces = 3, LegacyFaces = 3, Palettes = 3, AnalogDisplay = 3;
+#else
     static constexpr uint32_t Displays = 4, Faces = 5, LegacyFaces = 3, Palettes = 3, AnalogDisplay = 3;
+#endif
     // One byte each (all are small indices or flags): the 4-20 mA loop settings (GitHub #276) took the bytes.
     uint8_t display = 0, statistics = 1, automatic = 1, range = 0;
     uint8_t bar = 1; // The 0-25 bar graph.
@@ -96,8 +106,16 @@ struct MeterPreferences {
     // already shows MIN/MAX/AVG.
     static constexpr uint32_t StatisticsDisplay = 1;
     static constexpr bool displayOffered(uint32_t display, bool statistics) {
+#if defined(OPENOSC_LITE)
+        return display < Displays && display != TrendDisplay && !(statistics && display == StatisticsDisplay);
+#else
         return display < Displays && !(statistics && display == StatisticsDisplay);
+#endif
     }
+#if defined(OPENOSC_LITE)
+    // A function the DMM measures itself (MeterFunctions index). The full firmware computes the ones after them.
+    static constexpr bool functionOffered(uint32_t function) { return function < unsigned(dmm::Function::Temperature); }
+#endif
     // The function (MeterFunctions index) the manual `range` was confirmed in; MeterFunctionCount:
     // unknown (files before it) - such a manual range is not restored, Auto still is.
     uint32_t rangeFunction = MeterFunctionCount;
@@ -152,7 +170,11 @@ struct MeterPreferences {
     }
     static constexpr bool warningColorValid(uint8_t color) { return color < ColorCatalog::Swatches || color == ColorValue::Inherit; }
     bool analog() const { return display == AnalogDisplay; } // Which of the two orders shows.
+#if defined(OPENOSC_LITE)
+    static constexpr bool hybrid() { return false; } // LITE shows the palette and the face alone.
+#else
     bool hybrid() const { return preset == HybridPreset; }
+#endif
     // The look the DMM shows: Hybrid's constant, or the Custom look.
     unsigned shownPalette() const { return hybrid() ? MeterAppearanceCatalog::HybridPalette : palette; }
     unsigned shownFace() const { return hybrid() ? MeterAppearanceCatalog::HybridFace : face; }
@@ -164,16 +186,28 @@ struct MeterPreferences {
     }
     // Before a manual edit: Hybrid becomes the Custom look it shows (the previous Custom is replaced),
     // and the preset Custom. Custom: nothing changes.
+#if defined(OPENOSC_LITE)
+    static void custom() {}
+#else
     void custom() {
         if (!hybrid()) return;
         palette = MeterAppearanceCatalog::HybridPalette; face = MeterAppearanceCatalog::HybridFace;
         appearance = MeterAppearanceCatalog::hybrid(); preset = CustomPreset;
     }
+#endif
+#if defined(OPENOSC_LITE)
+    bool valid() const {
+        return displayOffered(display, false) && statistics <= 1 && bar <= 1 && automatic <= 1 && range < 8 && face < Faces && palette < Palettes &&
+               preset == CustomPreset && (functionOffered(rangeFunction) || rangeFunction == MeterFunctionCount) && voltageWarning.valid() &&
+               warningColorValid(voltageWarningColor) && (board::Current::Features.diodeTones || !diodeTones) && f2Priority < F2Priorities;
+    }
+#else
     bool valid() const {
         return display < Displays && statistics <= 1 && bar <= 1 && automatic <= 1 && range < 8 && face < Faces && palette < Palettes && preset < Presets &&
                rangeFunction <= MeterFunctionCount && trendSpan < TrendSpans && appearance.valid() && digitalArrangement.valid() && analogArrangement.valid() &&
                hold.valid() && temperature.valid() && log.valid() && voltageWarning.valid() && warningColorValid(voltageWarningColor) &&
                currentLoop.valid() && dbmPreset <= dmm::DbmReference::PresetCount && dmm::DbmReference::inRange(dbmCustom) && (board::Current::Features.diodeTones || !diodeTones) && f2Priority < F2Priorities && clamp < dmm::CurrentClamp::Count;
     }
+#endif
 };
 } // namespace openosc

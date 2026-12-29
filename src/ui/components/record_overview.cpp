@@ -94,9 +94,13 @@ OverviewGeometry OverviewGeometry::calculate(const scope::FrameMetadata &m, cons
 }
 OverviewGeometry OverviewGeometry::calculate(const plot::Model &model, int inside) {
     if (!model.hasFrame()) return {};
+#if defined(OPENOSC_LITE)
+    return calculate(model.metadata(), model.viewport(), model.options().mode, 0, inside, 0);
+#else
     const auto &spectrum = model.spectrum();
     return calculate(model.metadata(), model.viewport(), model.options().mode,
                      spectrum.valid ? spectrum.count * spectrum.decimation : 0, inside, spectrum.first);
+#endif
 }
 void RecordOverview::clear() {
     if (root_) lv_obj_delete(root_);

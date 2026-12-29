@@ -17,6 +17,7 @@
 #include <initializer_list>
 
 namespace openosc::ui {
+#if !defined(OPENOSC_LITE)
 namespace {
 // A 4-20 mA loop state's tag (GitHub #276): "" in span or without a reading.
 const char *loopTagText(dmm::LoopSpanState state) {
@@ -30,6 +31,7 @@ const char *loopTagText(dmm::LoopSpanState state) {
     }
 }
 } // namespace
+#endif
 namespace {
 constexpr unsigned Mode = unsigned(MeasurementMode::Multimeter);
 // Rows from a line's top to its baseline, and to the top of its capitals.
@@ -42,6 +44,7 @@ int capTop(const lv_font_t *font) {
 // The function sign's DC/AC letters (FunctionSymbols: the 24 px UI font, its line centred in the sign).
 const lv_font_t *signFont() { return Elements::font(24); }
 int signLine() { return (FunctionIcon::Height - signFont()->line_height) / 2; }
+#if !defined(OPENOSC_LITE)
 // The reading's mark (MeterReading::show): ~ for an alternating quantity, + for one with a sign.
 char markOf(dmm::Function function) {
     using F = dmm::Function;
@@ -51,10 +54,13 @@ char markOf(dmm::Function function) {
     default: return 0;
     }
 }
+#endif
 }
 void MeterScreen::activate(const ApplicationState &) {
+#if !defined(OPENOSC_LITE)
     temperatureAxis_.reset();
     currentLoop_ = false;
+#endif
     cards(dmm::Function::Unknown, false, false, ParameterBar::Count, "");
     host_.status(TextId::NoData, StatusTone::Warning);
 #if OPENOSC_PLUGINS
@@ -127,7 +133,9 @@ void MeterScreen::paint() {
     Elements::textColor(elements.get(ElementId::Details), look_.color(MeterRole::Details));
     Elements::textColor(elements.get(ElementId::Measurements), look_.palette.ink);
     host_.meterSummary().palette(look_);
+#if !defined(OPENOSC_LITE)
     host_.meterTrend().palette(look_);
+#endif
     host_.dial().palette(look_);
 }
 #if OPENOSC_PLUGINS
@@ -205,10 +213,17 @@ void MeterScreen::layout(bool analog) {
         // With MIN/MAX/AVG and the bar (or the trend) the blocks keep their fixed rows. Otherwise the
         // measurements block holds only what is shown and the free rows are equal gaps: above the
         // sign row, between the digits and the measurements, below them (two when nothing is shown).
+#if defined(OPENOSC_LITE)
+        const bool full = statistics_ && bar_;
+#else
         const bool band = bar_ || qcBand_; // The bar's place: the bar, or QC check's band over it.
         const bool full = statistics_ && (band || trend_);
+#endif
         int top = -1, digits = 0; // The reading's top inside its block (-1: centred) and its digit size.
         int centred = 0; // Nothing below the reading: centre() uses only these rows of its block (0: all).
+#if defined(OPENOSC_LITE)
+        if (full) ScreenLayout::digital(digital_, statistics_, true, digitalSpans_);
+#else
         if (browsing_) {
             using L = ScreenLayout;
             constexpr int height = L::DigitalMeasurements + MeterTrend::ExtraHeight;
@@ -216,9 +231,14 @@ void MeterScreen::layout(bool analog) {
             L::stack(digital_, heights, digitalSpans_);
             digits = L::Digits - MeterTrend::ExtraHeight;
         } else if (full) ScreenLayout::digital(digital_, statistics_, band, digitalSpans_);
+#endif
         else {
             using L = ScreenLayout;
+#if defined(OPENOSC_LITE)
+            const int content = statistics_ ? MeterSummary::StatisticsRows : bar_ ? MeterBar::Rows : 0;
+#else
             const int content = statistics_ ? MeterSummary::StatisticsRows : qcBand_ ? MeterQcBanner::Height : bar_ ? MeterBar::Rows : 0;
+#endif
             // The block's rows above its content (MIN/MAX/AVG still Lowered within the gap).
             const int lead = statistics_ ? MeterSummary::NameY - MeterSummary::Lowered : 0;
             // The reading's rows: the sign row, the digits, the AC frequency's row under them.
@@ -288,7 +308,11 @@ void MeterScreen::centre() {
     const int top = ink ? readingBaseline_ - (glyph.ofs_y + glyph.box_h) : readingBaseline_ - baseline(font);
     int bottom = ink ? readingBaseline_ - glyph.ofs_y : readingBaseline_;
     auto *secondary = summary.secondary();
+#if defined(OPENOSC_LITE)
+    if (*lv_label_get_text(secondary))
+#else
     if (*lv_label_get_text(secondary) || *lv_label_get_text(summary.dbm()))
+#endif
         bottom = readingBaseline_ + SecondaryGap + baseline(lv_obj_get_style_text_font(secondary, LV_PART_MAIN));
     const int from = signY_ + FunctionIcon::Height, to = readingBottom_;
     const int shift = (from + to - top - bottom) / 2;
@@ -341,13 +365,21 @@ void MeterScreen::arrangement(const DigitalArrangement &digital, const AnalogArr
     digital_ = digital; analogOrder_ = analog;
     if (shown) layout(analog_);
 }
+#if defined(OPENOSC_LITE)
+void MeterScreen::cards(dmm::Function function, bool beeper, bool currentInput, unsigned focus, const char *unit) {
+#else
 void MeterScreen::cards(dmm::Function function, bool beeper, bool currentInput, unsigned focus, const char *unit, MeterF4 f4) {
+#endif
     // The zones stand over F1..F4: their signs say the functions, the selected one its unit; no key names.
     auto &bar = host_.parameters();
     for (unsigned i = 0; i < ParameterBar::Count; ++i) bar.item(i, "", i == focus ? unit : "");
     bar.select(focus);
+#if defined(OPENOSC_LITE)
+    host_.meterCards().show(function, beeper, currentInput, look_.color(MeterRole::CardActive), look_.color(MeterRole::CardInactive));
+#else
     host_.meterCards().show(function, beeper, currentInput, look_.color(MeterRole::CardActive), look_.color(MeterRole::CardInactive),
                             currentInput ? f4.currentLoop : f4.temperature);
+#endif
     host_.meterCards().visible(true);
 }
 void MeterScreen::reading(const char *text, DataStatus state, bool standalone) {
@@ -373,7 +405,11 @@ void MeterScreen::reading(const char *text, DataStatus state, bool standalone) {
     using Placement = MeterReading::UnitPlacement;
     const auto placement = analog_ ? Placement::CentredRow : largeReading_ ? Placement::Above : Placement::Inline;
     const bool changed = MeterReading::showRow(label, elements.get(ElementId::Unit), text, fonts, readingBox_, unitBadge, placement,
+#if defined(OPENOSC_LITE)
+                                               UnitGap, centred);
+#else
                                                UnitGap, centred, mark_);
+#endif
     readingY_ = lv_obj_get_style_y(label, LV_PART_MAIN); unitY_ = lv_obj_get_style_y(elements.get(ElementId::Unit), LV_PART_MAIN); // As showRow set them.
     readingBaseline_ = readingBox_.y1 + baseline(fonts.fonts[0]);
     unitMoves_ = placement == Placement::Inline || centred; // Above: the unit in the sign row.
@@ -395,13 +431,26 @@ void MeterScreen::reading(const char *text, DataStatus state, bool standalone) {
 }
 void MeterScreen::feed(const dmm::Result &result, DataStatus status, const dmm::RelativeReading *relative) {
     if (analog_) {
+#if defined(OPENOSC_LITE)
+        const auto bar = dmm::BarReading::from(result, status, relative);
+#else
         const auto bar = dmm::BarReading::from(result, status, relative, &temperatureAxis_, currentLoop_ ? &loopSettings_ : nullptr);
+#endif
         auto &dial = host_.dial();
         const auto decimals = bar.decimals(result);
+#if defined(OPENOSC_LITE)
+        if (decimals != 255) dial.scale(decimals, MeterText::unit(bar.unit(result)), bar.scale);
+        dial.reading(bar, held_);
+#else
         const bool scaleChanged = decimals != 255 && dial.scale(decimals, MeterText::unit(bar.unit(result)), bar.scale);
         dial.reading(bar, held_, bar.temperature && scaleChanged);
+#endif
     }
+#if defined(OPENOSC_LITE)
+    else if (bar_) host_.meterSummary().bar(result, status, look_.color(MeterRole::Bar), relative);
+#else
     else if (bar_) host_.meterSummary().bar(result, status, look_.color(MeterRole::Bar), relative, &temperatureAxis_, currentLoop_ ? &loopSettings_ : nullptr);
+#endif
 }
 void MeterScreen::fastBar(const dmm::Result &result, DataStatus status, const dmm::RelativeReading *relative, uint32_t now) {
     if (host_.overlayActive()) return; // Under a menu: neither the bar nor the needle (hidden) is fed.
@@ -428,7 +477,11 @@ void MeterScreen::status(const dmm::Result &result, bool held, DataStatus status
     const bool prefix = held || armed;
     char text[96];
     std::snprintf(text, sizeof text, "%s%s%s%s%s", prefix ? word : "", prefix && *state ? " / " : "", state,
+#if defined(OPENOSC_LITE)
+                  relative || result.peerRelative ? " REL" : "", ""); // "HOLD / STALE REL".
+#else
                   relative || result.peerRelative ? " REL" : "", recording_ ? " REC" : ""); // "HOLD / STALE REL", "LIVE REC".
+#endif
     host_.status(text, tone);
 }
 void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status,
@@ -436,23 +489,41 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     // A menu over the DMM: only the state pill follows the readings. The body (its look, places,
     // reading, cards) waits for the DMM to show again, so nothing hidden comes back over the menu
     // and the menu's soft keys stay where it put them; the session and its statistics run on.
+#if !defined(OPENOSC_LITE)
     recording_ = context.recording;
+#endif
 #if OPENOSC_PLUGINS
     pluginFace_.picture(context.pluginFace, context.pluginFaceRevision); // Also under a menu: the last picture may be gone.
 #endif
     if (host_.overlayActive()) {
+#if defined(OPENOSC_LITE)
+        this->status(result, held, status, context.relative && context.relative->matches(result));
+#else
         this->status(result, held, status, context.relative && context.relative->matches(result), context.hold);
+#endif
         return;
     }
     auto &elements = host_.elements();
     held_ = held;
     largeReading_ = context.largeReading;
+#if defined(OPENOSC_LITE)
+    style(context.face, context.palette, MeterAppearance());
+#else
     const bool loopActive = context.currentLoop && dmm::Functions::identify(result) == dmm::Function::MilliampsDc;
     currentLoop_ = loopActive;
     loopSettings_ = context.loopSettings;
     style(context.face, context.palette, context.appearance ? *context.appearance : MeterAppearance());
+#endif
     // The measurements block's rows: MIN/MAX/AVG when shown (Statistics On, the statistics page) or
     // the trend; without them it shrinks (digital) or is absent (analog) and the rest closes up.
+#if defined(OPENOSC_LITE)
+    const bool statisticsRows = context.showStatistics || context.display == 1;
+    if ((context.display == AnalogDisplay) != analog_ || statisticsRows != statistics_ || context.showBar != bar_) {
+        statistics_ = statisticsRows;
+        bar_ = context.showBar;
+        layout(context.display == AnalogDisplay);
+    }
+#else
     const bool statisticsRows = context.display == 2 || context.showStatistics || context.display == 1;
     // The trend takes the whole measurements block: no bar graph there.
     const bool showBar = context.showBar && context.display != 2;
@@ -476,9 +547,15 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
 #else
     constexpr bool pluginDigits = false;
 #endif
+#endif
     const bool relative = context.relative && context.relative->matches(result);
+#if defined(OPENOSC_LITE)
+    this->status(result, held, status, relative);
+#else
     this->status(result, held, status, relative, context.hold);
+#endif
     host_.meterSummary().barUnit(context.showBarUnit); // Also over a held or no reading.
+#if !defined(OPENOSC_LITE)
     {   // QC check: the verdict band over the bar's place (digital displays, not the trend).
         MeterQcBanner::View qc;
         qc.active = (context.qcActive || plugin) && !analog_ && context.display != 2;
@@ -494,7 +571,12 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
         if (plugin) host_.qc(qc.active ? "" : context.pluginValue, MeterQcBanner::NoneBand, MeterQcBanner::Plain);
         else host_.qc(tagged ? context.qcTag : "", MeterQcBanner::band(context.qcVerdict), MeterQcBanner::color(context.qcVerdict));
     }
+#endif
+#if defined(OPENOSC_LITE)
+    feed(result, status, context.relative);
+#else
     feed(context.gauge ? *context.gauge : result, status, context.relative);
+#endif
     const double reference = relative ? context.relative->reference().si : 0;
     const auto *statistics = context.statistics;
     // The digits and their unit (MeterText::shown: a resistance or capacitance in the prefix of its
@@ -520,6 +602,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
             shownUnit = MeterText::unit(result.unit);
         }
     }
+#if !defined(OPENOSC_LITE)
     // 4-20 mA loop (GitHub #276): the mapped value, its state tag (LOW/HIGH/OPEN, NAMUR NE43 FAULT LO/
     // FAULT HI) and, with "Large digits: Scaled", the mapped value in the digits and the mA under them.
     const auto &loopSettings = context.loopSettings;
@@ -544,6 +627,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
             shownUnit = dmm::CurrentLoop::unitText(loopSettings);
         }
     }
+#endif
     // OL (and an open loop shown in the large digits) stands alone, centred (GitHub #185); the card keeps the range's unit.
     const auto state = MeterText::state(result);
     const char *readingUnit = shownUnit; // The reading's own: its card, and MIN/MAX/AVG under it.
@@ -554,20 +638,30 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
         shownUnit = context.pluginUnit;
     }
 #endif
+#if defined(OPENOSC_LITE)
+    elements.text(ElementId::Unit, state == DataStatus::Overload ? "" : shownUnit);
+    const auto function = context.selecting != dmm::Function::Unknown ? context.selecting : dmm::Functions::identify(result);
+#else
     elements.text(ElementId::Unit, state == DataStatus::Overload || loopOpenScaled ? "" : shownUnit);
     const auto function = context.selecting != dmm::Function::Unknown ? context.selecting
                         : loopActive ? dmm::Function::CurrentLoop : dmm::Functions::identify(result);
+#endif
     // The high-voltage warning (GitHub #327): the W012 sign after the function sign, in its own colours on
     // every look (meta() places the jacks after it), and the digits and their unit in the warning colour
     // (Default: their own).
     const bool warning = context.voltageWarning;
     const auto warningColor = ColorValue::named(context.warningColor);
     const uint32_t digits = look_.color(MeterRole::Reading), unitColor = look_.color(MeterRole::Unit);
+#if defined(OPENOSC_LITE)
+    const uint32_t shownDigits = warning ? warningColor.resolve(digits) : digits;
+    const uint32_t shownUnitColor = warning ? warningColor.resolve(unitColor) : unitColor;
+#else
     // QC check: PASS and FAIL colour the digits too (a high-voltage warning keeps its own colour).
     const bool qcColored = context.qcActive && context.qcVerdict != dmm::QcVerdict::None;
     const uint32_t qcColor = MeterQcBanner::color(context.qcVerdict);
     uint32_t shownDigits = warning ? warningColor.resolve(digits) : qcColored ? qcColor : digits;
     uint32_t shownUnitColor = warning ? warningColor.resolve(unitColor) : qcColored ? qcColor : unitColor;
+#endif
 #if OPENOSC_PLUGINS
     if (indicator_.kind) { // On a bright body or, the unit, on the band: the same colours, dark enough.
         const uint32_t bright = MeterStyles::indicator(indicator_.kind).background;
@@ -580,14 +674,26 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     host_.functionIcon().warning(warning);
     const char *terminals = dmm::Terminals::forFunction(function);
     // The function as its sign; the row says only what the sign cannot: RMS, the jacks.
+#if defined(OPENOSC_LITE)
+    host_.functionIcon().show(function, result.kind == dmm::Kind::DiodeWithBeeper, look_.color(MeterRole::Function));
+    reading(text, state);
+#else
     host_.functionIcon().show(function, result.kind == dmm::Kind::DiodeWithBeeper, look_.color(MeterRole::Function),
                               function == dmm::Function::CurrentLoop && loopSettings.zeroBased());
     mark_ = pluginDigits ? 0 : relative || result.peerRelative ? '+' : markOf(function);
     reading(text, state, loopOpenScaled);
+#endif
     // AC V.F.C. (the ZT706S's third F1 position) is V AC with its mark, as on the factory screen:
     // "VFC" first on the sign row (digital) or before the jacks at the top right (analog), and on the
     // F1 card's value line.
     const bool vfc = dmm::Functions::vfc(result);
+#if defined(OPENOSC_LITE)
+    const char *gap = analog_ ? " " : "  ";
+    char details[64];
+    // Analog: at the top right; the dial draws the AC frequency under them.
+    std::snprintf(details, sizeof details, "%s%s%s%s%s", vfc ? "VFC" : "", vfc ? gap : "", result.trueRms ? "RMS" : "",
+                  result.trueRms ? gap : "", terminals);
+#else
     // A current clamp's marking before the jacks: why a voltage input reads amperes.
     const char *clamp = dmm::CurrentClamp::name(result.clamp.scale), *gap = analog_ ? " " : "  ";
     const bool rms = result.trueRms && !(vfc && *clamp); // The three marks do not fit beside the jacks together.
@@ -595,6 +701,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     // Analog: at the top right; the dial draws the AC frequency under them.
     std::snprintf(details, sizeof details, "%s%s%s%s%s%s%s", vfc ? "VFC" : "", vfc ? gap : "", rms ? "RMS" : "",
                   rms ? gap : "", clamp, *clamp ? gap : "", terminals);
+#endif
     elements.text(ElementId::Details, details);
     // The card of the recognised function's key group (the diode is F2 Ohm / C although it reads
     // volts); an unrecognised function selects none.
@@ -603,10 +710,21 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     const unsigned focus = function == dmm::Function::Unknown || unsigned(group) >= sizeof groups / sizeof *groups
                                ? ParameterBar::Count : groups[unsigned(group)];
     char value[24];
+#if defined(OPENOSC_LITE)
+    std::snprintf(value, sizeof value, "%s%s", readingUnit, vfc ? " VFC" : "");
+    cards(function, result.kind == dmm::Kind::DiodeWithBeeper, result.currentInput, focus, value);
+#else
     std::snprintf(value, sizeof value, "%s%s", (loopScaled || loopOpenScaled) && *loopCurrent ? "mA" : readingUnit, vfc ? " VFC" : "");
     cards(function, result.kind == dmm::Kind::DiodeWithBeeper, result.currentInput || function == dmm::Function::CurrentLoop, focus, value, context.f4);
+#endif
     elements.text(ElementId::Measurements, "");
     host_.meterSummary().visible(true);
+#if defined(OPENOSC_LITE)
+    // MIN/MAX/AVG may leave out a unit the live reading shows beside its digits.
+    const char *sharedUnit = state == DataStatus::Ok && !lv_obj_is_hidden(elements.get(ElementId::Unit)) ? shownUnit : nullptr;
+    host_.meterSummary().update(result, statisticsRows ? statistics : nullptr, look_.color(MeterRole::Mode), reference, relative,
+                                result.peerRelative, sharedUnit);
+#else
     host_.meterTrend().visible(context.display == 2);
     if (context.display == 2) host_.meterTrend().update(context.history, context.nowUs, result.primary.quantity, reference, relative, result.peerRelative, result.unit, context.archive);
     // Secondary readout under the digits: in 4-20 mA mode the mapped value and its tag (or, with the
@@ -636,6 +754,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     host_.meterSummary().update(result, context.display != 2 && (context.showStatistics || context.display == 1) ? statistics : nullptr,
                                 look_.color(MeterRole::Mode), reference, relative, result.peerRelative, secondaryLeft, sharedUnit,
                                 context.gauge, showLiveSecondary ? context.dbmOhms : 0, secondaryRight);
+#endif
     centre(); // With the secondary readings now known.
     meta(); // Its texts may have changed width.
     if (analog_) { // The range mode and the range under the dial's unit.
@@ -643,7 +762,11 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
         host_.dial().range(lv_label_get_text(summary.rangeMode()), look_.color(MeterRole::Mode),
                            lv_label_get_text(summary.reference()), look_.color(MeterRole::Range),
                            lv_label_get_text(summary.relativeReference()));
+#if defined(OPENOSC_LITE)
+        host_.dial().marking(lv_label_get_text(summary.secondary()), look_.color(MeterRole::Secondary));
+#else
         host_.dial().marking(lv_label_get_text(summary.secondary()), look_.color(MeterRole::Secondary), lv_label_get_text(summary.dbm()));
+#endif
         host_.dial().holdPlace(host_.theme().elements[Mode][unsigned(ElementId::Reading)].x + host_.functionIcon().ink() + SideGap, holdY_);
     }
 }

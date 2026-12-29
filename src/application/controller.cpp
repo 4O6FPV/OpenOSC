@@ -36,10 +36,12 @@
 #include <cstdio>
 
 namespace openosc {
+#if !defined(OPENOSC_LITE)
 bool ApplicationController::liveJunction() const {
     const auto &temperature = prefs_.meter.temperature;
     return data_.meterEnabled() && !temperature.rtd() && temperature.source == dmm::JunctionSource::McuLive;
 }
+#endif
 // While a computer is there the instrument's load follows what the link needs at the clock that runs
 // (usb::ClockPolicy). Before serviceMcuTemperature: the guard gives ADC2 up to it.
 void ApplicationController::serviceUsbSupply(uint32_t now) {
@@ -49,9 +51,14 @@ void ApplicationController::serviceUsbSupply(uint32_t now) {
 #ifdef OPENOSC_GD32H737
     (void)now;
 #else
+#if defined(OPENOSC_LITE)
+    railGuard_.run(now, host && usb::ClockPolicy::guardsRail(mode));
+#else
     railGuard_.run(now, host && usb::ClockPolicy::guardsRail(mode) && !liveJunction());
 #endif
+#endif
 }
+#if !defined(OPENOSC_LITE)
 void ApplicationController::serviceMcuTemperature(uint32_t now) {
     auto &meter = data_.meter();
     const bool enabled = liveJunction();
@@ -61,6 +68,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         view_.properties(meterMenu_, navigator_);
     }
 }
+#endif
 
 // The boot's first notice, the most important one. Its own frame: the texts are not on run()'s
 // stack under the main loop's deepest calls.
@@ -73,10 +81,12 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
     else if (preferences_.repaired() && preferences_.restored()) view_.notify(Tooltip::Critical, tr(TextId::MsgBadSettingsArchivedBackupCopyRestored), Board::milliseconds());
     else if (preferences_.repaired()) view_.notify(Tooltip::Critical, tr(TextId::MsgBadSettingsArchivedDefaultsWritten), Board::milliseconds());
     else if (preferences_.restored()) view_.notify(Tooltip::Critical, tr(TextId::MsgSettingsRestoredFromABackupCopy), Board::milliseconds());
+#if !defined(OPENOSC_LITE)
     else if (*preferences_.awgFile() && !data_.generator().arbitrarySamples()) {
         i18n::format<TextId::AwgRestoreFailed>(result, sizeof result, preferences_.awgFile());
         view_.notify(Tooltip::Critical, result, Board::milliseconds());
     }
+#endif
     else if (fontsNotice_) view_.notify(Tooltip::Critical, tr(TextId::MsgLanguageFontsMissing), Board::milliseconds());
     else if (const char *theme = ThemeNotice::text(themes_)) view_.notify(Tooltip::Critical, theme, Board::milliseconds());
     else if (themes_.error()) view_.notify(Tooltip::Critical, themes_.error(), Board::milliseconds());
@@ -179,7 +189,9 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         Board::service();
         const uint32_t now = Board::milliseconds();
         serviceUsbSupply(now);
+#if !defined(OPENOSC_LITE)
         serviceMcuTemperature(now);
+#endif
         data_.timeScopeCounter(view_.waveform().options().counter.timed != 0); // GitHub #173, any theme or menu change.
         data_.poll(now);
         serviceShutdown(now);
@@ -211,21 +223,27 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
 #if OPENOSC_BOARD == 703
         serviceInterleaveMatchUi(now);
 #endif
+#if !defined(OPENOSC_LITE)
         serviceBode(now);
+#endif
         pauseHiddenCapture(now, usb.enumerating(now));
         serviceImages(now);
+#if !defined(OPENOSC_LITE)
         serviceCaptures(now);
         serviceMeterLog(now);
         if (recorder_) serviceRecorder(now);
         serviceAwgFiles(now);
         serviceClone();
+#endif
 #if OPENOSC_PLUGINS
         if (!shots_.busy()) servicePlugins(now); // Before displayData(): a reading and its result show together.
 #endif
+#if !defined(OPENOSC_LITE)
         // Step the decoder before displayData() so a newly published ResultSet is handed to
         // DecodeTable/DecodeStrip with its matching revision before render() draws (avoids a
         // one-frame stale-revision flash where DecodeTable::draw() resets c.set to nullptr).
         if (!recorder_ && decoder_.settings().enabled && !shots_.busy()) serviceDecoder(now);
+#endif
         if (uiReady_ && !shots_.busy()) {
             const uint32_t start = DWT->CYCCNT;
             displayData(now);
@@ -267,12 +285,18 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         } else {
             if (InputService::take(input)) { onKeys(input.events,now); refreshSoftKeys(); } // Captions follow at once.
             if (data_.parallel() && (!uiReady_ || state_.mode != MeasurementMode::Oscilloscope)) {
+#if defined(OPENOSC_LITE)
+                data_.skipScopeDisplayFrame();
+#else
                 // A hidden trace has no display consumer, including in single-slot capture modes.
                 if (decoder_.settings().enabled && data_.frameHosts().demanding(now)) feedDecoder();
                 else data_.skipScopeDisplayFrame();
+#endif
             }
+#if !defined(OPENOSC_LITE)
             serviceDecoderCsv(now); // A file being saved: one bounded slice; nothing when none is.
             serviceThemes(now); // After the keys: a list just left gives the theme back before it is drawn.
+#endif
 #if OPENOSC_PLUGINS
             dropPlugins(); // Nor is a picture just left.
 #endif
@@ -339,6 +363,7 @@ OPENOSC_GD32_HOT_CODE("service") void ApplicationController::renderIdle(void *co
     self.data_.serviceBackground(now);
     self.prepareColumns();
 }
+#if !defined(OPENOSC_LITE)
 // One slice of the record being decoded (plan §5.2): the budget is checked after each 128-point
 // block, so a slice ends at most one block past it. DWT counts core cycles at any clock profile.
 void ApplicationController::serviceDecoder(uint32_t now) {
@@ -347,6 +372,7 @@ void ApplicationController::serviceDecoder(uint32_t now) {
     if (!decoder_.running()) return;
     decoder_.step({[]() -> uint32_t { return DWT->CYCCNT; }, SystemCoreClock / 1000000U * SliceUs, now});
 }
+#endif
 void ApplicationController::applyPreferences() {
     state_.mode = static_cast<MeasurementMode>(prefs_.mode);
     state_.scope.timebaseNs = prefs_.timebaseNs;
@@ -354,12 +380,16 @@ void ApplicationController::applyPreferences() {
     for (unsigned c = 0; c < 2; ++c) state_.scope.millivoltsPerDivision[c] = prefs_.millivolts[c];
     state_.meter.function = prefs_.meterFunction;
     data_.referenceOutput(prefs_.generatorReference);
+#if !defined(OPENOSC_LITE)
     configureDecoder();
+#endif
     applyUsbController(Board::milliseconds()); // Reload settings JSON: only a changed mode.
+#if !defined(OPENOSC_LITE)
     // Only the hold mode and its parameters: a cycle or snapshot never comes back by itself.
     if (data_.meter().holdCycle().settings() != prefs_.meter.hold) data_.configureMeterHold(prefs_.meter.hold);
     releaseKeptTrend(); // A view rebuild follows.
     data_.meter().trendSpan(prefs_.meter.trendSpan); // Unchanged: nothing re-bucketed.
+#endif
     idle_.configure(prefs_.idle,Board::milliseconds());
     battery_.trim(prefs_.batteryGainPermille, prefs_.batteryOffsetMv);
     view_.tooltips(prefs_.tooltipsHidden); // Boot and Reload settings JSON (GitHub #108).
@@ -380,7 +410,9 @@ void ApplicationController::applyPreferences() {
     dataRefresh_=true;
 }
 bool ApplicationController::selectLanguage(uint8_t language) {
+#if !defined(OPENOSC_LITE)
     releaseKeptTrend(); // A view rebuild follows.
+#endif
     if (!fonts::ExternalFonts::needs(language)) { // English: the cached glyphs go, the verified map stays.
         fonts::ExternalFonts::release();
         return i18n::select(language);
@@ -424,22 +456,26 @@ void ApplicationController::onKeys(const KeyEvents& events, uint32_t now) {
     // every screen, menu, dialog, Remote or headless; it saves settings and files and stops the
     // instruments, and says why when it cannot.
     if (events.longPress & Keypad::Relative) { powerOff(now); return; }
+#if !defined(OPENOSC_LITE)
     if (events.shortPress & KeyEvents::HoldMode) { openRecorder(now); return; }
     if (recorder_) {
         if (events.longPress & Keypad::HoldSave) startScreenshot(now);
         else recorderKeys(events, keys, now);
         return;
     }
+#endif
     if (panel_==Panel::Zero) { zeroKeys(keys,now); return; }
     if (panel_ == Panel::GainMatch) { gainMatchKeys(keys, now); return; }
 #if OPENOSC_BOARD == 703
     if (panel_ == Panel::InterleaveMatch) { interleaveMatchKeys(keys, now); return; }
 #endif
+#if !defined(OPENOSC_LITE)
     if (panel_ == Panel::Bode) { bodeKeys(events, keys, now); return; } // MODE leaves it (restored); Remote ends it in serviceBode.
     if (bodeRestoring()) { // Closing Bode can leave its generator ACK pending; the restore still owns Scope.
         if ((events.longPress & Keypad::HoldSave) && !remote_ && uiReady_) startScreenshot(now); // Only the image (#76).
         return;
     }
+#endif
     if (remote_ || !uiReady_) { // Locked: Remote, or no UI to operate (headless).
         if (events.longPress & Keypad::Menu) setRemote(false, tr(TextId::MsgUsbRemoteOff));
         return;
@@ -452,6 +488,7 @@ void ApplicationController::onKeys(const KeyEvents& events, uint32_t now) {
         } else imageKeys(keys,now);
         return;
     }
+#if !defined(OPENOSC_LITE)
     if (panel_ == Panel::Captures) { // As the screenshots' list: every key but the MENU and HOLD holds.
         if (events.longPress&Keypad::Menu) { leaveCaptures(now); openSettings(); }
         else if ((events.longPress&Keypad::HoldSave) && !(captures_ && captures_->clearing())) startScreenshot(now);
@@ -470,6 +507,7 @@ void ApplicationController::onKeys(const KeyEvents& events, uint32_t now) {
         const bool leave = ((events.shortPress | events.longPress) & Keypad::Mode) || (events.longPress & (Keypad::Menu | Keypad::HoldSave));
         if (!leave) { qcFilesKeys(events, keys, now); return; }
     }
+#endif
     if ((events.shortPress | events.longPress) & Keypad::Mode) {
         const auto target = events.shortPress & Keypad::Mode ? nextMode(state_.mode) : heldMode(state_.mode);
         if (selectMode(target, now) == ModeChange::Refused) view_.notify(Tooltip::Critical, tr(TextId::MsgCannotSwitchMeasurementHardware),now);
@@ -480,8 +518,10 @@ void ApplicationController::onKeys(const KeyEvents& events, uint32_t now) {
         openSettings();
     } else if (events.longPress & Keypad::HoldSave) {
         startScreenshot(now);
+#if !defined(OPENOSC_LITE)
     } else if (meterQcHold(events.longPress, now)) {
         // F1-F4 held on the DMM screen: QC check on or off for the mode in use.
+#endif
     } else if (scopeHoldKeys(events.longPress, now)) {
         // F1-F4 held on the Scope waveform screen; a hold never also gives its tap (KeyGestures).
     } else if (state_.settingsOpen) settingsKeys(keys, now);
@@ -524,7 +564,11 @@ bool ApplicationController::SettingsStore::saveTheme() {
     auto options = a_.view_.waveform().options();
     // HOLD inspection belongs to the retained record. Persist the view that RUN will restore.
     if (a_.heldViewActive_) options.restoreHeldView(a_.heldView_);
+#if defined(OPENOSC_LITE)
+    const bool saved = a_.themes_.savePlot(options, {});
+#else
     const bool saved = a_.themes_.savePlot(options, a_.view_.waveform().filters());
+#endif
     // After a restore, start using saved plot options once an edit was written.
     if (saved && a_.prefs_.theme == Preferences::ThemeMode::BuiltinDefaults)
         a_.prefs_.theme = Preferences::ThemeMode::Builtin;
@@ -588,7 +632,11 @@ void ApplicationController::showSettings() {
         return;
     }
     char saved[96];
+#if defined(OPENOSC_LITE)
+    i18n::format<TextId::SettingsSavedTo>(saved, sizeof saved, PreferencesFile::Path);
+#else
     i18n::format<TextId::SettingsSavedTo>(saved, sizeof saved, storage::Layout::SettingsFile);
+#endif
     saveShownPending_ = saves_.settingsPending();
     const char* status = preferences_.error() ? preferences_.error() : !saves_.settingsPending() ? saved
                        : saveProblem_ ? saveProblem_ : tr(TextId::MsgSavedAtPowerOff);

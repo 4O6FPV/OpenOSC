@@ -145,6 +145,14 @@ bool Engine::scopeCommand(const Command &c) {
     } else if (match("ACQuire:SRATe")) {
         if (!c.query) error(-108);
         else { const auto *m = backend_.configuration(); if (m) number(m->samplesPerSecond.value()); else error(-230, true); }
+#if defined(OPENOSC_LITE)
+    } else if (match("TRIGger:MODE")) { // The trigger type (GitHub #133, #82): EDGE, PULSe width, RUNT, SLOPe.
+        static constexpr const char *Words[] = {"EDGE", "PULSe", "RUNT", "SLOPe"}, *Replies[] = {"EDGE", "PULS", "RUNT", "SLOP"};
+        static_assert(std::size(Words) == unsigned(scope::TriggerType::Video), "every type before Video");
+        if (c.query) reply("%s", Replies[unsigned(request.trigger.type)]);
+        else { unsigned t = 0; while (t < std::size(Words) && !Header::word(c.argument, Words[t])) ++t;
+            if (t == std::size(Words)) error(-224); else { request.trigger.type = scope::TriggerType(t); apply(request); } }
+#else
     } else if (match("TRIGger:MODE")) { // The trigger type (GitHub #133, #82): EDGE, PULSe width, RUNT, SLOPe, VIDeo.
         static constexpr const char *Words[] = {"EDGE", "PULSe", "RUNT", "SLOPe", "VIDeo"}, *Replies[] = {"EDGE", "PULS", "RUNT", "SLOP", "VID"};
         if (c.query) reply("%s", Replies[unsigned(request.trigger.type)]);
@@ -169,6 +177,7 @@ bool Engine::scopeCommand(const Command &c) {
             const unsigned lines = scope::TriggerSettings::videoLines(request.trigger.videoStandard);
             if (!(value >= 1 && value <= lines) || value != std::floor(value)) error(-222);
             else { request.trigger.videoLine = uint16_t(value); apply(request); } } }
+#endif
     } else if (match("TRIGger:POLarity")) { // The qualified trigger's polarity: the edge slope's field.
         if (c.query) reply("%s", request.trigger.edge == scope::Edge::Rising ? "POS" : "NEG");
         else { if (Header::word(c.argument, "POSitive")) request.trigger.edge = scope::Edge::Rising;

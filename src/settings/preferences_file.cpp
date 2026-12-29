@@ -33,9 +33,17 @@ bool PreferencesFile::load(bool keepAwg) {
     }
     // settings.json's previous, then SETCOPY and its previous, then the builds 9-12 copy and its previous.
     // A missing or invalid primary is repaired by the save below (with SETCOPY): the one start-up write.
+#if defined(OPENOSC_LITE)
+    const char *const files[] = {Path, Copy};
+#else
     const char *const files[] = {Path, storage::Layout::SettingsCopy, storage::Layout::SettingsCopyOld};
+#endif
     char previous[JsonFiles::PathBytes];
+#if defined(OPENOSC_LITE)
+    for (unsigned i = 1; i < 4; ++i) {
+#else
     for (unsigned i = 1; i < 6; ++i) {
+#endif
         const char *const path = !(i & 1) ? files[i / 2] : JsonFiles::previousPath(files[i / 2], previous, sizeof previous) ? previous : nullptr;
         if (!path) continue;
         if (readValid(path, candidate, storageError, file)) { values_ = candidate; restored_ = true; break; }
@@ -68,10 +76,18 @@ void PreferencesFile::backup() {
     const auto hash = [&](size_t n) { uint64_t h = 1469598103934665603ULL; for (size_t i = 0; i < n; ++i) h = (h ^ uint8_t(json.data()[i])) * 1099511628211ULL; return h; };
     const uint64_t wanted = hash(bytes);
     size_t stored = 0; // The same encoding byte for byte (padding makes a struct compare unreliable).
+#if defined(OPENOSC_LITE)
+    const auto read = JsonFiles::read(Copy, json.data(), JsonWorkspace::Text::capacity(), stored);
+#else
     const auto read = JsonFiles::read(storage::Layout::SettingsCopy, json.data(), JsonWorkspace::Text::capacity(), stored);
+#endif
     if (read == JsonFiles::ReadResult::StorageError) return;
     if (read == JsonFiles::ReadResult::Complete && stored == bytes && hash(stored) == wanted) return;
     if (storage::ensureDirectory(storage::Layout::SettingsCopyDirectory) != FR_OK) return;
+#if defined(OPENOSC_LITE)
+    if (PreferencesJson::encodeFile(values_, json.data(), PreferencesJson::MaxBytes + 1, awgFile()) == bytes) JsonFiles::write(Copy, json.data(), bytes);
+#else
     if (PreferencesJson::encodeFile(values_, json.data(), PreferencesJson::MaxBytes + 1, awgFile()) == bytes) JsonFiles::write(storage::Layout::SettingsCopy, json.data(), bytes);
+#endif
 }
 }

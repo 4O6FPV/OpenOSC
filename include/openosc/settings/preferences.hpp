@@ -21,12 +21,20 @@ struct Preferences {
     uint64_t timebaseNs = 1000000;
     uint32_t millivolts[2] = {500, 500}, meterFunction = 0;
     enum class ThemeMode : uint8_t { Custom, BuiltinDefaults, Builtin }; // One byte: the three after it make room for utcOffsetQuarters.
+#if defined(OPENOSC_LITE)
+    ThemeMode theme = ThemeMode::Builtin; // Never Custom: LITE reads no theme file, only its saved plot settings.
+#else
     ThemeMode theme = ThemeMode::Custom;
+#endif
     // Settings > Wireless Module > Time zone: the fixed offset from UTC in quarter hours (companion::TimeZone);
     // 0 (UTC, older files) leaves the module's time as it is. Applied to the time shown and to new file
     // timestamps. Saved as utc_offset_minutes.
     int8_t utcOffsetQuarters = 0;
+#if defined(OPENOSC_LITE)
+    static constexpr bool useBuiltinTheme() { return true; }
+#else
     bool useBuiltinTheme() const { return theme != ThemeMode::Custom; }
+#endif
     uint8_t showFps = 1; // 0 off, 1 FPS, 2 sample rate (scope).
     // Settings > Display > Tooltips (GitHub #108): the kinds hidden, a bit each (Tooltips); 0 (older
     // files) shows all. In showFps's word: the layout keeps its size.
@@ -115,10 +123,22 @@ struct Preferences {
         scope::SamplePlan sampling;
         return brightness >= 10 && brightness <= 100 && mode < InstrumentModeCount && timebaseNs >= 10 &&
                timebaseNs <= 20000000000ULL && scope::VoltageRanges::contains(millivolts[0]) &&
+#if defined(OPENOSC_LITE)
+               scope::VoltageRanges::contains(millivolts[1]) && MeterPreferences::functionOffered(meterFunction) &&
+#else
                scope::VoltageRanges::contains(millivolts[1]) && meterFunction < MeterFunctionCount &&
+#endif
+#if defined(OPENOSC_LITE)
+               theme <= ThemeMode::Builtin && showFps <= 2 && Tooltips::valid(tooltipsHidden) && batteryDisplay < 3 && batteryColorValid(batteryColor) && power::BatteryGauge::trimValid(batteryGainPermille, batteryOffsetMv) && panReverse < 2 && clockIndicator <= 1 && swapChannels <= 1 && companion::TimeZone::known(utcOffsetQuarters) && unsigned(menuContrast) < MenuContrastCount && language < i18n::LanguageCount && holdTime < 3 && usbController < UsbControllerCount &&
+#else
                theme <= ThemeMode::Builtin && showFps <= 2 && Tooltips::valid(tooltipsHidden) && batteryDisplay < 3 && batteryColorValid(batteryColor) && power::BatteryGauge::trimValid(batteryGainPermille, batteryOffsetMv) && panReverse < 2 && clockIndicator <= 1 && swapChannels <= 1 && companion::TimeZone::known(utcOffsetQuarters) && unsigned(menuContrast) < MenuContrastCount && language < i18n::LanguageCount && holdTime < 3 && usbController < UsbControllerCount && bode.valid() &&
+#endif
                validProgram() && generator::DacScale::valid(generatorFullScaleMillivolts) &&
+#if defined(OPENOSC_LITE)
+               generatorShape < generator::ShapeCount &&
+#else
                generatorShape < generator::ShapeCount && generator::ArbitraryLimits::rate(generatorArbitraryRate) &&
+#endif
                generatorMillihertz >= generator::Capabilities::MinimumMillihertz &&
                generatorMillihertz <= generator::Capabilities::maximumMillihertz(generator::Shape(generatorShape),generator::Level(generatorLevel)) &&
                generatorDutyPermille >= generator::Capabilities::MinimumDutyPermille &&

@@ -25,8 +25,15 @@ public:
     const char* error() const { return error_ == TextId::Count ? nullptr : tr(error_); }
     bool repaired() const { return repaired_; } // An invalid JSON was archived.
     bool restored() const { return restored_; } // The values came from a previous or backup copy.
+#if defined(OPENOSC_LITE)
+    // LITE has its own file and copy: installing either firmware leaves the other one's settings as they
+    // were. The temporary, previous and archived names follow from these (JsonFiles).
+    static constexpr const char *Path = "/openosc/SETTINGS/settings-lite.json", *Copy = "/openosc/SETCOPY/settings-lite.json";
+#endif
 private:
+#if !defined(OPENOSC_LITE)
     static constexpr const char* Path = storage::Layout::SettingsFile;
+#endif
     bool readValid(const char* path, Preferences& output, bool& storageError, generator::AwgFilename *file = nullptr) const;
     void backup();
     Filesystem& fs_;

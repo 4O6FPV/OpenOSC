@@ -8,9 +8,13 @@
 namespace openosc {
 class WaveformWidget {
 public:
+#if defined(OPENOSC_LITE)
+    explicit WaveformWidget(plot::Storage &storage = plot::applicationStorage()) : model_(storage) {}
+#else
     explicit WaveformWidget(plot::Storage &storage = plot::applicationStorage(),
                             scope::SpectrumStorage &spectrum = plot::applicationSpectrum())
         : model_(storage, spectrum) {}
+#endif
     WaveformWidget(const WaveformWidget &) = delete;
     WaveformWidget &operator=(const WaveformWidget &) = delete;
     lv_obj_t *create(lv_obj_t *parent);
@@ -25,16 +29,20 @@ public:
     void setFrame(const scope::FrameView &frame);
     bool configure(const plot::Options &options);
     const plot::Options &options() const { return model_.options(); }
+#if !defined(OPENOSC_LITE)
     // Channel > Filter (Theme::filters): repaints, a held record re-projected, when they change.
     void filters(const plot::ChannelFilters &filters);
     const plot::ChannelFilters &filters() const { return model_.filters(); }
+#endif
     const plot::Model &model() const { return model_; }
     bool needsFrame() const { return model_.needsFrame(); }
     void clear();
     void held(bool value);
     void prepareSingle() { model_.prepareSingle(); }
     void trigger(scope::Channel channel, double codes);
+#if !defined(OPENOSC_LITE)
     bool followSensitivity(const scope::FrameMetadata &next); // plot::Model's, repainted.
+#endif
     bool previewWindow(); // Before previewPositions, once no record can redraw a changed view (plot::Model).
     bool previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger = nullptr); // True when something moved.
     bool cursorLines(const plot::CursorOptions &cursors);
@@ -58,10 +66,14 @@ public:
     void counter(const char *text, uint32_t color);
     const char *note() const { return note_ && !lv_obj_is_hidden(note_) ? lv_label_get_text(note_) : ""; } // On show.
     void service(uint32_t now);
+#if !defined(OPENOSC_LITE)
     bool captureReference(unsigned channel);
     void clearReference();
+#endif
     void clearHistory();
+#if !defined(OPENOSC_LITE)
     uint8_t *lendHistory(bool enable) { return model_.lendHistory(enable); }
+#endif
     void inlineScales(bool enabled) { inlineScales_ = enabled; }
     void bottomInset(uint8_t height);
     // The plot inside the object (PlotFrame margins), in screen coordinates.
@@ -79,8 +91,10 @@ private:
     void placeLabels();
     void sizeNote();
     void triggerMark(plot::TriggerMark mark); // Repaints the right margin when it changes.
+#if !defined(OPENOSC_LITE)
     // A waterfall's new rows and its sweep marker alone (GitHub #571); false: repaint everything.
     bool invalidateRows(const plot::WaterfallHistory::Change &change);
+#endif
     lv_obj_t *object_ = nullptr, *note_ = nullptr, *counter_ = nullptr;
     plot::Model model_;
     plot::Palette palette_;

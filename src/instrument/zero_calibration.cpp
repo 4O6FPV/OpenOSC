@@ -37,7 +37,11 @@ bool DataAccess::factoryGain() {
     return true;
 }
 DataStatus DataAccess::gainMatchReady() const {
+#if defined(OPENOSC_LITE)
+    if (zeroBusy() || zeroBlocked_ || internalCapture() || scopeHeld_ || holdPending_ || !active_ || stopping_ ||
+#else
     if (zeroBusy() || zeroBlocked_ || internalCapture() || recorder_.busy() || scopeHeld_ || holdPending_ || !active_ || stopping_ ||
+#endif
         !scopeEnabled() || interleaveMeasure_.active()) return DataStatus::Busy;
     if (!calibration_.valid() || !configuration_.channels[0].calibrated || !configuration_.channels[1].calibrated) return DataStatus::Uncalibrated;
     if (!gainFile_.loaded()) return DataStatus::IoError;

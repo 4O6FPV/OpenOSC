@@ -11,7 +11,11 @@ void DataAccess::interleaveMatchCalibrating(bool on) {
     matchClockChanges_ = ClockControl::changes();
 }
 DataStatus DataAccess::interleaveMatchReady() const {
+#if defined(OPENOSC_LITE)
+    if (interleaveMeasure_.active() || zeroBusy() || zeroBlocked_ || internalCapture() ||
+#else
     if (interleaveMeasure_.active() || zeroBusy() || zeroBlocked_ || internalCapture() || recorder_.busy() ||
+#endif
         scopeHeld_ || holdPending_ || !active_ || stopping_ || !scopeEnabled() ||
         generator_.enabled()) return DataStatus::Busy;
     if (matchTimerHz_ && ClockControl::changes() != matchClockChanges_) return DataStatus::InvalidArgument; // Stale clock.

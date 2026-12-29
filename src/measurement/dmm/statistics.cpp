@@ -1,5 +1,7 @@
 #include "openosc/measurement/dmm/session.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/measurement/dmm/charge.hpp"
+#endif
 #include "openosc/measurement/dmm/function.hpp"
 #include "openosc/data/decimal.hpp"
 #include <algorithm>
@@ -45,6 +47,7 @@ StatisticsView StatisticsView::of(const Statistics &s, Quantity shown, double of
     view.minimumExponent = s.minimumExponent(); view.maximumExponent = s.maximumExponent(); view.averageExponent = s.averageExponent();
     return view;
 }
+#if !defined(OPENOSC_LITE)
 bool ChargeCounter::counts(Function function) { return function == Function::CurrentDc || function == Function::MilliampsDc; }
 void ChargeCounter::reset() {
     coulombs_ = amps_ = 0; atUs_ = 0;
@@ -79,4 +82,5 @@ void ChargeCounter::format(double ampereHours, char *output, size_t capacity) {
                       ? std::snprintf(output, capacity, "%s %s", number, milli ? "mAh" : "Ah") : -1;
     if (n < 0 || size_t(n) >= capacity) std::snprintf(output, capacity, "--");
 }
+#endif
 } // namespace openosc::dmm

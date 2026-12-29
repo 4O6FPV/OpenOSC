@@ -1,20 +1,28 @@
 #pragma once
+#if !defined(OPENOSC_LITE)
 #include "openosc/acquisition/spectrum_thd.hpp"
+#endif
 #include <array>
 #include "openosc/ui/scope/adaptive_choice.hpp"
 #include "openosc/ui/scope/viewport.hpp"
 #include "openosc/ui/scope/column_map.hpp"
 #include "openosc/ui/scope/row_map.hpp"
 #include "openosc/ui/scope/persistence.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/ui/scope/waterfall.hpp"
 #include "openosc/ui/scope/eye.hpp"
+#endif
 #include "openosc/acquisition/analysis.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/ui/scope/channel_filter.hpp"
+#endif
 
 namespace openosc::plot {
 class Source;
 class ColumnCache;
+#if !defined(OPENOSC_LITE)
 class Phosphor;
+#endif
 // The screen's compact view of a time projection, for the fast readouts. Extrema are exact over
 // every record point the window covers; the series holds one record sample per display column
 // (its first point), or every point when the window shows fewer points than columns.
@@ -35,7 +43,11 @@ struct ScreenSeries {
     bool valid[2]{};
 };
 struct Storage {
+#if defined(OPENOSC_LITE)
+    Trace traces[3], peaks[2];
+#else
     Trace traces[3], reference, peaks[2], fft;
+#endif
     ScreenSeries screen;
     Point xy[MaximumXYPoints];
     int32_t averages[3][MaximumWidth];
@@ -60,7 +72,11 @@ struct Statistics {
 };
 class Model {
 public:
+#if defined(OPENOSC_LITE)
+    explicit Model(Storage &storage) : storage_(storage) {}
+#else
     Model(Storage &storage, scope::SpectrumStorage &spectrum) : storage_(storage), spectrum_(spectrum) {}
+#endif
     void reset();
     bool configure(const Options &options);
     // `cache`: columns reduced ahead for this frame (ColumnCache), or none.
@@ -74,10 +90,12 @@ public:
     // settings on a plot of this size. Its first record then puts them in the same place. A null next
     // record, or one that shows no trigger, removes them. True when something changed.
     bool previewTrigger(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger, unsigned width, unsigned height);
+#if !defined(OPENOSC_LITE)
     // GitHub #780: the record on show takes the clamp sensitivity of the next capture, also once its samples
     // are gone. The traces, the FFT (dBFS) and their history keep their places, only MATH is computed
     // again. True when it changed: every reading in amperes is another.
     bool followSensitivity(const scope::FrameMetadata &next);
+#endif
     int positionOffset(unsigned channel) const { return positionOffsets_[channel]; }
     // Issue #725: a new time/div, pan or zoom whose record's samples are gone (a one-slot capture waiting
     // for its trigger, or Auto before its next record). The window moves at once and the drawn columns
@@ -113,6 +131,7 @@ public:
     unsigned mathScaleStep() const { return mathScaleStep_; }
     const char *mathUnit() const { return mathUnit_; }
     MathIssue mathIssue() const { return mathIssue_; }
+#if !defined(OPENOSC_LITE)
     // Channel > Filter (ChannelFilters, Source::prepareFilters): a change re-projects the record and clears
     // the trails. filterState: what the projection on show did with a channel's filter (Off for a hidden
     // channel, before the first projection with it, and in the views that draw no filtered trace).
@@ -127,12 +146,15 @@ public:
     MathIssue filterIssue(unsigned channel) const { return channel < 2 ? filterIssues_[channel] : MathIssue::None; }
     bool captureReference(unsigned channel);
     void clearReference() { reference_ = false; }
+#endif
     void clearHistory();
+#if !defined(OPENOSC_LITE)
     // The foreground image replaces the history. Reproject even a held trace when it returns.
     uint8_t *lendHistory(bool enable) {
         dirty_ = true;
         return storage_.persistence.lend(enable);
     }
+#endif
     void clear();
     CursorReadout cursors() const;
     const Options &options() const { return options_; }
@@ -148,17 +170,26 @@ public:
     const Statistics &statistics() const { return statistics_; }
     bool needsFrame() const { return dirty_; }
     bool hasFrame() const { return valid_; }
+#if !defined(OPENOSC_LITE)
     bool hasReference() const { return reference_; }
     int referenceOffset() const { return referenceOffset_; }
+#endif
     unsigned xyCount() const { return xyCount_; }
+#if !defined(OPENOSC_LITE)
     // The next projection needs the samples themselves when grading is active.
     unsigned phosphorMask() const;
+#endif
     bool agePersistence(uint32_t now);
+#if defined(OPENOSC_LITE)
+    void hold(bool held) { held_ = held; }
+    void prepareSingle() { resetAdaptive(); } // A new Single has its own adaptive decision.
+#else
     // HOLD (GitHub #85): no record steps or ages a density plane, and the time held ages nothing after.
     void hold(bool held, uint32_t now);
     // A new Single has its own adaptive decision and Phosphor exposure.
     // Colors and Mono still count this acquisition in their history.
     void prepareSingle();
+#endif
     // Whether the record has a trigger position to mark: its trigger, or (untriggered: Auto's newest
     // points, an edge Noise reject refused, a forced record) its configured pretrigger point (#65).
     // Before the first record, previewTrigger places it.
@@ -171,6 +202,7 @@ public:
     }
     scope::Channel triggerChannel() const { return triggerChannel_; }
     double triggerLevel() const { return triggerLevel_; } // In the shown record's codes (trigger()).
+#if !defined(OPENOSC_LITE)
     const scope::SpectrumResult &spectrum() const { return spectrum_.result; }
     // The shown FFT magnitudes in codes, bins 0 .. spectrum().bins - 1 at spectrum().binHz each: the
     // power mean of spectrum().averaged frames (GitHub #335).
@@ -200,6 +232,7 @@ public:
     // as the waterfall does; Model keeps no state of its own for it.
     EyeHistory eye() const { return {storage_.persistence.bytes(), storage_.persistence.byteCount()}; }
     EyeResult eyeResult() const { return options_.mode == Mode::Eye ? eye().result() : EyeResult{}; }
+#endif
 
 private:
     bool showsTrigger(const scope::FrameMetadata &metadata) const; // In this record, with the options in force.
@@ -208,9 +241,13 @@ private:
         return int64_t(metadata_.triggerIndex) * 65536 - viewport_.phaseQ16;
     }
     void prepareMath(Source &source, const scope::FrameMetadata &metadata);
+#if defined(OPENOSC_LITE)
+    bool projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache);
+#else
     bool projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache,
                      Phosphor *light = nullptr);
     bool projectPhosphor(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache);
+#endif
     // Reduction::Adaptive: each trace's columns become their averages unless they hold a whole
     // swing or a narrow excursion (excursion: the largest high - low - |last - first| of a column).
     void resetAdaptive() { for (auto &choice : adaptive_) choice.reset(); }
@@ -218,13 +255,17 @@ private:
     // bands: the robust estimate of each channel, from the columns when aggregated; completed here.
     void screenSeries(const scope::FrameView &frame, Source &source, scope::BandEstimate (&bands)[2]);
     bool projectXY(const scope::FrameView &frame);
+#if !defined(OPENOSC_LITE)
     // Folds a new record (or the shown one into an empty eye) into the eye diagram.
     bool projectEye(const scope::FrameView &frame, bool fresh, uint32_t now);
     // continuing: a new frame in the shown spectrum's context, which joins its mean (FFT averages).
     bool projectSpectrum(const scope::FrameView &frame, bool recalculate, bool continuing);
+#endif
     void accumulate(uint32_t now);
     Storage &storage_;
+#if !defined(OPENOSC_LITE)
     scope::SpectrumStorage &spectrum_;
+#endif
     Options options_;
     Viewport viewport_;
     Axis axes_[3];
@@ -232,14 +273,19 @@ private:
     Statistics statistics_;
     unsigned xyCount_ = 0;
     int16_t positionOffsets_[2]{};
+#if !defined(OPENOSC_LITE)
     int16_t referenceOffset_ = 0;
+#endif
     uint8_t mathScaleStep_ = 0;
     MathIssue mathIssue_ = MathIssue::None;
+#if !defined(OPENOSC_LITE)
     ChannelFilters filters_;
     MathIssue filterIssues_[2]{};
     bool filtered_[2]{};
+#endif
     const char *mathUnit_ = "V";
     uint8_t projectedDivisions_ = PlotFrame::DefaultVerticalDivisions;
+#if !defined(OPENOSC_LITE)
     bool spectrumDirty_ = true;
     bool spectrumRestart_ = true; // The FFT mean starts again with the next transform (GitHub #335).
     uint32_t spectrumRevision_ = 0;
@@ -247,6 +293,7 @@ private:
     mutable bool thdWithNoise_ = false;
     mutable scope::SpectrumThd spectrumThd_;
     double firstBin_=0,binSpan_=0;
+#endif
     double mathPerDivision_ = 0, mathAtUnity_ = 0;
     scope::Channel triggerChannel_ = scope::Channel::Ch1;
     int16_t triggerX_ = 0; // In the padding before triggerLevel_: Model keeps its size (the stack budget).
@@ -256,13 +303,21 @@ private:
     bool triggerFocus_ = false;
     int16_t projectedTriggerX_ = 0; // Keep the real marker for HOLD and column hysteresis (#526).
     unsigned frontChannel_ = 0; // As the controller's first selection.
+#if defined(OPENOSC_LITE)
+    bool valid_ = false, dirty_ = true, held_ = false;
+#else
     bool valid_ = false, dirty_ = true, reference_ = false, held_ = false;
     uint32_t heldAt_ = 0;
+#endif
     AdaptiveChoice adaptive_[2]; // Reduction::Adaptive, per input channel (GitHub #215).
+#if !defined(OPENOSC_LITE)
     scope::TriggerEdge densityEdge_; // The last live triggered record's: a new definition clears the density.
     struct EyeRoll { uint64_t start = 0, end = 0; } eyeRoll_; // The Roll points the eye folded last (projectEye).
+#endif
 };
 Storage &applicationStorage();
+#if !defined(OPENOSC_LITE)
 scope::SpectrumStorage &applicationSpectrum();
+#endif
 ColumnCache &applicationColumns();
 } // namespace openosc::plot

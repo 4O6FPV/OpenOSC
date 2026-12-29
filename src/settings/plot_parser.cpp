@@ -1,6 +1,8 @@
 #include "openosc/settings/plot_json.hpp"
+#if !defined(OPENOSC_LITE)
 #include "openosc/settings/color_value.hpp"
 #include "openosc/acquisition/spectrum_level.hpp"
+#endif
 #include <cstring>
 #include <limits>
 
@@ -57,18 +59,26 @@ bool legacyTriggerPosition(JsonObjectConst object) {
 } // namespace
 bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     auto o = output;
+#if !defined(OPENOSC_LITE)
     o.spectrum.fullRate = false; // An older plot without fft.full_rate uses whole-record decimation.
     o.spectrum.averages = 1;     // GitHub #335: written only when on; a plot without it has FFT averages Off.
     o.spectrum.thd = false;
     o.spectrum.distortion = 0;
+#endif
     o.showGeneratorDetails = true; // Older plots and the default omit this field.
     o.delayLabel = plot::DelayLabel::Auto;
     o.triggerLinesOnFocus = false; // Older themes always draw the trigger lines.
     o.squareGrid = false;        // GitHub #223: written only when on; a plot without it has the 10 x 8 grid.
     o.counter.decimals = plot::CounterOptions::AutoDecimals; // GitHub #229: written only when not Auto.
+#if !defined(OPENOSC_LITE)
     for (auto &c : o.channels) c.densityDuration = 0; // Older plots use Auto.
+#endif
+#if defined(OPENOSC_LITE)
+    static constexpr const char *modes[] = {"yt", "xy"}, *styles[] = {"vectors", "points", "envelope"};
+#else
     static constexpr const char *modes[] = {"yt", "xy", "fft", "yt_fft", "waterfall", "eye"}, *styles[] = {"vectors", "points", "envelope"};
     static_assert(sizeof modes / sizeof *modes == unsigned(plot::Mode::Eye) + 1, "Every view has its name");
+#endif
     static constexpr const char *grids[] = {"full", "major", "axes", "none"};
     static constexpr const char *reductions[]={"peak","mean","auto"}, *interpolations[]={"linear","sinc","spline"};
     if (!choice(object, "mode", o.mode, modes) || !choice(object, "style", o.style, styles) ||
@@ -79,7 +89,11 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
         !integer(object, "persistence_ms", o.persistenceMs) || !integer(object, "averaging", o.averaging) ||
         !flag(object, "lock_trigger", o.lockTrigger) || !flag(object, "show_trigger", o.showTrigger) ||
         !flag(object, "trigger_lines_on_focus", o.triggerLinesOnFocus) ||
+#if defined(OPENOSC_LITE)
+        !flag(object, "show_zero", o.showZero) ||
+#else
         !flag(object, "show_zero", o.showZero) || !flag(object, "glow", o.glow) ||
+#endif
         !flag(object, "peak_hold", o.peakHold) || !flag(object, "show_scale", o.showScale) ||
         !integer(object, "grid_brightness", o.gridBrightness) || // GitHub #86: absent in older themes (100).
         !flag(object, "show_generator_details", o.showGeneratorDetails) ||
@@ -94,6 +108,7 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
             !integer(input, "scale_step", o.mathView.scaleStep))
             return false;
     }
+#if !defined(OPENOSC_LITE)
     o.mathInput = 0; o.mathFilter = plot::MathFilter::DefaultPacked; // Absent before advanced MATH.
     if (object.containsKey("math_filter")) {
         if (!object["math_filter"].is<JsonObjectConst>()) return false;
@@ -148,6 +163,7 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
         if (!e.valid()) return false;
     }
     o.eye(e);
+#endif
     if (object.containsKey("counter")) {
         if (!object["counter"].is<JsonObjectConst>()) return false;
         const auto input=object["counter"].as<JsonObjectConst>();
@@ -169,6 +185,7 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
                 !integer(input, "opacity", c.opacity) || !flag(input, "visible", c.visible) ||
                 !flag(input, "invert", c.invert) || !integer(input, "trace_brightness", c.brightness))
                 return false;
+#if !defined(OPENOSC_LITE)
             // GitHub #85: absent in older themes (Off, the channel's colour).
             if (!choice(input, "grade", c.grade, Grades)) return false;
             uint16_t densityMs = 0;
@@ -180,6 +197,7 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
                 if (swatch == ColorValue::Inherit) return false;
                 c.gradeColor = swatch;
             }
+#endif
         }
     }
     o.cursors.paired = false; // Older themes cycle through individual lines.
@@ -198,6 +216,7 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     output = o;
     return true;
 }
+#if !defined(OPENOSC_LITE)
 // Channel > Filter (PlotJson::encodeFilters). A channel left out keeps no filter.
 bool PlotJson::parseFilters(JsonVariantConst value, plot::ChannelFilters &output) {
     if (!value.is<JsonObjectConst>()) return false;
@@ -221,4 +240,5 @@ bool PlotJson::parseFilters(JsonVariantConst value, plot::ChannelFilters &output
     output = filters;
     return true;
 }
+#endif
 } // namespace openosc
