@@ -49,6 +49,7 @@ public:
     // The colours of `theme` on the existing objects (a Scope appearance); the next update() repaints.
     void palette(const Theme &theme);
     void update(const plot::Model &model, const plot::ChannelView &view = {}); // view: the FFT bracket's colour slot.
+    void wholeRecord(const scope::FrameMetadata &metadata);
     static void captionText(const OverviewGeometry &geometry, char *output, size_t capacity);
     void visible(bool value) { if (root_) lv_obj_set_hidden(root_, !value); }
     const OverviewGeometry &geometry() const { return shown_; }

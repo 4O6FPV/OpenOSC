@@ -1,4 +1,7 @@
 #include "openosc/application/controller.hpp"
+#if OPENOSC_PLUGINS
+#include "openosc/application/plugin_capture.hpp"
+#endif
 #include "openosc/platform/clocks.hpp"
 #include "openosc/platform/power.hpp"
 #include "openosc/platform/usb_trace.hpp"
@@ -75,22 +78,31 @@ public:
 private:
     InstrumentUsb *usb_;
 };
+bool runs(const RunModeSwitch::Result &result, uint32_t mode) {
+    return result.active == mode && (result.settled() || result.outcome == RunModeSwitch::Outcome::ResumeFailed);
+}
 } // namespace
 RunModeSwitch::Result ApplicationController::changeRunMode(uint32_t mode, uint32_t now) {
+    const auto result = switchRunMode(mode, now);
+    if (!runs(result, mode)) return result;
+#if OPENOSC_PLUGINS
+    if (pluginCapture_) pluginCapture_->clock.release(); // Chosen: it stays after the plugin.
+#endif
+    if (prefs_.scope.runMode != mode) {
+        prefs_.scope.runMode = mode; // Saved to settings.json at power-off, no restart.
+        changed(now);
+    }
+    return result;
+}
+RunModeSwitch::Result ApplicationController::switchRunMode(uint32_t mode, uint32_t now) {
     // Operations that time themselves or hold a file across polls finish first.
     if (autoBusy() || shots_.busy() || imageReader_.busy() || recoveryPending_ || shutdown_ != Shutdown::None)
         return {RunModeSwitch::Outcome::Refused, ClockControl::activeMode()};
     ClockSteps steps(data_, readouts_, guard_, guardConfirmation_);
     UsbLink link(usb_);
     const auto result = RunModeSwitch::change(steps, mode, link);
-    const bool runs = result.outcome == RunModeSwitch::Outcome::Applied || result.outcome == RunModeSwitch::Outcome::Unchanged ||
-                      result.outcome == RunModeSwitch::Outcome::ResumeFailed;
-    if (runs && result.active == mode && prefs_.scope.runMode != mode) {
-        prefs_.scope.runMode = mode; // Saved to settings.json at power-off, no restart.
-        changed(now);
-    }
     // Armed and now running: confirmed after its stable time, like a boot on it.
-    if (result.active == GuardedRunMode && result.outcome != RunModeSwitch::Outcome::Unchanged && runs) guardConfirmation_.armed(now);
+    if (mode == GuardedRunMode && result.outcome != RunModeSwitch::Outcome::Unchanged && runs(result, mode)) guardConfirmation_.armed(now);
     readouts_.reset(data_); // Measurement caches and their timings start again.
     dataRefresh_ = true;
     return result;

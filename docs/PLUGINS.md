@@ -9,7 +9,8 @@ A plugin is one `.OPL` file with a small program that OpenOSC runs in a sandbox.
 
 > [!WARNING]
 > OpenOSC is in active development. Checks included computer tests and synthetic inputs on a ZT703S
-> (STM32) and a ZT706S (GD32H737). The ZT706S also ran the `tubes` example from SPI Flash in DMM mode.
+> (STM32) and a ZT706S (GD32H737). Both ran the `raster` example from SPI Flash with live Scope
+> captures. The ZT706S also ran the `tubes` example in DMM mode.
 > Verify readings and custom digits with a known input.
 
 Starting with [v0.24.7](https://github.com/bve/OpenOSC/releases/tag/v0.24.7), the ZT703S and ZT706S
@@ -20,10 +21,15 @@ supports plugins only on STM32 and only with API 0.1.
 Starting with [v0.24.8](https://github.com/bve/OpenOSC/releases/tag/v0.24.8), experimental ABI 0.3
 adds [extensions](PLUGIN_EXTENSIONS.md). Use the SDK from the same tag as the firmware.
 Existing 0.1 and 0.2 plugins still run.
+
+Development builds also support [foreground Scope streams](PLUGIN_STREAMS.md) with ABI 0.4.
+This profile adds a 300 × 160 picture, native filtering and a temporary capture preset.
+Use the matching firmware and SDK. Firmware through v0.24.8 cannot load 0.4 packages.
 The repository provides examples as source code. Firmware images contain no plugin packages.
 
 * [Use a plugin](#use-a-plugin)
 * [Build an extension](PLUGIN_EXTENSIONS.md)
+* [Write a Scope stream](PLUGIN_STREAMS.md)
 * [Write a plugin](#write-a-plugin)
 * [Reference](#reference)
 
@@ -50,11 +56,11 @@ and close the browser.
 | Allow actions | Review the requested actions. Confirm to allow them until you leave the picture. |
 | Capture | Video plugins offer the current settings or a temporary capture preset. |
 | The plugin's settings | Up to 12 on a block plugin. Press **MENU** to edit. Left and Right change a value by one step, Up and Down by a larger one. **F4** restores the old value. |
-| Name, Input | The plugin's name, revision and source. Choose CH1 or CH2 for Scope input in ABI 0.2 and 0.3. |
+| Name, Input | The plugin's name, revision and source. Choose CH1 or CH2 for Scope input in ABI 0.2 through 0.4. |
 | Large digits | For a running DMM extension, choose Reading or Plugin. The original reading stays visible. |
 | Save | Store numeric settings, channel and any private extension data for this version of the package. |
 
-After a restart, choose and enable the plugin again. A matching 0.2 or 0.3 settings file in `/openosc/SETTINGS`
+After a restart, choose and enable the plugin again. A matching 0.2, 0.3 or 0.4 settings file in `/openosc/SETTINGS`
 restores the saved values. The package checksum identifies the file. A missing or damaged profile starts
 with the author's defaults. Capture presets and permissions always start off.
 
@@ -103,6 +109,7 @@ Build them with the [SDK](#set-up). Each is a starting point for your own.
 | [`tubes`](../sdk/plugins/examples/tubes) | DMM digits | Adjust the glow of lit wires and the brightness of unlit cathodes. |
 | [`map`](../sdk/plugins/examples/map) | Scope | Show successive slices or set **Records** to 1 for one row per capture, newest at the bottom. **Align trigger** aligns slices on their boundary and records at the centre. |
 | [`mask`](../sdk/plugins/examples/mask) | Scope | Compare a capture with a reference, count passes and failures and optionally log or save failures. |
+| [`raster`](../sdk/plugins/examples/raster) | Scope | Draw 160 filtered windows from one record in grey or planar 4:2:2 colour. Requires ABI 0.4. |
 | [`colour`](../sdk/plugins/examples/colour) | Scope | Inspect composite video, sync and signal levels. Try greyscale, fast or high quality. |
 | [`bars`](../sdk/plugins/examples/bars) | Generator | Make a repeating video test line for the generator. |
 | [`cvbs`](../sdk/plugins/examples/cvbs) | CH1 | A grey picture from composite video with PAL or NTSC timing, with the line and field rates. |
@@ -113,8 +120,9 @@ A record of 41 ms always does.
 
 ### Inspect video
 
-1. Select **colour** and the input channel. Use **Capture** to try a temporary 512K record at 2 ms/div
-   for a field or 500 µs/div for detailed timing. The second preset uses one channel at 1×.
+1. Select **colour** and the input channel. Use **Capture** to try a temporary record of 512K on
+   STM32 or 256K on GD32H737. Choose 2 ms/div for a field or 500 µs/div for detailed timing.
+   The second preset uses one channel at 1×.
    In HOLD, resume acquisition to apply the preset. Leaving the plugin restores your capture settings.
 2. Check the actual sample rate. The decoder accepts 6 to 36 MS/s. When the samples cannot resolve
    the colour carrier, the picture is monochrome. Try **HOLD** with a stable record.
@@ -314,13 +322,13 @@ node sdk/plugins/osc-plugin.mjs awg sdk/plugins/examples/harmonics --model zt706
 | `id` | The plugin's identity, such as `yourname.pressure`: 1 to 31 of `a-z 0-9 . _ -`. |
 | `name` | The name on the screen, up to 23 characters. |
 | `source` | What it works on, see below. |
-| `abi` | Set `"0.2"` for the extended block API or `"0.3"` for an extension. Without this key the tool picks the earliest version that supports the manifest. |
+| `abi` | Set `"0.2"` for the extended block API, `"0.3"` for an extension or `"0.4"` for a [foreground stream](PLUGIN_STREAMS.md). Without this key the tool picks the earliest version that supports the manifest. |
 | `requires`, `optional` | [Extension ports](PLUGIN_EXTENSIONS.md#ports) for ABI 0.3. Use these in place of `features`. |
 | `features` | Optional list of the facilities the plugin uses. See [Block features](#block-features). |
 | `unit` | Scalar plugins only. Up to 7 characters. `-` shows none. `Ohm` and `degC` appear as Ω and °C. |
 | `decimals` | Scalar plugins only. 0 to 6, 3 if left out. |
 | `revision` | Your own version number from 1. Raise it with every file you give away. |
-| `params` | Up to 12 settings for a 0.2 block or a 0.3 extension, four otherwise. Each has `label` (up to 15 characters), `default`, `min` and `max`. |
+| `params` | Up to 12 settings for a 0.2 block, a 0.3 extension or a 0.4 stream, four otherwise. Each has `label` (up to 15 characters), `default`, `min` and `max`. |
 | `files` | The C files, relative to the folder. |
 
 Texts are printable ASCII and appear in English in every language of the instrument.
@@ -428,14 +436,15 @@ It is called when the reading or a setting changes. Unused settings are 0. A res
 ### Block features
 
 List only what a Scope plugin needs in `features`. For example, use `"features": ["dual", "key"]` to
-receive both channels and the F3 event. These capabilities are available in ABI 0.2.
+receive both channels and the F3 event. ABI 0.2 blocks support all the features below.
+ABI 0.4 streams support all of them except `ticks`.
 
 | Feature | Behaviour |
 | --- | --- |
 | `dual` | When `OSC_CONTEXT_OTHER` is set, `osc_context()->other` contains the other channel at the same offsets. Convert it with `other_per_code` and `other_offset`. |
 | `key` | `OSC_CONTEXT_KEY` on the first call after F3. |
 | `reference` | Check `OSC_CONTEXT_REFERENCE` before using `ref_low` and `ref_high`. Each array has one code per column. |
-| `video` | Offers a temporary 512K capture at 2 ms/div or 500 µs/div. Leaving restores the fields still set to the preset. |
+| `video` | Offers a temporary capture at 2 ms/div or 500 µs/div with 512K on STM32 and 256K on GD32H737. ABI 0.4 also offers a [temporary clock profile](PLUGIN_STREAMS.md#capture-and-resource-ownership). Leaving restores the fields still set to the preset. |
 | `ticks` | While waiting for a record, a single call at most every 250 ms with `OSC_INPUT_TICK` and no samples. Return `OSC_DONE`. |
 | `hold` | Request `OSC_ACTION_HOLD` for the current record. |
 | `log` | Request `OSC_ACTION_LOG` for the status and readouts. This is the only action a tick can request. |
@@ -459,8 +468,8 @@ The firmware writes a CSV in `/openosc/LOGS`, up to 256 KiB per boot. No filenam
 A job is one record, one table, one atlas or one idle event. Read `osc_input()`, write `osc_output()` and return
 
 - `OSC_MORE`: the block is used up, call again with the next one,
-- `OSC_AGAIN` for a 0.2 or 0.3 Scope record to continue on the same block,
-- `osc_seek(index)` for a 0.2 or 0.3 Scope record to continue at that sample, anywhere before `total`,
+- `OSC_AGAIN` for a Scope record in ABI 0.2 through 0.4 to continue on the same block,
+- `osc_seek(index)` for a Scope record in ABI 0.2 through 0.4 to continue at that sample, anywhere before `total`,
 - `OSC_DONE`: the job is finished, show the result. A plugin may finish before the last block,
 - any other number: an error. The plugin is stopped and the number is shown.
 
@@ -478,7 +487,8 @@ A job is one record, one table, one atlas or one idle event. Read `osc_input()`,
 
 | Output | Rules |
 | --- | --- |
-| `osc_rows(first, count)` | Up to 16 rows of the picture a step, in any order. The picture has 160 × 120 pixels in RGB332: `OSC_RGB332(r, g, b)`. It starts black and appears when the job is done. |
+| `osc_stream_rows(first, count, format)` | ABI 0.4 only. Draw up to four 300-pixel rows. See [stream formats](PLUGIN_STREAMS.md#rows). |
+| `osc_rows(first, count)` | ABI 0.1 and 0.2. Up to 16 rows of the picture a step, in any order. The picture has 160 × 120 pixels in RGB332: `OSC_RGB332(r, g, b)`. It starts black and appears when the job is done. |
 | `osc_readout(label, value, decimals, unit)` | Up to two numbers. Labels up to 11 characters, units up to 7. NaN shows as `--`. |
 | `osc_status(text)` | One line of up to 47 characters. Say here what is missing when there is no picture. |
 | `codes`, `awg_count` | The generator's table: codes 0 to 4095. A table takes up to 256 steps. |

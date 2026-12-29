@@ -26,6 +26,7 @@ export const ports = named("OSC_PORT_");
 const bases = {live: "meter", ...Object.fromEntries(["hold", "save", "dual", "reference", "trace", "marker", "decoder", "edges", "cursors", "stats"].map(name => [name, "record"]))};
 const unsupported = mask => Object.keys(bases).filter(name => mask & ports[name] && !(mask & ports[bases[name]]));
 const isExtension = m => m.kind === abi.OSC_KIND_EXTENSION;
+export const isStream = m => m.abiMinor === StreamMinor;
 
 // The ports an extension gets from an instrument without those of the list `absent`.
 export function grantedPorts({requires, optional}, absent = []) {
@@ -45,7 +46,7 @@ const featuresFor = m => isContinuity(m) ? {indicator: abi.OSC_METER_INDICATOR} 
 const settingsOf = m => isExtension(m) || (m.kind === abi.OSC_KIND_BLOCK && m.abiMinor > 1) ? abi.OSC_BLOCK_PARAMS : abi.OSC_MAX_PARAMS;
 const Minors = Array.from({length: abi.OSC_ABI_MINOR}, (_, i) => i + 1);
 const versionName = minor => `${abi.OSC_ABI_MAJOR}.${minor}`;
-const ExtensionMinor = 3;
+const ExtensionMinor = 3, StreamMinor = 4;
 const listed = (names, last) => names.length > 1 ? `${names.slice(0, -1).join(", ")} ${last} ${names.at(-1)}` : names.join();
 
 const width = (record, field) => records[record].fields[field].count;
@@ -71,6 +72,8 @@ function checkPorts({requires, optional}) {
 
 // The rules for what a plugin says about itself, for plugin.json and for a finished package alike.
 function checkManifest(m) {
+    if (isStream(m) && !isScope(m)) fail(`ABI ${versionName(StreamMinor)} is for a Scope plugin: scope_ch1 or scope_ch2.`);
+    if (isStream(m) && m.features & features.ticks) fail(`ABI ${versionName(StreamMinor)} has no feature "ticks".`);
     checkText(m.id, "id", width("OscPackageHeader", "id"), identifier);
     checkText(m.name, "name", width("OscPackageHeader", "name"));
     checkText(m.unit, "unit", width("OscPackageHeader", "unit"));
@@ -79,7 +82,7 @@ function checkManifest(m) {
     if (needs02(m) && m.abiMinor < 2) fail("This source requires ABI 0.2.");
     if (isExtension(m)) checkPorts(m);
     if (m.features && !(isScope(m) && m.abiMinor > 1) && !(isContinuity(m) && m.features === abi.OSC_METER_INDICATOR))
-        fail("Only a Scope plugin of ABI 0.2 can have Scope features.");
+        fail("Only a Scope plugin of ABI 0.2 or 0.4 can have Scope features.");
     if (m.params.length > settingsOf(m)) fail(`There are ${m.params.length} settings. The limit is ${settingsOf(m)}.`);
     for (const [i, p] of m.params.entries()) {
         checkText(p.label, `The label of setting ${i + 1}`, width("OscPackageParam", "label"));

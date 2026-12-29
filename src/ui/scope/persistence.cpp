@@ -57,7 +57,7 @@ static_assert(Persistence::FirstLevel==2, "halveLanes keeps levels 1 and 2");
 uint32_t halveWord(uint32_t word) { return halveLanes(word&LowNibbles) | (halveLanes((word>>4)&LowNibbles)<<4); }
 } // namespace
 void Persistence::clearPixels() {
-    std::memset(words_,0,sizeof words_);
+    if (!borrowed_) std::memset(words_,0,sizeof words_);
     std::memset(activeRows_,0,sizeof activeRows_);
     activeChannels_=0;
     peak_[0]=peak_[1]=0;

@@ -39,6 +39,11 @@ bool PluginProperties::features(unsigned any) const {
     return m && (m->scope() || m->extension()) && (m->features & any);
 }
 bool PluginProperties::video() const { return features(OSC_FEATURE_VIDEO); }
+PluginProperties::Preset PluginProperties::captures() const {
+    if (!video()) return Preset::None;
+    const auto &m = *session_.manifest();
+    return m.stream() && m.kind == OSC_KIND_BLOCK ? Preset::Count : Preset::Stream;
+}
 bool PluginProperties::selectable() const {
     const auto *m = session_.manifest();
     return m && m->scope() && m->abiMinor >= 2;
@@ -146,7 +151,7 @@ void PluginProperties::value(unsigned row, char *output, size_t capacity) const 
     }
     case Item::Digits: optionName(row, option(row), output, capacity); break;
     case Item::Allow: rightsText(output, capacity); break;
-    case Item::Capture: utf8::copy(output, capacity, PluginCapture::name(capture_)); break;
+    case Item::Capture: utf8::copy(output, capacity, PluginCapture::name(capture())); break;
     case Item::Parameter: setting(param(row), session_.param(parameter(row)), output, capacity); break;
     case Item::Name: std::snprintf(output, capacity, "r%lu", static_cast<unsigned long>(m->revision)); break;
     case Item::Input: utf8::copy(output, capacity, input(*m, session_.channel())); break;
@@ -167,7 +172,7 @@ unsigned PluginProperties::options(unsigned row) const {
     switch (item(row)) {
     case Item::Digits: return 2;
     case Item::File: return session_.count();
-    case Item::Capture: return unsigned(Preset::Count);
+    case Item::Capture: return unsigned(captures());
     case Item::Input: return selectable() ? 2 : 0;
     default: return 0;
     }
@@ -175,7 +180,7 @@ unsigned PluginProperties::options(unsigned row) const {
 unsigned PluginProperties::option(unsigned row) const {
     switch (item(row)) {
     case Item::Digits: return PluginDisplay::instance().digits();
-    case Item::Capture: return unsigned(capture_);
+    case Item::Capture: return unsigned(capture());
     case Item::Input: return session_.channel() - unsigned(OSC_SOURCE_SCOPE_CH1);
     default: return usable() ? session_.selected() : unsigned(plugin::Session::Files);
     }

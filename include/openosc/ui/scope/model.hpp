@@ -128,6 +128,11 @@ public:
     bool captureReference(unsigned channel);
     void clearReference() { reference_ = false; }
     void clearHistory();
+    // The foreground image replaces the history. Reproject even a held trace when it returns.
+    uint8_t *lendHistory(bool enable) {
+        dirty_ = true;
+        return storage_.persistence.lend(enable);
+    }
     void clear();
     CursorReadout cursors() const;
     const Options &options() const { return options_; }

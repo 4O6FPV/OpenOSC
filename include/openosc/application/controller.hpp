@@ -144,6 +144,7 @@ private:
     // The run mode (core clock) changed in place (RunModeSwitch); the menu, SCPI and Remote share it.
     // The setting is stored when the target runs.
     RunModeSwitch::Result changeRunMode(uint32_t mode, uint32_t now);
+    RunModeSwitch::Result switchRunMode(uint32_t mode, uint32_t now); // The change alone: the setting stays.
     void runModeNotice(const RunModeSwitch::Result &result, uint32_t now); // applySettings: the outcome shown.
     void recoveryFromSettings(uint32_t now);
     void serviceRecovery(uint32_t now);
@@ -576,6 +577,7 @@ private:
     uint32_t pluginShown_ = 0;     // The session's revision the DMM screen shows.
     char pluginValue_[32] = "";    // Its result as text, for the DMM screen.
     void openPlugins(uint32_t now);
+    void closePluginPicture();
     void closePlugins();           // The panel's memory; the module goes on.
     void dropPlugins() { if (plugins_ && panel_ != Panel::Plugins) closePlugins(); } // MODE, Settings, Remote, any other way out.
     void stopPlugins();            // The module too: a shutdown, Recovery.
@@ -595,9 +597,12 @@ private:
     [[gnu::noinline]] void applyPluginActions(uint32_t now);
     void releasePluginHold();
     [[gnu::noinline]] void servicePluginCapture(uint32_t now);
+    bool borrowPluginClock(uint32_t now); // PluginClock: true once it runs, or one as fast.
+    bool returnPluginClock(uint32_t now); // True once nothing borrowed runs.
     bool logPluginResult(uint32_t now); // The last result as a line of the plugins' log. False: not written.
     void setPluginReference();          // The reference trace as the plot shows it, to the session.
     ui::SoftKeys pluginSoftKeys() const;
+    bool pluginStream() const;
     bool pluginReadsScope() const; // Its picture needs records behind the panel.
     bool pluginPicture() const;    // That picture is on the screen.
     bool pluginRecordDone() const; // The newest record is the one its picture shows.
@@ -607,6 +612,7 @@ private:
     bool pluginsBrowsing() const { return plugins_ != nullptr; } // The PLUGINS files are listed (MMEM:DEL waits).
 #else
     static constexpr bool pluginsBrowsing() { return false; }
+    static constexpr bool pluginStream() { return false; }
     static constexpr bool pluginReadsScope() { return false; }
     static constexpr bool pluginRecordDone() { return false; }
 #endif

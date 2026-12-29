@@ -1,6 +1,7 @@
 #if OPENOSC_PLUGINS
 #include "openosc/plugin/block_job.hpp"
 #include "openosc/plugin/text.hpp"
+#include "stream_processor.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -80,6 +81,10 @@ BlockJob::Step BlockJob::step(Runtime &runtime) {
     const uint32_t count = scope() ? samples() : 0;
     const bool last = scope() ? input_.offset + count == input_.total : input_.step + 1 == OSC_AWG_MAX_STEPS;
     place(page, count, last);
+    if (minor_ == 4) {
+        if (!streaming() || !scope()) return fail("Open the stream picture first");
+        StreamProcessor(page).prepare(input_.step == 0);
+    }
     if (minor_ == 3) output_->extension.prepare(page, inputOf(page), previous_);
     uint32_t status = 0;
     if (!runtime.step(InputHead + count, status)) return fail(runtime.error());
@@ -93,6 +98,7 @@ BlockJob::Step BlockJob::step(Runtime &runtime) {
     if (!done && (tick() || (status == OSC_MORE && last))) return fail("The module did not finish its last step");
     if (const char *reason = check(out, done)) return fail(reason);
     if (const char *reason = check(request, status)) return fail(reason);
+    if (minor_ == 4 && !StreamProcessor(page).process(done)) return fail("Invalid stream request");
     if (minor_ == 3) {
         if (out.row_count || out.awg_count || request.awg_rate) return fail("Use typed extension outputs");
         if (const char *why = output_->extension.accept(page, input_, done, context_.flags & OSC_CONTEXT_ARMED))
@@ -104,7 +110,7 @@ BlockJob::Step BlockJob::step(Runtime &runtime) {
             if (out.readouts[i].label[0]) staged_.readouts[staged_.readoutCount++] = out.readouts[i]; // Without a label: hidden.
     }
     if (out.status[0]) std::memcpy(staged_.status, out.status, sizeof staged_.status);
-    if (pictureJob() && out.row_count) draw(out);
+    if (pictureJob() && out.row_count && !draw(out, page)) return fail("Invalid stream plane");
     if (done) { finish(out, request); return Step::Done; }
     ++input_.step;
     if (status == OSC_MORE) input_.offset += count;
@@ -116,7 +122,9 @@ BlockJob::Step BlockJob::step(Runtime &runtime) {
 // are not read.
 const char *BlockJob::check(const OscOutput &out, bool done) const {
     if (pictureJob()) {
-        if (out.row_count > OSC_OUTPUT_ROWS || out.first_row > OSC_CANVAS_HEIGHT - out.row_count) return "The module drew outside its picture";
+        const unsigned rows = minor_ == 4 ? OSC_STREAM_ROWS : OSC_OUTPUT_ROWS;
+        const unsigned height = minor_ == 4 ? OSC_STREAM_HEIGHT : OSC_CANVAS_HEIGHT;
+        if (out.row_count > rows || out.first_row > height - out.row_count) return "The module drew outside its picture";
     } else if (done && out.awg_count) {
         if (out.awg_count < input_.awg_min_points || out.awg_count > input_.awg_max_points) return "The table has a wrong number of points";
         if (std::any_of(out.codes, out.codes + out.awg_count, [](uint16_t code) { return code > OSC_AWG_MAX_CODE; }))
@@ -141,10 +149,13 @@ const char *BlockJob::check(const OscRequest &request, uint32_t status) const {
     const uint32_t file = request.actions & FileActions;
     return file & (file - 1) ? "The module asked for two files at once" : nullptr;
 }
-void BlockJob::draw(const OscOutput &out) {
-    std::memcpy(output_->pixels[out.first_row], out.rows, out.row_count * OSC_CANVAS_WIDTH);
+bool BlockJob::draw(const OscOutput &out, uint8_t *page) {
+    if (minor_ == 4) {
+        if (!StreamProcessor(page).draw(stream_, out)) return false;
+    } else std::memcpy(output_->pixels[out.first_row], out.rows, out.row_count * OSC_CANVAS_WIDTH);
     for (uint32_t y = out.first_row; y < out.first_row + out.row_count; ++y) drawn_[y / 32] |= 1U << (y % 32);
     touched_ = true;
+    return true;
 }
 void BlockJob::finish(const OscOutput &out, const OscRequest &request) {
     changed_ = touched_ || std::memcmp(&staged_, &result_, sizeof staged_);
@@ -153,9 +164,14 @@ void BlockJob::finish(const OscOutput &out, const OscRequest &request) {
         if (!tick()) dropped_ = 0;
         actions_ = request.actions;
     } else if (pictureJob()) {
-        if (touched_)
-            for (uint32_t y = 0; y < OSC_CANVAS_HEIGHT; ++y)
-                if (!(drawn_[y / 32] >> (y % 32) & 1)) std::memset(output_->pixels[y], 0, OSC_CANVAS_WIDTH);
+        if (touched_) {
+            const unsigned height = minor_ == 4 ? OSC_STREAM_HEIGHT : OSC_CANVAS_HEIGHT;
+            for (unsigned y = 0; y < height; ++y) {
+                if (drawn_[y / 32] >> (y % 32) & 1) continue;
+                if (minor_ == 4) std::memset(stream_.row(y), 0, StreamFrame::RowBytes);
+                else std::memset(output_->pixels[y], 0, OSC_CANVAS_WIDTH);
+            }
+        }
         picture_ = touched_ || (tick() && picture_);
         if (!tick()) dropped_ = 0;
         actions_ = request.actions;

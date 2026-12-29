@@ -41,7 +41,11 @@ static_assert(sizeof(Workspace) <= Display::Width * Display::Height * sizeof(uin
 #else
 alignas(32) __attribute__((section(".plugin_arena"))) BlockJob::Output output;
 #endif
-struct State {
+struct State final : scope::BackgroundReader {
+    scope::FrameLease captured;
+    void revoke() override {
+        if (captured.valid()) abandon(true, 0);
+    }
     Catalog catalog;
     PackageFile file;
 #ifdef OPENOSC_GD32H737
@@ -126,6 +130,7 @@ void State::wait(const char *reason) {
     ++revision;
 }
 void State::forgetResult() {
+    captured.release();
     if (extension) extension->cancelRecord();
     job.clear();
     settled = hasValue = ticked = false;
@@ -225,10 +230,11 @@ void State::evaluate(DataAccess &data) {
     wait(finite ? "" : "No result for this reading");
 }
 void State::abandon(bool held, uint32_t now) {
-    const bool shown = job.pixels() != nullptr;
+    captured.release();
+    const bool shown = job.picture();
     job.abandon();
-    if (shown != (job.pixels() != nullptr)) ++revision;
-    if (held) return;
+    if (shown != job.picture()) ++revision;
+    if (held || job.streaming()) return;
     pausedAt = now; pause = RunRetryMs;
     wait("Press HOLD: the records change too fast");
 }
@@ -287,8 +293,8 @@ void State::serviceExtension(DataAccess &data, uint32_t now) {
     } else if (manifest.scope() && data.scopeEnabled()) scope(data, now);
     else if (job.running()) abandon(true, now);
 }
-// The record on show, a block a pass. The lease lasts for the copy alone: a running capture, a key or a
-// change of settings never waits for the module, and a record that goes ends the job.
+// Ordinary jobs release each copy immediately. Only a foreground stream retains a revocable
+// lease across steps. DataAccess reclaims it synchronously before a capture or clock change.
 void State::scope(DataAccess &data, uint32_t now) {
     const bool held = data.scopeHeld();
     if (!data.scopeEnabled()) {
@@ -297,17 +303,18 @@ void State::scope(DataAccess &data, uint32_t now) {
         return;
     }
     if (!job.running() && (actions || (!held && now - pausedAt < pause))) return; // The application acts on the last one first.
-    scope::FrameLease lease;
-    if (!data.acquireScope(lease, false)) {
+    auto &lease = captured;
+    if (!lease.valid() && !data.acquireScope(lease, false)) {
         if (job.running()) { abandon(held, now); return; }
-        if (!job.pixels() && !(has(OSC_FEATURE_TICKS) && *job.result().status)) wait(NoRecord);
+        if (!job.picture() && !(has(OSC_FEATURE_TICKS) && *job.result().status)) wait(NoRecord);
         tick(held, now);
         return;
     }
     const auto &m = lease.view().metadata();
     if (job.running() && !shows(m, job.input().sequence)) {
-        abandon(held, now);
-        if (!held) return;
+        // A held replacement can start in this same pass. Keep its lease until the copy.
+        if (!held) { abandon(false, now); return; }
+        job.abandon();
     }
     if (!job.running()) {
         if (settled && shows(m, record)) {
@@ -322,6 +329,7 @@ void State::scope(DataAccess &data, uint32_t now) {
         if (const char *reason = scopeInput(m, source, input)) {
             job.clear(); // The picture was of this channel.
             settle(m.sequence, reason);
+            lease.release();
             return;
         }
         recordMs = uint32_t(recordUs / 1000); // DataAccess counts from the same start as `now`.
@@ -344,15 +352,16 @@ void State::scope(DataAccess &data, uint32_t now) {
         return;
     }
     job.previous(previous);
-    lease.release();
+    if (!job.streaming()) lease.release();
     if (!job.input().step) keyed = false; // This call has it.
     switch (job.step(runtime())) {
     case BlockJob::Step::More: return;
     case BlockJob::Step::Failed: crash("stopped", job.error()); return;
     case BlockJob::Step::Done:
+        lease.release();
         settle(job.input().sequence, "");
         ended(false, now);
-        pausedAt = now; pause = RunGapMs;
+        pausedAt = now; pause = job.streaming() ? 0U : RunGapMs;
         if (rerun) refresh();
         return;
     }
@@ -509,7 +518,8 @@ void Session::service(DataAccess &data, uint32_t now) {
         ++s.revision;
     } else if (!s.active) {
         if (s.browsing && s.stale()) s.open();
-    } else if (s.extension) s.serviceExtension(data, now);
+    } else if (s.manifest.stream() && !s.job.streaming()) return;
+    else if (s.extension) s.serviceExtension(data, now);
     else if (!s.block()) s.evaluate(data);
     else if (s.manifest.scope()) s.scope(data, now);
     else s.table(now);
@@ -522,6 +532,15 @@ uint32_t Session::revision() const { return state().revision; }
 bool Session::hasValue() const { return state().hasValue; }
 double Session::value() const { return state().value; }
 const uint8_t *Session::pixels() const { return state().job.pixels(); }
+void Session::stream(DataAccess &data, uint8_t *history) {
+    State &s = state();
+    if (history && (!s.active || !s.manifest.stream())) return;
+    if (!history && !s.job.streaming()) return;
+    data.attachStream(history ? &s : nullptr);
+    s.forgetResult();
+    s.job.stream(history);
+}
+StreamFrame Session::frame() const { return state().job.frame(); }
 uint32_t Session::record() const { return state().settled ? state().record : 0; }
 unsigned Session::readouts() const { return state().job.result().readoutCount; }
 const char *Session::readoutLabel(unsigned index) const { return index < readouts() ? state().job.result().readouts[index].label : ""; }

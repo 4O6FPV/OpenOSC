@@ -1,0 +1,13 @@
+{
+    "id": "openosc.raster",
+    "name": "Signal raster",
+    "abi": "0.4",
+    "source": "scope_ch1",
+    "revision": 1,
+    "features": ["video", "key"],
+    "params": [
+        {"label": "Colour", "default": 1, "min": 0, "max": 1},
+        {"label": "Smooth", "default": 1, "min": 0, "max": 1}
+    ],
+    "files": ["raster.c"]
+}

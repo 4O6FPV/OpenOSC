@@ -153,6 +153,14 @@ void RecordOverview::palette(const Theme &theme) {
     for (auto *a : {parts_[Before], parts_[After]}) lv_obj_set_style_image_recolor(a, lv_color_hex(theme.accent), 0);
     analyzedColor_ = 0; drawn_ = false; // The analysed span and the trigger's colour: on the next update.
 }
+// A foreground reader sees all samples. The hidden trace still describes an older record.
+void RecordOverview::wholeRecord(const scope::FrameMetadata &metadata) {
+    if (!root_) return;
+    plot::Viewport window{};
+    window.spanQ16 = uint64_t(metadata.samples) << 16;
+    const auto geometry = OverviewGeometry::calculate(metadata, window, plot::Mode::Time, 0, Inside);
+    if (!drawn_ || geometry != shown_ || split_) show(geometry, false, 0);
+}
 void RecordOverview::update(const plot::Model &model, const plot::ChannelView &view) {
     if (!root_) return;
     const auto geometry = OverviewGeometry::calculate(model, Inside);

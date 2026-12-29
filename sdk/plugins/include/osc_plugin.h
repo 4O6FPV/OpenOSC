@@ -14,7 +14,8 @@
 
 /* What plugin.json asks for: osc-plugin.mjs gives both to the compiler. */
 #ifndef OSC_PLUGIN_ABI_MINOR
-#define OSC_PLUGIN_ABI_MINOR OSC_ABI_MINOR
+/* A standalone include has no manifest. Keep the previous default for existing extension sources. */
+#define OSC_PLUGIN_ABI_MINOR 3
 #define OSC_PLUGIN_FEATURES 255
 #endif
 #if OSC_PLUGIN_ABI_MINOR < 2
@@ -56,6 +57,9 @@ static inline OscReadout *osc_next_readout(double value, unsigned decimals) {
 }
 
 /* Room for `count` rows of the picture from row `first` on. One call a step. */
+#if OSC_PLUGIN_ABI_MINOR == 4
+__attribute__((unavailable("use osc_stream_rows for a foreground stream")))
+#endif
 static inline uint8_t *osc_rows(unsigned first, unsigned count) {
     OscOutput *out = osc_output();
     out->first_row = first;
@@ -111,14 +115,37 @@ OSC_SINCE_0_2 static inline uint32_t osc_seek(uint32_t sample) {
     ((OSC_PLUGIN_FEATURES & OSC_FEATURE_HOLD ? OSC_ACTION_HOLD : 0u) | (OSC_PLUGIN_FEATURES & OSC_FEATURE_LOG ? OSC_ACTION_LOG : 0u) | \
      (OSC_PLUGIN_FEATURES & OSC_FEATURE_SAVE ? OSC_ACTION_RAW | OSC_ACTION_CSV | OSC_ACTION_PNG : 0u))
 OSC_SINCE_0_2 static inline void osc_act(uint32_t actions)
-#if OSC_PLUGIN_ABI_MINOR < 3
+#if OSC_PLUGIN_ABI_MINOR != 3
     __attribute__((diagnose_if(actions & ~OSC_ALLOWED_ACTIONS, "plugin.json lacks the feature: \"hold\", \"log\" or \"save\"", "error")))
 #endif
  {
     osc_request()->actions |= actions;
 }
 
-#if OSC_PLUGIN_ABI_MINOR >= 3
+#if OSC_PLUGIN_ABI_MINOR == 4
+/* A request is for this step. A result is from the preceding step of the same job, or all zero. */
+static inline OscStream *osc_stream(void) { return (OscStream *)OSC_STREAM_OFFSET; }
+static inline const OscStreamResult *osc_filtered(void) { return (const OscStreamResult *)OSC_STREAM_RESULT_OFFSET; }
+static inline void osc_resample(const uint8_t *source, unsigned count, uint32_t stride_q16) {
+    OscStream *s = osc_stream();
+    s->source = (uint32_t)(uintptr_t)source;
+    s->count = count;
+    s->stride = stride_q16;
+}
+static inline void *osc_stream_rows(unsigned first, unsigned count, unsigned format) {
+    osc_stream()->format = format;
+    osc_output()->first_row = first;
+    osc_output()->row_count = count;
+    return osc_output()->stream;
+}
+/* Use the current native result for luma. U and V are page offsets or OSC_STREAM_CONSTANT + value. */
+static inline void osc_filtered_row(unsigned row, uint32_t u, uint32_t v) {
+    osc_stream_rows(row, 1, OSC_STREAM_PLANAR);
+    osc_output()->planes[0] = (OscStreamPlanes){OSC_STREAM_RESULT_OFFSET + offsetof(OscStreamResult, samples), u, v};
+}
+#endif
+
+#if OSC_PLUGIN_ABI_MINOR == 3
 /* The host refreshes these packets each step. Never keep pointers to fields as event history. */
 static inline const OscEvent *osc_event(void) { return (const OscEvent *)OSC_EVENT_OFFSET; }
 static inline OscReply *osc_reply(void) { return (OscReply *)OSC_REPLY_OFFSET; }

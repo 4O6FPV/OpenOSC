@@ -29,7 +29,7 @@ export const named = prefix => Object.fromEntries(Object.entries(abi).filter(([n
 export const bitsOf = (names, list) => list.reduce((bits, name) => bits | names[name], 0);
 export const namesOf = (names, bits) => Object.keys(names).filter(name => bits & names[name]);
 
-const types = {char: [1, "Text"], uint8_t: [1, "Uint8"], int16_t: [2, "Int16"], uint16_t: [2, "Uint16"], uint32_t: [4, "Uint32"], float: [4, "Float32"], double: [8, "Float64"]};
+const types = {char: [1, "Text"], uint8_t: [1, "Uint8"], int16_t: [2, "Int16"], uint16_t: [2, "Uint16"], int32_t: [4, "Int32"], uint32_t: [4, "Uint32"], float: [4, "Float32"], double: [8, "Float64"]};
 
 // Fields in C order with natural alignment: {offset, size, count, type} by name. A union's members share an offset.
 function layout(body) {

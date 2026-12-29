@@ -14,6 +14,7 @@ struct Manifest {
     uint8_t paramCount, decimals;
     uint8_t abiMinor, features; // OSC_FEATURE_* for Scope or OSC_METER_INDICATOR for continuity.
     uint32_t revision, ports; // 0.3: required ports and the optional ones available here.
+    bool stream() const { return abiMinor == 4; }
     bool extension() const { return kind == OSC_KIND_EXTENSION; }
     bool has(uint32_t mask) const { return (ports & mask) != 0; }
     bool controls() const { return has(OSC_PORT_CAPTURE | OSC_PORT_SINGLE | OSC_PORT_RANGE | OSC_PORT_GENERATOR); }

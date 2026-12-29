@@ -39,7 +39,7 @@ Options:
   --signed              Plain bytes are -128..127 instead of 0..255.
   --volts-per-code V, --volts-offset V   The scale of plain bytes. Without them only the codes are known.
 
-Scope plugins of ABI 0.2:
+Scope plugins of ABI 0.2 and 0.4:
   --channel N           Work on CH1 or CH2 whatever the plugin prefers.
   --other RECORD        The other channel for the feature "dual". A CSV or RAW file with both channels has it already.
   --armed               The user allows the plugin's actions: hold, log and save. A granted hold ends the run.

@@ -335,7 +335,7 @@ void ApplicationController::displayData(uint32_t now) {
             view_.scopeGenerator(data_.generator().snapshot(), captureHalved);
             // No projection and no readouts without a trace; the decoder still takes the record.
             readouts_.suspend(data_); dataAt_=now;
-            if (decoder_.settings().enabled) feedDecoder();
+            if (!pluginStream() && decoder_.settings().enabled) feedDecoder();
             else if (panel_ == Panel::Companion && (inactiveWirelessPage() || data_.frameHosts().demanding(now))) {
                 // The menu has no display reader. A single-slot capture can reuse the arena once the
                 // host has taken its record, passed over it with RUN, or stopped asking for it.

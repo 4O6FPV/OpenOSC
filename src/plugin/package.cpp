@@ -20,6 +20,9 @@ template <size_t N> bool packed(const char (&field)[N]) {
     return std::all_of(field + std::strlen(field), field + N, [](char c) { return !c; });
 }
 bool known(const OscPackageHeader &header) {
+    if (header.abi_minor == 4)
+        return header.kind == OSC_KIND_BLOCK && !(header.reserved[0] & OSC_FEATURE_TICKS) &&
+               (header.source == OSC_SOURCE_SCOPE_CH1 || header.source == OSC_SOURCE_SCOPE_CH2);
     if (header.abi_minor == 3)
         return header.kind == OSC_KIND_EXTENSION &&
                (header.source == OSC_SOURCE_SCOPE_CH1 || header.source == OSC_SOURCE_SCOPE_CH2);

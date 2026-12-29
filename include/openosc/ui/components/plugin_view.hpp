@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/settings/theme.hpp"
+#include "openosc/plugin/stream.hpp"
 #include "lvgl.h"
 #include <cstdint>
 
@@ -16,6 +17,8 @@ struct PluginFrame {
     Readout readouts[Readouts];
     unsigned count = 0;
     const plugin::Extension *(*extension)() = nullptr;
+    plugin::StreamFrame stream;
+    bool streaming = false;
     bool whole = false; // The picture on the whole screen, its numbers in a line over it.
 };
 // The picture of a Scope plugin (docs/PLUGINS.md) over the instrument screen: 240 x 180 with the plugin's

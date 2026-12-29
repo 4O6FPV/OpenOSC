@@ -127,6 +127,10 @@ public:
     const ui::AnalogDial &dial() { return host_.dial(); }
     const ui::MeterLook &meterLook() const { return meter_.look(); } // The DMM look in force (tests).
     const lv_area_t &meterReadingBox() const { return meter_.readingBox(); } // The reading row's box (tests).
+    void streamOverview(const scope::FrameMetadata *metadata) {
+        if (metadata) overview_.wholeRecord(*metadata);
+        else overview_.update(host_.waveform().model(), host_.channelView());
+    }
     const ui::RecordOverview &recordOverview() const { return overview_; }
     lv_obj_t *element(ElementId id) { return host_.elements().get(id); }
     void properties(const ui::PropertyList &properties, unsigned selected); // Browsing on `selected`.

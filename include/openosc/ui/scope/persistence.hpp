@@ -58,9 +58,18 @@ public:
     // The bitmap's bytes, lent to a view that draws no trails and no density (the FFT waterfall,
     // GitHub #571). Its model keeps the trails empty there, so nothing else writes them; clear()
     // and resize() zero them, and leaving that view clears them before any trail is drawn.
-    uint8_t *bytes() { return reinterpret_cast<uint8_t *>(words_); }
-    const uint8_t *bytes() const { return reinterpret_cast<const uint8_t *>(words_); }
-    size_t byteCount() const { return sizeof words_; }
+    static constexpr size_t Capacity = MaximumWidth * MaximumHeight;
+    uint8_t *lend(bool enable) {
+        if (borrowed_ == enable) return nullptr;
+        borrowed_ = false;
+        clear();
+        borrowed_ = enable;
+        return enable ? reinterpret_cast<uint8_t *>(words_) : nullptr;
+    }
+    bool borrowed() const { return borrowed_; }
+    uint8_t *bytes() { return borrowed_ ? nullptr : reinterpret_cast<uint8_t *>(words_); }
+    const uint8_t *bytes() const { return borrowed_ ? nullptr : reinterpret_cast<const uint8_t *>(words_); }
+    size_t byteCount() const { return borrowed_ ? 0 : sizeof words_; }
 private:
     void group(unsigned channel,unsigned x,const Range *ranges,unsigned count); // Within one packed word.
     void mark(unsigned channel, unsigned x, unsigned y);
@@ -78,12 +87,14 @@ private:
     // 15*ceil(duration/14) ms. Infinite persistence uses one bit per pixel in the same storage.
     static_assert(3*InfiniteStride<=2*FiniteStride, "Three infinite channels must fit in the finite bitmap");
     uint32_t words_[2*MaximumHeight*FiniteStride]{};
+    static_assert(sizeof words_ == Capacity);
     uint8_t activeRows_[MaximumHeight]{};
     unsigned width_=0,height_=0;
     uint32_t tickAt_=0;
     uint16_t duration_=0;
     uint8_t activeChannels_=0;
     uint8_t graded_=0, phosphor_=0;
+    bool borrowed_ = false;
     uint32_t densityAt_[2]{}, random_=0x2545f491U;
     uint8_t densityClock_=0; // A bit per channel whose density clock has started.
     uint8_t gate_=FirstLevel+1, peak_[2]{};

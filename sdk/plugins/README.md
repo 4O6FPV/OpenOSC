@@ -4,7 +4,8 @@ Write plugins in C for the OpenOSC DMM, Scope and generator. The [plugin guide](
 covers setup, the API and device-specific display and generator limitations.
 
 [Extension guide](../../docs/PLUGIN_EXTENSIONS.md) covers ABI 0.3, the standard menus, permissions,
-record processing and replay. Examples are source for your own plugins.
+record processing and replay. The [stream guide](../../docs/PLUGIN_STREAMS.md) covers ABI 0.4,
+native filters and colour output on the Scope. Examples are source for your own plugins.
 
 Build each `.OPL` once for STM32 and GD32H737. Both use the same WebAssembly format and plugin API.
 
@@ -14,6 +15,7 @@ With Node.js 22.2 or later, `clang` and `wasm-ld` installed, from the folder tha
 node sdk/plugins/osc-plugin.mjs build sdk/plugins/examples/pressure
 node sdk/plugins/osc-plugin.mjs eval PRESSURE.OPL 0.5 2.5 4.5
 node sdk/plugins/osc-plugin.mjs replay sdk/plugins/examples/charge sdk/plugins/examples/charge/session.json
+node sdk/plugins/osc-plugin.mjs scope sdk/plugins/examples/raster sine --png raster.png
 ```
 
 | Path | Content |

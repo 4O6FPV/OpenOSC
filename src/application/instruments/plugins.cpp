@@ -5,6 +5,7 @@
 #include "openosc/i18n/text.hpp"
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/platform/board.hpp"
+#include "openosc/platform/clocks.hpp"
 #include "openosc/platform/input.hpp"
 #include "openosc/platform/input_service.hpp"
 #include "openosc/plugin/abi.h"
@@ -30,7 +31,6 @@ namespace openosc {
 using ui::PluginProperties;
 namespace {
 constexpr uint32_t PumpMs = 3; // A pass for the picture on the screen: more calls of the module, one ends it late.
-constexpr uint32_t CaptureRetryMs = 250;
 // While its actions are allowed: so often at most, as each is a write to the flash, and so many in all.
 constexpr uint32_t FileGapMs = 5000, LogGapMs = 1000;
 constexpr unsigned FileLimit = 20, LogLimit = 2000;
@@ -77,9 +77,13 @@ bool ApplicationController::pluginOnMeter() const {
     const auto &session = plugin::Session::instance();
     return session.active() && session.manifest()->meter();
 }
+bool ApplicationController::pluginStream() const {
+    return pluginPicture() && plugins_->frame.streaming;
+}
 bool ApplicationController::pluginReadsScope() const {
     const auto &session = plugin::Session::instance();
-    return plugins_ && panel_ == Panel::Plugins && session.active() && session.manifest()->scope();
+    return plugins_ && panel_ == Panel::Plugins && session.active() && session.manifest()->scope() &&
+           (!session.manifest()->stream() || pluginStream());
 }
 bool ApplicationController::pluginPicture() const {
     return plugins_ && panel_ == Panel::Plugins && plugins_->page == PluginScreen::Page::Picture;
@@ -135,10 +139,22 @@ void ApplicationController::openPlugins(uint32_t now) {
     session.browse(fs_);
     showPluginCard(0);
 }
+void ApplicationController::closePluginPicture() {
+    auto &p = *plugins_;
+    p.picture.close();
+    if (!p.frame.streaming) return;
+    plugin::Session::instance().stream(data_, nullptr);
+    p.frame.stream = {};
+    p.frame.streaming = false;
+    view_.waveform().lendHistory(false);
+    view_.streamOverview(nullptr);
+    dataRefresh_ = true;
+}
 void ApplicationController::closePlugins() {
     if (!plugins_) return;
     if (plugins_->editing) plugins_->card.cancelEdit(plugins_->editing, 0); // As F4: an edit not finished is not kept.
     plugin::Session::instance().arm(false);
+    closePluginPicture();
     plugin::Session::instance().closeBrowser();
     plugins_->~PluginScreen(); // The picture's object too.
     lv_free(plugins_);
@@ -170,6 +186,7 @@ void ApplicationController::servicePlugins(uint32_t now) {
     const bool busy = data_.zeroBusy() || autoBusy() || bodeOwns() || recorder_ || data_.interleaveMeasurement().active();
     if (busy) decoder_.pausePlugin(now);
     if (!busy && !pluginControl_) servicePluginCapture(now);
+    else if (recorder_ && pluginCapture_ && pluginCapture_->due(now)) returnPluginClock(now); // It can run for hours.
     if (!busy && session.extension() && session.extension()->has(OSC_PORT_FFT) && uiReady_ &&
         state_.mode == MeasurementMode::Oscilloscope && !state_.settingsOpen) {
         const auto &model = view_.waveform().model();
@@ -183,6 +200,7 @@ void ApplicationController::servicePlugins(uint32_t now) {
         do session.service(data_, now);
         while (budget && session.working() && Board::milliseconds() - started < budget);
         applyPluginActions(now);
+        if (pluginStream() && pluginRecordDone()) data_.skipScopeDisplayFrame();
     }
     servicePluginControl(now, true);
     const bool running = session.active();
@@ -239,9 +257,36 @@ void ApplicationController::releasePluginHold() {
     if (!pluginHold_ || (data_.scopeRecording() && !data_.scopeRecorder().busy())) return;
     pluginHold_ = data_.scopeHeld() && !data_.runScope(); // Refused: in the next pass.
 }
+// The clock of a preset. A busy instrument is asked again. A change that failed gives the whole preset up, and
+// the notice of any run mode change says why.
+bool ApplicationController::borrowPluginClock(uint32_t now) {
+    auto &c = *pluginCapture_;
+    const uint32_t active = ClockControl::activeMode();
+    if (active < RunModeCount && !PluginClock::slower(active)) return true;
+    const auto result = active < RunModeCount ? switchRunMode(PluginClock::Profile, now)
+                                              : RunModeSwitch::Result{RunModeSwitch::Outcome::Failed, active};
+    if (result.outcome == RunModeSwitch::Outcome::Refused) return false;
+    c.clock.took(active, result.active);
+    runModeNotice(result, now);
+    if (result.active == PluginClock::Profile) return true;
+    c.told = true;
+    plugins_->card.capture(PluginCapture::Preset::None);
+    plugins_->stale = true;
+    return false;
+}
+bool ApplicationController::returnPluginClock(uint32_t now) {
+    auto &c = *pluginCapture_;
+    if (!c.clock.borrowed()) return true;
+    const auto result = switchRunMode(c.clock.target(), now);
+    if (result.outcome == RunModeSwitch::Outcome::Refused) return false;
+    if (uiReady_) runModeNotice(result, now);
+    if (c.clock.returned(result)) return true;
+    c.retryAt = now + PluginClock::FailedRetryMs;
+    return false;
+}
 // The capture settings chosen on the card, in force while the plugin runs there on the Scope. Any way out puts
-// the user's back, tried again while a save or a reader keeps the capture; in HOLD both wait for RUN. The
-// stored settings stay the user's throughout.
+// the user's back, tried again while a save or a reader keeps the capture; in HOLD both wait for RUN. A borrowed
+// clock goes back at once. The stored settings stay the user's throughout.
 void ApplicationController::servicePluginCapture(uint32_t now) {
     using Preset = PluginCapture::Preset;
     const auto preset = pluginReadsScope() && state_.mode == MeasurementMode::Oscilloscope ? plugins_->card.capture() : Preset::None;
@@ -261,16 +306,21 @@ void ApplicationController::servicePluginCapture(uint32_t now) {
     }
     auto &c = *pluginCapture_;
     if (preset != Preset::None && preset == c.preset && channel == c.channel) return;
-    if (int32_t(now - c.retryAt) < 0) return;
-    c.retryAt = now + CaptureRetryMs;
+    if (!c.due(now)) return;
+    const bool moved = preset == c.preset; // To the other channel.
+    const uint32_t clocks = ClockControl::changes();
     const auto own = c.restored(data_.scopeRequest());
     const auto next = PluginCapture::with(preset, own, channel);
-    const bool applied = preset == Preset::None ? applyScope(next, now, ScopeApply::StageIfHeld) // Stored as well, should a host have changed it.
+    bool applied = preset == Preset::None ? applyScope(next, now, ScopeApply::StageIfHeld) // Stored as well, should a host have changed it.
         : data_.scopeHeld() ? data_.stageScope(next) : data_.configureScope(next);
-    if (applied) { c.before = own; c.set = next; }
-    const bool field = preset == Preset::Field;
-    const bool interleave = board::Current::Features.interleaveControl() && (field || c.interleave);
-    if (!applied || (interleave && !data_.selectInterleave(field ? scope::InterleaveMode::Off : scope::InterleaveMode(prefs_.scope.interleave)))) {
+    if (applied) { c.before = own; c.set = next; c.preset = Preset::None; } // In force once all of it is.
+    const bool off = PluginCapture::interleaveOff(preset);
+    const bool interleave = board::Current::Features.interleaveControl() && (off || c.interleave);
+    applied = applied && (!interleave || data_.selectInterleave(off ? scope::InterleaveMode::Off : scope::InterleaveMode(prefs_.scope.interleave)));
+    if (applied) c.interleave = off;
+    // The clock last: the change of the capture has just taken back the records its hosts were reading.
+    const bool clock = !PluginCapture::clocked(preset) ? returnPluginClock(now) : moved || (applied && borrowPluginClock(now));
+    if (!applied || !clock) {
         if (preset != Preset::None && !c.told) view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now);
         c.told = true;
         return;
@@ -281,17 +331,18 @@ void ApplicationController::servicePluginCapture(uint32_t now) {
         pluginCapture_ = nullptr;
         return;
     }
-    c.preset = preset; c.channel = channel; c.interleave = field; c.told = false;
+    c.preset = preset; c.channel = channel; c.told = false;
+    if (ClockControl::changes() != clocks) return; // The clock's notice stays.
     char text[80];
-    std::snprintf(text, sizeof text, "CH%u%s: 500 mV/div, %s", channel + 1U, field ? "" : " alone, 1X", PluginCapture::name(preset));
+    std::snprintf(text, sizeof text, "CH%u%s: 500 mV/div, %s", channel + 1U, PluginCapture::alone(preset) ? " alone, 1X" : "", PluginCapture::name(preset));
     view_.notify(Tooltip::Done, text, now);
 }
 
 void ApplicationController::showPluginCard(unsigned row) {
     auto &p = *plugins_;
     plugin::Session::instance().arm(false); // Allowed for the picture just left.
+    closePluginPicture();
     p.page = PluginScreen::Page::Card;
-    p.picture.close();
     p.card.generator(data_.generator().settings());
     panel_ = Panel::Plugins;
     navigator_.reset(row);
@@ -318,6 +369,9 @@ void ApplicationController::showPlugins() {
     const auto &manifest = *session.manifest();
     auto &frame = p.frame;
     frame.pixels = session.pixels();
+    frame.stream = session.frame();
+    if (frame.streaming) view_.streamOverview(&data_.scopeMetadata());
+    frame.extension = nullptr;
     if (manifest.extension()) frame.extension = []() -> const plugin::Extension * { return plugin::Session::instance().extension(); };
     frame.name = manifest.name;
     frame.count = std::min(session.readouts(), ui::PluginFrame::Readouts);
@@ -478,6 +532,14 @@ void ApplicationController::showPluginResult(uint32_t now) {
         return;
     }
     panel_ = Panel::Plugins; // A mode change had left it.
+    if (manifest.stream()) {
+        static_assert(plugin::StreamFrame::HistoryBytes <= plot::Persistence::Capacity);
+        auto *history = view_.waveform().lendHistory(true);
+        if (!history) return;
+        decoder_.revoke();
+        plugin::Session::instance().stream(data_, history);
+        plugins_->frame.streaming = true;
+    }
     plugins_->page = PluginScreen::Page::Picture;
     plugins_->setting = 0;
     if (plugins_->card.features(OSC_FEATURE_REFERENCE)) setPluginReference();

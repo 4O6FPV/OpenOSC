@@ -107,6 +107,9 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     // The protocol decoder's job keeps its own lease of the record on show (RUN Complete, HOLD): it is
     // revoked with the readout's, before anything that needs that memory or a new capture.
     void attachBackground(scope::BackgroundReader *reader) { background_ = reader; }
+#if OPENOSC_PLUGINS
+    void attachStream(scope::BackgroundReader *reader) { stream_ = reader; }
+#endif
     uint32_t scopeReaders() const { return store_.readers(); }
     // For one-shot actions: the newest record may still be copying when a key arrives.
     bool acquireScopeWait(scope::FrameLease &lease, uint32_t timeoutMs = 120);
@@ -601,7 +604,16 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     scope::FrameLease readout_;
     uint32_t readoutRevision_ = 0;
     scope::BackgroundReader *background_ = nullptr; // The decoder's job (ITCM); its lease is its own.
-    void revokeBackground() { releaseReadout(); if (background_) background_->revoke(); }
+#if OPENOSC_PLUGINS
+    scope::BackgroundReader *stream_ = nullptr;
+#endif
+    void revokeBackground() {
+        releaseReadout();
+        if (background_) background_->revoke();
+#if OPENOSC_PLUGINS
+        if (stream_) stream_->revoke();
+#endif
+    }
     MeasurementMode measurement_ = MeasurementMode::Oscilloscope;
     DataStatus status_ = DataStatus::NoData;
     uint32_t holdReleases_ = 0;

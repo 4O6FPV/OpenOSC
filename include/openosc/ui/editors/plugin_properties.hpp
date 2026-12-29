@@ -23,7 +23,7 @@ public:
     void rightsText(char *output, size_t capacity) const;
     bool features(unsigned any) const; // Of a Scope plugin.
     // The capture settings the user chose for it. The owner applies them.
-    Preset capture() const { return video() ? capture_ : Preset::None; }
+    Preset capture() const { return capture_ < captures() ? capture_ : Preset::None; }
     void capture(Preset preset) { capture_ = preset; }
     // The generator's settings under a waveform's preview.
     void generator(const generator::Settings &settings);
@@ -57,6 +57,7 @@ public:
 private:
     bool awg() const;
     bool video() const;
+    Preset captures() const; // The first one not offered: Stream is for a plugin of ABI 0.4 alone.
     bool selectable() const; // ABI 0.2: the user chooses the channel.
     // A file refused is not the current one: the same name can be taken again once it was replaced.
     bool usable() const { return session_.manifest() || session_.reading(); }

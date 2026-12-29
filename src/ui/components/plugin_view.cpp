@@ -9,6 +9,7 @@
 #include "src/misc/lv_area_private.h"
 #include <algorithm>
 #include <array>
+#include <cstring>
 
 namespace openosc::ui {
 namespace {
@@ -36,7 +37,8 @@ static_assert(Palette[0] == 0 && Palette[255] == 0xFFFF);
 struct PictureTask {
     lv_draw_sw_callback_dsc_t descriptor{};
     const uint8_t *pixels;
-    explicit PictureTask(const uint8_t *source) : pixels(source) {}
+    plugin::StreamFrame stream;
+    explicit PictureTask(const PluginFrame &frame) : pixels(frame.pixels), stream(frame.stream) {}
     static void render(lv_draw_task_t *task, const lv_draw_sw_callback_dsc_t *descriptor) {
         const auto &self = *reinterpret_cast<const PictureTask *>(descriptor);
         auto *layer = task->target_layer;
@@ -50,6 +52,16 @@ struct PictureTask {
         const int bottom = std::min<int>(std::min<int>(clip.y2, bounds.y2) - area.y1, height - 1);
         if (left > right || top > bottom) return;
         auto *line = static_cast<uint8_t *>(lv_draw_buf_goto_xy(buffer, uint32_t(area.x1 + left - bounds.x1), uint32_t(area.y1 + top - bounds.y1)));
+        if (self.stream.history) {
+            // Fit is exactly 1:1. Full enlarges the same image without changing its aspect ratio.
+            for (int y = top; y <= bottom; ++y, line += buffer->header.stride) {
+                const auto *row = self.stream.row(y * OSC_STREAM_HEIGHT / height);
+                if (width == OSC_STREAM_WIDTH) std::memcpy(line, row + left * 2, (right - left + 1) * 2);
+                else for (int x = left; x <= right; ++x)
+                    std::memcpy(line + (x - left) * 2, row + (x * OSC_STREAM_WIDTH / width) * 2, 2);
+            }
+            return;
+        }
         const uint32_t step = (uint32_t(PluginFrame::Width) << 16) / uint32_t(width); // Source columns, 16.16.
         for (int y = top; y <= bottom; ++y, line += buffer->header.stride) {
             const uint8_t *row = self.pixels + y * PluginFrame::Height / height * PluginFrame::Width;
@@ -136,7 +148,14 @@ void PluginView::show(const PluginFrame &frame) {
 void PluginView::draw(lv_event_t *event) {
     const auto &self = *static_cast<const PluginView *>(lv_event_get_user_data(event));
     auto *layer = lv_event_get_layer(event);
-    if (self.frame_.whole) {
+    if (self.frame_.streaming) {
+        const bool full = self.frame_.whole;
+        constexpr int Height = OSC_STREAM_HEIGHT, Width = OSC_STREAM_WIDTH;
+        static_assert(Bottom - Top >= Height + 28);
+        const int height = full ? (Height * 320 + Width / 2) / Width : Height;
+        self.picture(layer, full ? 0 : (320 - Width) / 2, full ? (240 - height) / 2 : Top, full ? 320 : Width, height);
+        self.line(layer);
+    } else if (self.frame_.whole) {
         self.picture(layer, 0, 0, 320, 240);
         self.line(layer);
     } else {
@@ -146,8 +165,8 @@ void PluginView::draw(lv_event_t *event) {
 }
 void PluginView::picture(lv_layer_t *layer, int x, int y, int width, int height) const {
     const lv_area_t area{x, y, x + width - 1, y + height - 1};
-    if (frame_.pixels && layer->color_format == LV_COLOR_FORMAT_RGB565) {
-        PictureTask task(frame_.pixels);
+    if ((frame_.pixels || frame_.stream.history) && layer->color_format == LV_COLOR_FORMAT_RGB565) {
+        PictureTask task(frame_);
         task.descriptor.base.dsc_size = sizeof task;
         task.descriptor.render = PictureTask::render;
         lv_draw_sw_callback(layer, &area, &task.descriptor);
@@ -188,12 +207,15 @@ void PluginView::column(lv_layer_t *layer) const {
 void PluginView::line(lv_layer_t *layer) const {
     constexpr int Left = 4, Right = 316, Gap = 4, Next = 12;
     const auto *font = Elements::font(12);
+    const int bottom = frame_.whole ? 240 : Bottom;
+    const int lineHeight = frame_.whole ? LineHeight : 14;
+    const int armY = frame_.whole ? 0 : Top;
     if (frame_.allowed) { // In the corner above.
         const int word = TextFit::width(Armed, font), made = TextFit::width(frame_.allowed, font);
         const int x = Right - made - (made ? Gap : 0) - word;
-        fill(layer, {x - Gap, 0, 319, LineHeight - 1}, theme_->background);
-        label(layer, Armed, x, 1, word + 1, LineHeight - 1, theme_->generator, 12);
-        label(layer, frame_.allowed, Right - made, 1, made + 1, LineHeight - 1, theme_->foreground, 12);
+        fill(layer, {x - Gap, armY, 319, armY + LineHeight - 1}, theme_->background);
+        label(layer, Armed, x, armY + 1, word + 1, LineHeight - 1, theme_->generator, 12);
+        label(layer, frame_.allowed, Right - made, armY + 1, made + 1, LineHeight - 1, theme_->foreground, 12);
     }
     if (!frame_.count && !*frame_.status) return;
     const auto end = [&](unsigned count) { // Where the first `count` numbers end.
@@ -204,17 +226,17 @@ void PluginView::line(lv_layer_t *layer) const {
     const unsigned count = std::min(frame_.count, PluginFrame::Readouts);
     const int numbers = end(count);
     const bool below = count && TextFit::width(frame_.status, font) > Right - numbers;
-    const int y = 240 - LineHeight * (below ? 2 : 1);
+    const int y = bottom - lineHeight * (below ? 2 : 1);
     const auto text = [&](const char *value, int x, int line, uint32_t color, lv_text_align_t align) {
-        if (x < Right) label(layer, value, x, line + 1, Right - x, LineHeight - 1, color, 12, align);
+        if (x < Right) label(layer, value, x, line + 1, Right - x, lineHeight - 1, color, 12, align);
     };
-    fill(layer, {0, y, 319, 239}, theme_->background);
+    fill(layer, {0, y, 319, bottom - 1}, theme_->background);
     for (unsigned i = 0; i < count; ++i) {
         const int x = end(i);
         text(frame_.readouts[i].label, x, y, theme_->muted, LV_TEXT_ALIGN_LEFT);
         text(frame_.readouts[i].value, x + TextFit::width(frame_.readouts[i].label, font) + Gap, y, theme_->foreground, LV_TEXT_ALIGN_LEFT);
     }
-    text(frame_.status, below ? Left : numbers, 240 - LineHeight, theme_->muted, below || !count ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_RIGHT);
+    text(frame_.status, below ? Left : numbers, bottom - lineHeight, theme_->muted, below || !count ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_RIGHT);
 }
 } // namespace openosc::ui
 #endif

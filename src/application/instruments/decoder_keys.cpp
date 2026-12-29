@@ -369,6 +369,7 @@ bool ApplicationController::scopeFrame(scope::FrameLease &frame) {
     return !decoder_.offer(frame); // Taken: shown when read through.
 }
 void ApplicationController::feedDecoder() {
+    if (pluginStream()) return;
     decoder_.keepForDisplay(false);
     if (decoder_.running()) { noteSkipped(); return; }
     scope::FrameLease frame;

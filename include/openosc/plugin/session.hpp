@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/plugin/manifest.hpp"
+#include "openosc/plugin/stream.hpp"
 
 namespace openosc {
 class DataAccess;
@@ -73,6 +74,9 @@ public:
     double value() const;
     // The Scope profile: the last complete picture (Width x Height) and up to Readouts numbers of its record.
     const uint8_t *pixels() const; // nullptr: none yet.
+    // Attach the exclusive trace history only while the foreground picture is open. nullptr releases it.
+    void stream(DataAccess &data, uint8_t *history);
+    StreamFrame frame() const;
     uint32_t record() const;       // The sequence of the record this result is of. 0: that is still being made.
     unsigned readouts() const;
     const char *readoutLabel(unsigned index) const;

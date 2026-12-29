@@ -1,18 +1,18 @@
 #ifndef OPENOSC_PLUGIN_ABI_H
 #define OPENOSC_PLUGIN_ABI_H
 /*
- * OpenOSC plugin ABI 0.3: the one definition of what the instrument, a plugin and the packager agree on.
+ * OpenOSC plugin ABI 0.4: the one definition of what the instrument, a plugin and the packager agree on.
  * Included by the firmware (C++17), by a plugin (C11, wasm32) and by host tools, so it is plain C with
  * fixed layouts. The guide for authors is docs/PLUGINS.md.
  *
- * All integers and IEEE 754 binary64 fields are little endian. The 0.3 host also runs 0.1 and 0.2 packages
+ * All integers and IEEE 754 binary64 fields are little endian. The 0.4 host also runs 0.1, 0.2 and 0.3 packages
  * with their original layouts and limits. All extensions use previously unused space in the same page.
  */
 #include <stddef.h>
 #include <stdint.h>
 
 #define OSC_ABI_MAJOR 0
-#define OSC_ABI_MINOR 3
+#define OSC_ABI_MINOR 4
 
 #ifdef __cplusplus
 #define OSC_STATIC_ASSERT(condition, message) static_assert(condition, message)
@@ -79,7 +79,7 @@ typedef struct OscPackageHeader {
     char unit[8];        /* Of a scalar result. A block plugin names its units in OscReadout: "-" here. */
     uint8_t param_count; /* 0..OSC_MAX_PARAMS, or up to OSC_BLOCK_PARAMS for a block in 0.2. */
     uint8_t decimals;    /* Decimal places of a scalar result, 0..OSC_MAX_DECIMALS. */
-    uint8_t reserved[10]; /* 0.2: reserved[0] is the profile's feature bits. 0.3: required and optional port masks, two little-endian u32s. Unused bytes zero. */
+    uint8_t reserved[10]; /* 0.2 and 0.4: reserved[0] is the profile's feature bits. 0.3: required and optional port masks, two little-endian u32s. Unused bytes zero. */
     uint32_t crc32;      /* As in zlib, over bytes [0, 92) and then [96, end of file). */
 } OscPackageHeader;
 
@@ -237,6 +237,45 @@ typedef struct OscRequest {
     uint32_t awg_rate;    /* AWG: suggested samples per second. Zero keeps the current rate. */
 } OscRequest;
 
+/* ABI 0.4: foreground Scope blocks. These regions and 0.3 events are mutually exclusive. */
+#define OSC_STREAM_WIDTH 300u
+#define OSC_STREAM_HEIGHT 160u
+#define OSC_STREAM_ROWS 4u
+#define OSC_STREAM_OFFSET 2048u
+#define OSC_STREAM_RESULT_OFFSET 3104u
+#define OSC_STREAM_TAPS 16u
+enum { OSC_STREAM_RGB565 = 0, OSC_STREAM_YUYV = 1, OSC_STREAM_GRAY8 = 2, OSC_STREAM_PLANAR = 3 };
+/* One byte per sample of Y, U and V (300, 150, 150). Each plane is a byte offset in the
+ * page after this step's filter, or OSC_STREAM_CONSTANT + a byte for a uniform plane. */
+#define OSC_STREAM_CONSTANT 65536u
+typedef struct OscStreamPlanes {
+    uint32_t y, u, v;
+} OscStreamPlanes;
+OSC_STATIC_ASSERT(sizeof(OscStreamPlanes) == 12, "stream planes");
+
+/* A row format and an optional native operation on bytes of the module's page. Cleared before each call.
+ * Output i uses bytes starting at source + floor(i * stride / 65536). With taps, accumulate the signed
+ * products in Q8, add bias, round to nearest (ties up) and saturate to a byte. Without taps, just sample.
+ * The entire source span must be in the page and disjoint from OscStreamResult. */
+typedef struct OscStream {
+    uint32_t format, count; /* count 1..512 for the next call, 0 for none (required with OSC_DONE). */
+    uint32_t source, stride, taps;
+    int32_t bias; /* -65536..65536, Q8. */
+    int16_t weights[OSC_STREAM_TAPS];
+    uint32_t threshold; /* 0..255 */
+} OscStream;
+
+typedef struct OscStreamResult {
+    uint32_t minimum, maximum, sum;
+    uint32_t crossing; /* First i > 0 where samples[i-1] < threshold <= samples[i], or 0. */
+    uint8_t samples[OSC_BLOCK_SAMPLES];
+} OscStreamResult;
+
+OSC_STATIC_ASSERT(sizeof(OscStream) == 60 && OSC_STREAM_OFFSET + sizeof(OscStream) <= OSC_REQUEST_OFFSET, "stream layout");
+OSC_STATIC_ASSERT(sizeof(OscStreamResult) == 528 && OSC_STREAM_RESULT_OFFSET + sizeof(OscStreamResult) <= OSC_OUTPUT_OFFSET, "stream result");
+OSC_STATIC_ASSERT(OSC_CONTEXT_OFFSET + sizeof(OscContext) <= OSC_STREAM_OFFSET &&
+                  OSC_REQUEST_OFFSET + sizeof(OscRequest) <= OSC_STREAM_RESULT_OFFSET, "stream inputs");
+
 /* RGB332: red in bits 7..5, green in bits 4..2, blue in bits 1..0. */
 #define OSC_RGB332(r, g, b) ((uint8_t)(((r) & 0xE0u) | (((g) & 0xE0u) >> 3) | (((b) & 0xC0u) >> 6)))
 
@@ -272,6 +311,9 @@ typedef struct OscOutput {
     union {
         uint8_t rows[OSC_OUTPUT_ROWS][OSC_CANVAS_WIDTH]; /* rows[0] is row first_row. */
         uint16_t codes[OSC_AWG_MAX_POINTS];
+        uint16_t stream[OSC_STREAM_ROWS][OSC_STREAM_WIDTH]; /* 0.4: RGB565 or Y0 U Y1 V. */
+        OscStreamPlanes planes[OSC_STREAM_ROWS];
+        uint8_t gray[OSC_STREAM_ROWS][OSC_STREAM_WIDTH]; /* 0.4: tightly packed GRAY8. */
     };
 } OscOutput;
 

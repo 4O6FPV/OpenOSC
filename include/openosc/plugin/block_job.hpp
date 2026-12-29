@@ -1,6 +1,7 @@
 #pragma once
 #include "openosc/plugin/runtime.hpp"
 #include "openosc/plugin/extension.hpp"
+#include "openosc/plugin/stream.hpp"
 #include <new>
 #include "openosc/plugin/abi.h"
 
@@ -60,7 +61,14 @@ public:
     const Result &result() const { return result_; } // Of the last job done.
     bool changed() const { return changed_; }        // It is another one than before, or drew.
     uint32_t actions() const { return actions_; }    // OSC_ACTION_* it asked for, all of them declared.
-    const uint8_t *pixels() const { return picture_ ? output_->pixels[0] : nullptr; }
+    const uint8_t *pixels() const { return picture_ && !stream_.history ? output_->pixels[0] : nullptr; }
+    void stream(uint8_t *history) {
+        clear();
+        stream_ = {history, history ? reinterpret_cast<uint8_t *>(&output_->pixels) : nullptr};
+    }
+    bool streaming() const { return stream_.history != nullptr; }
+    bool picture() const { return picture_; }
+    StreamFrame frame() const { return picture_ ? stream_ : StreamFrame{}; }
     const uint16_t *codes() const { return output_ ? output_->codes : nullptr; }
     unsigned codeCount() const { return codes_; }
     uint32_t codeRate() const { return codeRate_; } // OscRequest::awg_rate with them.
@@ -73,14 +81,15 @@ private:
     void place(uint8_t *page, uint32_t count, bool last) const;
     const char *check(const OscOutput &output, bool done) const;
     const char *check(const OscRequest &request, uint32_t status) const;
-    void draw(const OscOutput &output);
+    bool draw(const OscOutput &output, uint8_t *page);
     void finish(const OscOutput &output, const OscRequest &request);
     Step fail(const char *reason) { error_ = reason; abandon(); return Step::Failed; }
     Output *output_ = nullptr;
     OscInput input_{};     // Without samples: they go straight into the page.
     OscContext context_{}; // Without `other`, for the same reason.
     Result staged_{}, result_{};
-    uint32_t drawn_[(OSC_CANVAS_HEIGHT + 31) / 32]{}; // The rows this job has given.
+    StreamFrame stream_;
+    uint32_t drawn_[(OSC_STREAM_HEIGHT + 31) / 32]{}; // The rows this job has given.
     uint32_t dropped_ = 0; // Jobs abandoned since a record was done.
     uint32_t actions_ = 0, codeRate_ = 0;
     const char *error_ = "";

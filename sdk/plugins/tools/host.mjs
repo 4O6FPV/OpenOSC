@@ -3,14 +3,17 @@
 import {abi, named, namesOf, read, records, write} from "./abi.mjs";
 import {checkText, fail, PluginError} from "./checks.mjs";
 import {controlPorts, Extension} from "./extension.mjs";
-import {features, unpack} from "./package.mjs";
+import {features, isStream, unpack} from "./package.mjs";
+import {canvas, stream} from "./picture.mjs";
+import {StreamPage} from "./stream.mjs";
 import {Module} from "./wasm.mjs";
 
 export {PluginError};
+// Keep the original exports for tools using the RGB332 canvas. A stream uses plugin.picture instead.
+export const Width = canvas.width, Height = canvas.height;
 
 const field = (record, name) => records[record].fields[name];
 const samplesAt = field("OscInput", "samples").offset, rowsAt = field("OscOutput", "rows").offset;
-export const Width = abi.OSC_CANVAS_WIDTH, Height = abi.OSC_CANVAS_HEIGHT;
 const outputHead = ["first_row", "row_count", "awg_count", "readout_count", "readouts", "status"];
 const none = new Uint8Array(0);
 
@@ -31,12 +34,14 @@ export class Plugin {
         const {exports} = new WebAssembly.Instance(new WebAssembly.Module(module.metered(Runaway)));
         this.exports = exports;
         this.memory = this.block ? new Uint8Array(exports[abi.OSC_MEMORY_EXPORT].buffer) : null;
+        this.stream = isStream(manifest) ? new StreamPage(this.memory) : null;
+        this.picture = this.stream ? stream : canvas;
         this.sequence = 0;
         this.extended = this.block && manifest.abiMinor > 1;
         this.clock = 0;    // now_ms of the last job.
         this.recorded = 0; // record_ms of the last record.
         this.dropped = 0;  // Jobs since the last finished record.
-        this.shown = {...this.extension ? {} : {pixels: new Uint8Array(Width * Height)}, readouts: [], status: ""}; // On the instrument's screen.
+        this.shown = {...this.extension ? {} : {pixels: this.picture.blank()}, readouts: [], status: ""}; // On the instrument's screen.
     }
 
     // A feature of 0.2, or a port of an extension.
@@ -95,6 +100,7 @@ export class Plugin {
             this.memory.fill(0, asked, asked + records.OscRequest.bytes);
         }
         this.extension?.place(this.memory, samples, input.offset, previous, input, context, other);
+        this.stream?.prepare(input.step === 0);
         this.memory.fill(0, out, out + rowsAt);
         const status = this.#call(abi.OSC_STEP_EXPORT, samplesAt + samples.length) >>> 0;
         const request = this.extended ? read("OscRequest", this.memory, asked) : {actions: 0, awg_rate: 0};
@@ -113,7 +119,8 @@ export class Plugin {
             if (Math.abs(r.value) === Infinity) fail(`Readout "${r.label}" is infinite.`);
         });
         const armed = (context.flags & contextFlags.armed) !== 0, done = status === abi.OSC_DONE;
-        return {status, output: o, readouts, request, control: this.extension?.accept(this.memory, {total: input.total, done, armed}) ?? null};
+        const format = this.stream?.process(done);
+        return {status, output: o, format, readouts, request, control: this.extension?.accept(this.memory, {total: input.total, done, armed}) ?? null};
     }
 
     #checkStatus(status, {flags, channel, total}, {next_offset: next, actions: bits}) {
@@ -139,10 +146,10 @@ export class Plugin {
     }
 
     // The rows, the numbers and the line of one step, into `result`.
-    #draw(result, {output, readouts}) {
-        const {first_row: first, row_count: count} = output, from = abi.OSC_OUTPUT_OFFSET + rowsAt;
-                if (count > abi.OSC_OUTPUT_ROWS || first > Height || first + count > Height) fail(`Rows ${first}+${count} do not fit the picture.`);
-        result.pixels?.set(this.memory.subarray(from, from + count * Width), first * Width);
+    #draw(result, {output, format, readouts}) {
+        const {first_row: first, row_count: count} = output, {rows, height} = this.picture;
+        if (count > rows || first + count > height) fail(`Rows ${first}+${count} do not fit the picture.`);
+        if (result.pixels) this.picture.put(result.pixels, this.memory, first, count, format);
         if (readouts.length) result.readouts = readouts.filter(r => r.label);
         if (output.status) result.status = output.status;
     }
@@ -157,7 +164,7 @@ export class Plugin {
         if (key && this.extension) fail('An extension gets its keys as events: event("key").');
         if (armed && !this.acts) fail(this.extension ? `The plugin has no port with an action to allow: ${this.#acting.join(", ")}.`
             : 'plugin.json lacks a feature with an action to allow: "hold", "log" or "save".');
-        if (reference && ![reference.low, reference.high].every(codes => codes.length === Width)) fail(`A reference has ${Width} low and ${Width} high codes.`);
+        if (reference && ![reference.low, reference.high].every(codes => codes.length === canvas.width)) fail(`A reference has ${canvas.width} low and ${canvas.width} high codes.`);
         const flags = (held && contextFlags.held) | (armed && contextFlags.armed) | (key && contextFlags.key) | (reference && contextFlags.reference);
         return {now_ms, record_ms, dropped, flags, ref_low: reference?.low ?? none, ref_high: reference?.high ?? none};
     }
@@ -173,7 +180,8 @@ export class Plugin {
 
     /*
      * One job over a Scope record {samples, rate, secondsPerDiv, trigger, voltsPerCode, voltsOffset, amperes, other}: {pixels, readouts,
-     * status, actions, steps}. `other` is the second channel, {samples, voltsPerCode, voltsOffset, amperes}, for the feature "dual". The options are
+     * status, actions, steps}. `pixels` is 160x120 of RGB332 in bytes, for ABI 0.4 300x160 of RGB565 in a Uint16Array: tools/picture.mjs.
+     * `other` is the second channel, {samples, voltsPerCode, voltsOffset, amperes}, for the feature "dual". The options are
      * `channel`, those of #context, `sequence` (the same number: the same record again) and `stopAfter`, which drops the job
      * after that many steps, as the instrument may.
      * An extension gives {readouts, status, actions, steps, trace, markers, packets, lost, widgets, control}.
@@ -191,7 +199,7 @@ export class Plugin {
         if (other && other.samples.length !== total) fail("Both channels of a record have the same length.");
         if (other) Object.assign(context, {flags: context.flags | contextFlags.other, other_per_code: other.voltsPerCode ?? 0, other_offset: other.voltsOffset ?? 0});
         if (other?.amperes && extension) context.flags |= contextFlags.other_amperes;
-        const result = {...extension ? {...extension.found, control: null} : {pixels: new Uint8Array(Width * Height)}, readouts: [], status: "", actions: [], steps: 0};
+        const result = {...extension ? {...extension.found, control: null} : {pixels: this.picture.blank()}, readouts: [], status: "", actions: [], steps: 0};
         let drew = false;
         for (let offset = 0; offset < total && result.steps < stopAfter;) {
             const step = result.steps++, last = offset + size >= total;
@@ -216,7 +224,7 @@ export class Plugin {
             else if (answer.status === abi.OSC_SEEK) offset = answer.request.next_offset;
         }
         if (result.steps) ++this.dropped;
-        if (drew && !extension) this.shown.pixels = new Uint8Array(Width * Height); // The instrument keeps one picture, and this job drew over it.
+        if (drew && !extension) this.shown.pixels = this.picture.blank(); // The instrument keeps one picture, and this job drew over it.
         return result;
     }
 
@@ -275,7 +283,7 @@ export class Plugin {
 
     #generate(values, minimum, maximum, face) {
         const params = this.params(values), sequence = ++this.sequence, context = this.#context({record_ms: 0});
-        const result = {readouts: [], status: "", steps: 0, ...face ? {pixels: new Uint8Array(Width * Height)} : {codes: [], rate: 0}};
+        const result = {readouts: [], status: "", steps: 0, ...face ? {pixels: this.picture.blank()} : {codes: [], rate: 0}};
         for (;;) {
             const step = result.steps++, last = step + 1 === abi.OSC_AWG_MAX_STEPS;
             const {status, output, readouts, request} = this.#step({

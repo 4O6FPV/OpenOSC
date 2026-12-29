@@ -61,6 +61,7 @@ public:
     bool captureReference(unsigned channel);
     void clearReference();
     void clearHistory();
+    uint8_t *lendHistory(bool enable) { return model_.lendHistory(enable); }
     void inlineScales(bool enabled) { inlineScales_ = enabled; }
     void bottomInset(uint8_t height);
     // The plot inside the object (PlotFrame margins), in screen coordinates.

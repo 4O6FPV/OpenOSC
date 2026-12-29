@@ -110,6 +110,7 @@ bool Model::filters(const ChannelFilters &filters) {
 }
 bool Model::project(const scope::FrameView &frame, unsigned width, unsigned height, uint32_t now,
                     const ColumnCache *cache) {
+    if (storage_.persistence.borrowed()) return false;
     if (!frame.valid() || width > MaximumWidth || height > MaximumHeight) {
         clear();
         return false;
@@ -254,6 +255,7 @@ bool Model::projectEye(const scope::FrameView &frame, bool fresh, uint32_t now) 
     return true;
 }
 bool Model::agePersistence(uint32_t now) {
+    if (storage_.persistence.borrowed()) return false;
     if (options_.mode == Mode::Eye) return !held_ && eye().age(now, options_.eye().history);
     auto &p = storage_.persistence;
     bool changed = p.advance(now, options_.persistenceMs);
