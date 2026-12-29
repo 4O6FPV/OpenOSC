@@ -7,17 +7,6 @@
 namespace openosc {
 namespace {
 constexpr unsigned RootBlocks = 4;
-bool newStockLabel(const uint8_t* live, const uint8_t* saved, unsigned size) {
-    // A previously deleted slot can receive the label again when the label block was erased.
-    unsigned added = 0;
-    for (unsigned p = 0; p < size; p += 32) {
-        if (!std::memcmp(live + p, saved + p, 32)) continue;
-        if (saved[p] != 0xe5 || std::memcmp(live + p, "FLASH      ", 11) || live[p + 11] != 8
-            || fat::Volume::u16(live + p + 26) || fat::Volume::u32(live + p + 28)) return false;
-        ++added;
-    }
-    return added == 1;
-}
 bool directory(const uint8_t* entry) {
     return entry[0] != 0xe5 && (entry[11] & 0x18) == 0x10;
 }
@@ -149,28 +138,90 @@ bool VolumeGuard::apply(uint32_t sector) {
     return journal_.write(sector * Block, work_.candidate) && check();
 }
 
+// A cut erase can leave zeros with a few stray bits. On the next boot the factory
+// loader may have started a fresh directory at offset zero. Require the saved
+// OPENOSC cluster to be allocated but unreachable, even if the loader took its slot.
+bool VolumeGuard::zeroedRoot(unsigned& prefix) const {
+    if (!checker_.report().lostClusters) return false;
+    const auto* live = work_.source;
+    const auto* saved = work_.candidate;
+    bool missing = false;
+    for (unsigned p = 0; p < Block && saved[p]; p += 32) {
+        if (openoscDirectory(saved + p) && checker_.orphaned(fat::Volume::u16(saved + p + 26))) missing = true;
+    }
+    if (!missing) return false;
+
+    prefix = 0;
+    while (prefix < Block) {
+        const unsigned size = BlockJournal::stockItem(live + prefix, Block - prefix);
+        if (!size) break;
+        prefix += size;
+    }
+    // A legal short name has no NUL bytes. Never replace a plausible host entry,
+    // deletion or long name, even behind an early directory terminator.
+    bool blank = false;
+    for (unsigned p = prefix; p < Block; p += 32) {
+        const auto* e = live + p;
+        if (e[0] == 0xe5 || e[11] == 0x0f || !std::memchr(e, 0, 11)) return false;
+        if (std::all_of(e, e + 32, [](uint8_t b) { return !b; })) blank = true;
+    }
+    return blank;
+}
+
+// Preserve the newly allocated factory directories together with their long names.
+// Only use a run of deleted entries or the unused tail of the checkpoint.
+bool VolumeGuard::mergeRoot(unsigned prefix) {
+    const auto& g = checker_.geometry();
+    for (unsigned p = 0; p < prefix; p += 32) {
+        const auto* e = work_.source + p;
+        if (e[11] != 0x10) continue;
+        const auto cluster = fat::Volume::u16(e + 26);
+        uint8_t dots[64];
+        if (!g.validCluster(cluster) || !disk_.nor_.read(g.clusterSector(cluster) * Block, dots, sizeof dots)
+            || !rootDirectory(dots, cluster)) return false;
+    }
+    unsigned run = 0;
+    bool end = false;
+    for (unsigned p = 0; p < Block; p += 32) {
+        const auto first = work_.candidate[p];
+        if (!first) end = true;
+        // Never expose stale records behind the old end marker.
+        if (end && first && first != 0xe5) return false;
+        run = !first || first == 0xe5 ? run + 32 : 0;
+        if (run == prefix) {
+            if (end && p + 32 < Block && work_.candidate[p + 32]) return false;
+            std::memcpy(work_.candidate + p + 32 - prefix, work_.source, prefix);
+            return true;
+        }
+    }
+    return false;
+}
+
 bool VolumeGuard::prepareRoot() {
     const auto& saved = work_.saved;
     if (bank_ < 0 || saved.rootSequence != journal_.rootSequence_) return false;
     const auto& g = checker_.geometry();
     if (!stockGeometry()) return false;
-    // Exactly one torn root block. A stock restart may have appended a label and
-    // directories in the next block. Never overwrite that block or free its clusters.
+    // All changes outside the one damaged block must be factory additions in free slots.
     int torn = -1;
-    bool appended = false, ended = false;
+    bool appended = false, ended = false, zeroed = false;
     unsigned roots = 0;
     uint32_t cluster = 0;
     for (unsigned i = 0; i < RootBlocks; ++i) {
         const auto& e = saved.entries[i];
         if (!read(e.sector, work_.source) || !load(i)) return false;
         const auto* bytes = work_.source;
-        if (tornRoot(bytes, work_.candidate, g)) {
-            if (torn >= 0) return false;
-            torn = int(i);
-            bytes = work_.candidate;
-        } else if (std::memcmp(bytes, work_.candidate, Block) && !newStockLabel(bytes, work_.candidate, Block)) {
-            if (torn < 0 || i != unsigned(torn + 1) || !BlockJournal::stockAppend(bytes, work_.candidate)) return false;
-            appended = true;
+        if (std::memcmp(bytes, work_.candidate, Block)) {
+            unsigned prefix;
+            if (BlockJournal::stockAdditions(bytes, work_.candidate)) {
+                if (torn >= 0 && i == unsigned(torn + 1) && !work_.candidate[0]) appended = true;
+            } else {
+                if (torn >= 0 || ended) return false;
+                zeroed = zeroedRoot(prefix);
+                if (!zeroed && !tornRoot(bytes, work_.candidate, g)) return false;
+                torn = int(i);
+                bytes = work_.candidate;
+            }
         }
         for (unsigned p = 0; p < Block && !ended; p += 32) {
             if (!bytes[p]) { ended = true; break; }
@@ -183,6 +234,11 @@ bool VolumeGuard::prepareRoot() {
     if (!g.validCluster(cluster) || !read(g.clusterSector(cluster), work_.source)) return false;
     const auto* dir = work_.source;
     if (Crc32::compute(dir, 64) != saved.identity || !rootDirectory(dir, cluster)) return false;
+    if (zeroed) {
+        unsigned prefix;
+        if (!read(saved.entries[torn].sector, work_.source) || !zeroedRoot(prefix)
+            || (prefix && !mergeRoot(prefix))) return false;
+    }
     // The old end marker must not hide the newly allocated stock directories.
     if (appended) {
         bool end = false;
@@ -220,10 +276,12 @@ bool VolumeGuard::retryRoot(uint32_t fingerprint, bool& retry) {
         unsigned used = 0;
         while (used < Block && work_.source[used]) used += 32;
         ended = used < Block;
-        if (!used || Crc32::compute(work_.source, Block) == entry.crc) continue;
+        if (Crc32::compute(work_.source, Block) == entry.crc) continue;
         if (!load(i)) return false;
-        retry = std::memcmp(work_.source, work_.candidate, used)
-            && tornRoot(work_.source, work_.candidate, checker_.geometry());
+        // An empty first slot can itself be the damage hiding the entire tree.
+        unsigned prefix;
+        retry = zeroedRoot(prefix) || (std::memcmp(work_.source, work_.candidate, used)
+            && tornRoot(work_.source, work_.candidate, checker_.geometry()));
     }
     if (!retry) return true;
     return verify(true, false) || (journal_.rootSequence_ != sequence && readable_ && !checker_.error()

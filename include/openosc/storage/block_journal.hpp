@@ -54,7 +54,8 @@ private:
     bool publish(uint32_t slot, Record& record);
     bool saveBootState(uint32_t state);
     bool readVolume(Volume& volume);
-    static bool stockAppend(const uint8_t* live, const uint8_t* saved);
+    static unsigned stockItem(const uint8_t* entry, unsigned available);
+    static bool stockAdditions(const uint8_t* live, const uint8_t* saved);
     bool reconcileStockRoot(const Volume& volume, uint8_t* scratch);
     bool removeStockLongName(uint32_t address, uint32_t entry, uint8_t* scratch);
     bool clearMetadata(uint32_t address);

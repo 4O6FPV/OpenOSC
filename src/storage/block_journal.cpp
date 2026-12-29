@@ -145,21 +145,34 @@ bool BlockJournal::removeStockLongName(uint32_t address, uint32_t entry, uint8_t
     return write(previousBlock, scratch) && nor_.read(address, scratch, BlockBytes);
 }
 
-bool BlockJournal::stockAppend(const uint8_t* live, const uint8_t* saved) {
-    if (saved[0] || !live[0]) return false;
+// Length of a complete factory entry, including its optional preceding long name.
+// A restart can reuse deleted slots before the lost block or refill the block itself.
+unsigned BlockJournal::stockItem(const uint8_t* entry, unsigned available) {
+    const bool longName = entry[11] == 0x0f;
+    if (longName) {
+        if (available < 2 * DirectoryEntryBytes || entry[12] || little16(entry + 26)
+            || !stockLongName(entry, shortNameChecksum(entry + DirectoryEntryBytes))) return 0;
+        entry += DirectoryEntryBytes;
+    }
+    if (little16(entry + 20) || little16(entry + 28) || little16(entry + 30)) return 0;
+    const auto cluster = little16(entry + 26);
+    if (!longName && entry[11] == 8 && !cluster && !std::memcmp(entry, "FLASH      ", 11)) return DirectoryEntryBytes;
+    if (entry[11] != 0x10 || cluster < 2) return 0;
+    for (const auto* name : StockDirectories)
+        if (!std::memcmp(entry, name, 11)) return longName ? 2 * DirectoryEntryBytes : DirectoryEntryBytes;
+    return 0;
+}
+
+bool BlockJournal::stockAdditions(const uint8_t* live, const uint8_t* saved) {
     bool end = false;
-    for (unsigned p = 0; p < BlockBytes; p += DirectoryEntryBytes) {
-        const auto* entry = live + p;
-        if (!entry[0]) end = true;
-        if (!std::memcmp(entry, saved + p, DirectoryEntryBytes)) continue;
-        if (end || (saved[p] && saved[p] != 0xe5)) return false;
-        if (entry[11] == 8 && !std::memcmp(entry, "FLASH      ", 11)) continue;
-        if (entry[11] == 0x0f && p + DirectoryEntryBytes < BlockBytes
-            && stockLongName(entry, shortNameChecksum(entry + DirectoryEntryBytes))) continue;
-        if ((entry[11] & 0x18) != 0x10) return false;
-        bool known = false;
-        for (const auto* name : StockDirectories) if (!std::memcmp(entry, name, 11)) known = true;
-        if (!known) return false;
+    for (unsigned p = 0; p < BlockBytes;) {
+        if (!live[p]) end = true;
+        if (!std::memcmp(live + p, saved + p, DirectoryEntryBytes)) { p += DirectoryEntryBytes; continue; }
+        const unsigned size = stockItem(live + p, BlockBytes - p);
+        if (end || !size) return false;
+        for (unsigned i = 0; i < size; i += DirectoryEntryBytes)
+            if (saved[p + i] && saved[p + i] != 0xe5) return false;
+        p += size;
     }
     return true;
 }

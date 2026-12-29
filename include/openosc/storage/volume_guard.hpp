@@ -42,6 +42,8 @@ private:
     bool select();
     bool stockGeometry() const;
     static bool rootDirectory(const uint8_t* data, uint32_t cluster);
+    bool zeroedRoot(unsigned& prefix) const;
+    bool mergeRoot(unsigned prefix);
     bool prepareRoot();
     bool repairName();
     bool restoreFile();
