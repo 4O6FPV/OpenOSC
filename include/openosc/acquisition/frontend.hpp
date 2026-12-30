@@ -6,7 +6,7 @@
 namespace openosc::scope {
 struct FrontendSettings {
     unsigned range[2] = {5, 5};
-    int position[2] = {80, 80};
+    int16_t position[2] = {80, 80}; // 0..160, as in ChannelMetadata. Keeps ScopeRequest within its ITCM budget.
     Coupling coupling[2] = {Coupling::Dc, Coupling::Dc};
     bool enabled[2] = {true, true};
     // Interleave of CH1 (ZT706S factory, ZT703S selectable; CH1 alone through both ADCs, InterleavedWords):

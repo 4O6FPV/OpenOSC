@@ -433,8 +433,13 @@ trigger holdoff with `TRIG:HOLD?`.
 
 `CHAN<n>:UNIT VOLT|AMP` sets the probe type of a channel, as **Type** in the channel menu does.
 `CHAN<n>:UNIT?` reads `VOLT` or `AMP`. For `AMP`, `CHAN<n>:PROB` takes the current probe ratios
-in amperes per volt: `10` (100 mV/A), `100` (10 mV/A) and `1000` (1 mV/A). A ratio that is not
-a preset of the new type changes to that type's first preset.
+in amperes per volt: `10` (100 mV/A), `100` (10 mV/A) and `1000` (1 mV/A).
+
+Each channel saves its voltage probe ratio and current clamp sensitivity separately.
+Switching back restores the last value for that type. For example, switching a 1:1 probe
+to `AMP`, choosing 10 mV/A and returning to `VOLT` restores 1:1. The next switch to
+`AMP` restores 10 mV/A. When the channel has no saved value for the new type, it keeps
+the active ratio if it matches a preset or uses the first preset (1:1 or 100 mV/A).
 
 On a channel set to `AMP`, the channel's values are in amperes: `CHAN<n>:SCAL`, `RANG` and
 `OFFS`, the trigger levels of that source, the `DEC:` thresholds and hysteresis of its lines and

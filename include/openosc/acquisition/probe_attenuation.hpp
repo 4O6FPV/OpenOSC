@@ -11,8 +11,7 @@ enum class ProbeKind : uint8_t { Voltage, Current, Count };
 class ProbeAttenuation {
 public:
     static constexpr uint32_t Values[] = {1, 10, 20, 50, 100, 200, 500, 1000, 10000};
-    // The largest numerator a saved ratio may have (the denominator keeps its own 1000 limit).
-    static constexpr uint32_t MaximumNumerator = 10000;
+    static constexpr uint32_t MaximumNumerator = 10000, MaximumDenominator = 1000;
     static constexpr unsigned Count = sizeof Values / sizeof Values[0];
     // Current probe presets in amperes per volt, ascending: 100, 10 and 1 mV/A.
     static constexpr uint32_t CurrentValues[] = {10, 100, 1000};
@@ -52,6 +51,16 @@ public:
             if (denominator == 1 && numerator == values(kind)[i]) return i;
         return count(kind);
     }
+};
+// A channel remembers the exact ratio of its other probe type, including non-preset fractions.
+// Both fields are zero until that type has been used.
+struct ProbeRatio {
+    uint16_t numerator = 0, denominator = 0;
+    bool valid() const {
+        return numerator && numerator <= ProbeAttenuation::MaximumNumerator &&
+               denominator && denominator <= ProbeAttenuation::MaximumDenominator;
+    }
+    bool operator!=(ProbeRatio other) const { return numerator != other.numerator || denominator != other.denominator; }
 };
 static_assert([] {
     for (const uint32_t value : ProbeAttenuation::Cycle)

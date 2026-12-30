@@ -8,7 +8,7 @@ namespace {
 constexpr int AnalogFine = 1, AnalogCoarse = 4, DigitalFine = 7, DigitalCoarse = 25;
 constexpr int32_t PanStep = 25000000;
 bool shiftAnalog(ScopeRequest &request, unsigned channel, int amount) {
-    int &position = request.frontend.position[channel];
+    auto &position = request.frontend.position[channel];
     const int next = std::clamp(position + amount, 0, 160);
     const bool changed = next != position;
     position = next;

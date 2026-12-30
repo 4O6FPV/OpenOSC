@@ -27,7 +27,10 @@ namespace openosc {
 struct ScopePreferences {
     uint32_t recordPoints = scope::RecordBudget::Default; // Total of the enabled channels.
     uint32_t enabled[2] = {1, 1}, coupling[2] = {0, 0}, position[2] = {80, 80};
-    uint32_t probeNumerator[2] = {1, 1}, probeDenominator[2] = {1, 1};
+    uint16_t probeNumerator[2] = {1, 1}, probeDenominator[2] = {1, 1};
+#if !defined(OPENOSC_LITE)
+    scope::ProbeRatio otherProbe[2];
+#endif
     // The qualified triggers (GitHub #133, TriggerSettings): files without them read an edge trigger
     // with these defaults. Keep ADC codes, fractions and small choices at their natural widths.
     uint32_t triggerMinimumNs = scope::TriggerSettings{}.minimumNs, triggerMaximumNs = scope::TriggerSettings{}.maximumNs;

@@ -41,10 +41,34 @@ void test_voltage_is_written_as_older_files() {
     prefs.scope.probeNumerator[0] = 10;
     const auto json = encode(prefs);
     TEST_ASSERT_TRUE(json.find("probe_type") == std::string::npos);
+    TEST_ASSERT_TRUE(json.find("other_probe") == std::string::npos);
     const auto read = parse(json);
     for (unsigned c = 0; c < 2; ++c) TEST_ASSERT_EQUAL_UINT8(uint8_t(scope::ProbeKind::Voltage), uint8_t(read.scope.probeKind(c)));
     TEST_ASSERT_EQUAL_UINT32(10, read.scope.probeNumerator[0]);
     TEST_ASSERT_TRUE(read.valid());
+}
+
+void test_inactive_ratios_round_trip_per_channel() {
+    Preferences prefs;
+    prefs.scope.probeKind(1, scope::ProbeKind::Current);
+    prefs.scope.probeNumerator[1] = 10;
+    prefs.scope.otherProbe[0] = {1000, 185};
+    prefs.scope.otherProbe[1] = {5, 2};
+    const auto read = parse(encode(prefs));
+    for (unsigned c = 0; c < 2; ++c) {
+        TEST_ASSERT_EQUAL_UINT(prefs.scope.probeNumerator[c], read.scope.probeNumerator[c]);
+        TEST_ASSERT_EQUAL_UINT(prefs.scope.otherProbe[c].numerator, read.scope.otherProbe[c].numerator);
+        TEST_ASSERT_EQUAL_UINT(prefs.scope.otherProbe[c].denominator, read.scope.otherProbe[c].denominator);
+    }
+}
+
+void test_invalid_inactive_ratio_leaves_the_active_probe_intact() {
+    for (const char *pair : {"[1,0]", "[0,1]", "[10001,1]", "[1,1001]", "[65537,1]", "[1]", "false"}) {
+        const auto read = parse(std::string(R"({"schema":1,"scope":{"channels":[{"probe_numerator":20,"other_probe":)") + pair + "},{}]}}");
+        TEST_ASSERT_EQUAL_UINT(20, read.scope.probeNumerator[0]);
+        TEST_ASSERT_EQUAL_UINT(0, read.scope.otherProbe[0].numerator);
+        TEST_ASSERT_EQUAL_UINT(0, read.scope.otherProbe[0].denominator);
+    }
 }
 
 void test_current_round_trips_per_channel() {
@@ -85,6 +109,8 @@ void test_invalid_type_is_not_valid() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_voltage_is_written_as_older_files);
+    RUN_TEST(test_inactive_ratios_round_trip_per_channel);
+    RUN_TEST(test_invalid_inactive_ratio_leaves_the_active_probe_intact);
     RUN_TEST(test_current_round_trips_per_channel);
     RUN_TEST(test_unknown_values_read_as_voltage);
     RUN_TEST(test_invalid_type_is_not_valid);

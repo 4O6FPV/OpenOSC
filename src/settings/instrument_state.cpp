@@ -32,6 +32,7 @@ ScopeRequest InstrumentState::scope(const Preferences &p) {
         request.probeDenominator[c] = p.scope.probeDenominator[c];
 #if !defined(OPENOSC_LITE)
         request.probeKind[c] = p.scope.probeKind(c);
+        request.otherProbe[c] = p.scope.otherProbe[c];
 #endif
     }
     request.followChannels(); // A file may name a trigger source that is switched off.
@@ -60,6 +61,7 @@ void InstrumentState::capture(const ScopeRequest &r, Preferences &p) {
         p.scope.probeDenominator[c] = r.probeDenominator[c];
 #if !defined(OPENOSC_LITE)
         p.scope.probeKind(c, r.probeKind[c]);
+        p.scope.otherProbe[c] = r.otherProbe[c];
 #endif
     }
 }

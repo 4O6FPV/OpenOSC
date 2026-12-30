@@ -24,9 +24,13 @@ bool ScopePreferences::valid() const {
         factoryRecordFormat>3 || !arrangement.valid() || !appearance.valid() || !decoder.valid() || !keys.valid() ||
         probeKindBits > 3) return false;
 #endif
-    for (unsigned c = 0; c < 2; ++c)
-        if (enabled[c] > 1 || coupling[c] > 1 || position[c] > 160 || !probeNumerator[c] ||
-            probeNumerator[c] > scope::ProbeAttenuation::MaximumNumerator || !probeDenominator[c] || probeDenominator[c] > 1000) return false;
+    for (unsigned c = 0; c < 2; ++c) {
+        if (enabled[c] > 1 || coupling[c] > 1 || position[c] > 160 ||
+            !scope::ProbeRatio{probeNumerator[c], probeDenominator[c]}.valid()) return false;
+#if !defined(OPENOSC_LITE)
+        if (otherProbe[c] != scope::ProbeRatio{} && !otherProbe[c].valid()) return false;
+#endif
+    }
     return true;
 }
 } // namespace openosc

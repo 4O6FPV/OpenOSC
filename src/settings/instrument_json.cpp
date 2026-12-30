@@ -680,6 +680,12 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
             auto kind = scope::ProbeKind::Voltage;
             option(channel, "probe_type", kind, probeKinds); // Unknown (a newer type): Voltage.
             s.probeKind(c, kind);
+            // Older files have only the active ratio. A damaged optional pair leaves it intact.
+            const auto other = channel["other_probe"].as<JsonArrayConst>();
+            if (other.size() == 2 && other[0].is<uint16_t>() && other[1].is<uint16_t>()) {
+                const scope::ProbeRatio ratio{other[0].as<uint16_t>(), other[1].as<uint16_t>()};
+                if (ratio.valid()) s.otherProbe[c] = ratio;
+            }
 #endif
         }
     }
@@ -762,6 +768,11 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
         channel["probe_denominator"] = s.probeDenominator[c];
 #if !defined(OPENOSC_LITE)
         if (s.probeKind(c) != scope::ProbeKind::Voltage) channel["probe_type"] = probeKinds[unsigned(s.probeKind(c))]; // Absent: voltage.
+        if (s.otherProbe[c].numerator) {
+            auto other = channel.createNestedArray("other_probe");
+            other.add(s.otherProbe[c].numerator);
+            other.add(s.otherProbe[c].denominator);
+        }
 #endif
     }
     auto trigger = scope.createNestedObject("trigger");

@@ -1,6 +1,6 @@
 // The channel menu's Type row (GitHub #324): Voltage or Current, above Probe.
 // - Current offers the clamp sensitivities 100, 10 and 1 mV/A (ratios 10, 100 and 1000 A/V);
-// - a change of type keeps a ratio that is one of the new type's presets, any other becomes its first;
+// - each channel remembers the last ratio of each type (GitHub #828);
 // - Scale and Probe show amperes for Current, volts as before for Voltage.
 #include "openosc/ui/editors/scope_editor.hpp"
 #include "openosc/i18n/text.hpp"
@@ -58,7 +58,7 @@ void test_current_offers_clamp_sensitivities() {
     TEST_ASSERT_EQUAL_STRING("10mV/A", value(channel, Row::Probe));
 }
 
-void test_type_change_keeps_a_preset_of_the_new_type() {
+void test_first_switch_keeps_a_preset_of_the_new_type() {
     ScopeRequest request;
     auto channel = editor(request); // 1:1 is no current preset: 100 mV/A.
     TEST_ASSERT_TRUE(channel.choose(Row::ProbeType, 1));
@@ -72,6 +72,49 @@ void test_type_change_keeps_a_preset_of_the_new_type() {
     TEST_ASSERT_EQUAL(scope::ProbeKind::Voltage, channel.request().probeKind[0]);
     TEST_ASSERT_EQUAL_UINT32(100, channel.request().probeNumerator[0]);
     TEST_ASSERT_EQUAL_STRING("100:1", value(channel, Row::Probe));
+}
+
+void test_switching_back_restores_each_voltage_preset_and_clamp() {
+    for (auto voltage : scope::ProbeAttenuation::Values) {
+        ScopeRequest request;
+        request.probeNumerator[0] = voltage;
+        auto channel = editor(request);
+        channel.adjust(Row::ProbeType, 1);
+        channel.adjust(Row::ProbeType, 1);
+        TEST_ASSERT_EQUAL_UINT(voltage, channel.request().probeNumerator[0]);
+        TEST_ASSERT_EQUAL_UINT(1, channel.request().probeDenominator[0]);
+        if (voltage == 1) TEST_ASSERT_EQUAL_STRING("500mV", value(channel, Row::Scale));
+        for (unsigned i = 0; i < scope::ProbeAttenuation::CurrentCount; ++i) {
+            TEST_ASSERT_TRUE(channel.choose(Row::ProbeType, 1));
+            TEST_ASSERT_TRUE(channel.choose(Row::Probe, i));
+            TEST_ASSERT_TRUE(channel.choose(Row::ProbeType, 0));
+            TEST_ASSERT_EQUAL_UINT(voltage, channel.request().probeNumerator[0]);
+            TEST_ASSERT_TRUE(channel.choose(Row::ProbeType, 1));
+            TEST_ASSERT_EQUAL_UINT(i, channel.option(Row::Probe));
+            TEST_ASSERT_TRUE(channel.choose(Row::ProbeType, 0));
+        }
+    }
+}
+
+void test_channels_keep_non_preset_ratios_and_reselecting_type_does_nothing() {
+    ScopeRequest request;
+    request.probeNumerator[0] = 5; request.probeDenominator[0] = 2;
+    request.probeKind[1] = scope::ProbeKind::Current;
+    request.probeNumerator[1] = 1000; request.probeDenominator[1] = 185;
+    auto channel = editor(request);
+    TEST_ASSERT_TRUE(channel.choose(Row::ProbeType, 0));
+    TEST_ASSERT_TRUE(channel.request().same(request));
+    channel.adjust(Row::ProbeType, 1);
+    channel.adjust(Row::Channel, 1);
+    channel.adjust(Row::ProbeType, 1);
+    channel.adjust(Row::ProbeType, 1);
+    TEST_ASSERT_EQUAL_STRING("185mV/A", value(channel, Row::Probe));
+    channel.adjust(Row::Channel, 1);
+    channel.adjust(Row::ProbeType, 1);
+    TEST_ASSERT_EQUAL_UINT(5, channel.request().probeNumerator[0]);
+    TEST_ASSERT_EQUAL_UINT(2, channel.request().probeDenominator[0]);
+    TEST_ASSERT_EQUAL_UINT(1000, channel.request().probeNumerator[1]);
+    TEST_ASSERT_EQUAL_UINT(185, channel.request().probeDenominator[1]);
 }
 
 void test_scale_follows_the_unit() {
@@ -105,7 +148,9 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_type_row_stands_above_probe);
     RUN_TEST(test_current_offers_clamp_sensitivities);
-    RUN_TEST(test_type_change_keeps_a_preset_of_the_new_type);
+    RUN_TEST(test_first_switch_keeps_a_preset_of_the_new_type);
+    RUN_TEST(test_switching_back_restores_each_voltage_preset_and_clamp);
+    RUN_TEST(test_channels_keep_non_preset_ratios_and_reselecting_type_does_nothing);
     RUN_TEST(test_scale_follows_the_unit);
     RUN_TEST(test_a_ratio_outside_the_presets_shows_its_sensitivity);
     RUN_TEST(test_type_names_are_translated);
