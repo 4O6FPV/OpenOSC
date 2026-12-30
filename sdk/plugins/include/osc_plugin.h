@@ -115,7 +115,7 @@ OSC_SINCE_0_2 static inline uint32_t osc_seek(uint32_t sample) {
     ((OSC_PLUGIN_FEATURES & OSC_FEATURE_HOLD ? OSC_ACTION_HOLD : 0u) | (OSC_PLUGIN_FEATURES & OSC_FEATURE_LOG ? OSC_ACTION_LOG : 0u) | \
      (OSC_PLUGIN_FEATURES & OSC_FEATURE_SAVE ? OSC_ACTION_RAW | OSC_ACTION_CSV | OSC_ACTION_PNG : 0u))
 OSC_SINCE_0_2 static inline void osc_act(uint32_t actions)
-#if OSC_PLUGIN_ABI_MINOR != 3
+#if OSC_PLUGIN_ABI_MINOR != 3 && OSC_PLUGIN_ABI_MINOR != 5
     __attribute__((diagnose_if(actions & ~OSC_ALLOWED_ACTIONS, "plugin.json lacks the feature: \"hold\", \"log\" or \"save\"", "error")))
 #endif
  {
@@ -145,7 +145,7 @@ static inline void osc_filtered_row(unsigned row, uint32_t u, uint32_t v) {
 }
 #endif
 
-#if OSC_PLUGIN_ABI_MINOR == 3
+#if OSC_PLUGIN_ABI_MINOR == 3 || OSC_PLUGIN_ABI_MINOR == 5
 /* The host refreshes these packets each step. Never keep pointers to fields as event history. */
 static inline const OscEvent *osc_event(void) { return (const OscEvent *)OSC_EVENT_OFFSET; }
 static inline OscReply *osc_reply(void) { return (OscReply *)OSC_REPLY_OFFSET; }
@@ -191,5 +191,39 @@ static inline bool osc_widget(unsigned kind, int x, int y, int x2, int y2, uint3
     osc_text(w->text, sizeof w->text, text);
     return true;
 }
+
+#if OSC_PLUGIN_ABI_MINOR == 5
+static inline const OscInstrument *osc_instrument(void) { return (const OscInstrument *)OSC_INSTRUMENT_OFFSET; }
+static inline OscOptions *osc_options(void) { return (OscOptions *)OSC_OPTIONS_OFFSET; }
+/* Publish menus on START. The matching parameter spans 0..count-1. */
+static inline bool osc_menu(unsigned parameter, const char *const *labels, unsigned count) {
+    OscOptions *o = osc_options();
+    if (o->menu_count >= OSC_MENUS || count < 2 || count > OSC_CHOICES) return false;
+    o->set |= OSC_SET_MENUS;
+    OscMenu *m = &o->menus[o->menu_count++];
+    m->parameter = parameter;
+    m->count = count;
+    for (unsigned i = 0; i < count; ++i) osc_text(m->labels[i], sizeof m->labels[i], labels[i]);
+    return true;
+}
+/* Install on START or SETTINGS. An empty list clears the previous rules. */
+static inline void osc_clear_rules(void) {
+    osc_options()->set |= OSC_SET_RULES;
+    osc_options()->rule_count = 0;
+}
+static inline bool osc_rule(const OscRule *rule) {
+    OscOptions *o = osc_options();
+    if (o->rule_count >= OSC_RULES) return false;
+    o->set |= OSC_SET_RULES;
+    o->rules[o->rule_count++] = *rule;
+    return true;
+}
+static inline void osc_threshold(unsigned falling, unsigned rising) {
+    OscOptions *o = osc_options();
+    o->set |= OSC_SET_EDGES;
+    o->falling = falling;
+    o->rising = rising;
+}
+#endif
 #endif
 #endif

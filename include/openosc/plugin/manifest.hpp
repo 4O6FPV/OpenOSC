@@ -22,6 +22,7 @@ struct Manifest {
     bool scope() const { return extension() ? has(OSC_PORT_RECORD) : kind == OSC_KIND_BLOCK && (source == OSC_SOURCE_SCOPE_CH1 || source == OSC_SOURCE_SCOPE_CH2); }
     bool face() const { return kind == OSC_KIND_BLOCK && source == OSC_SOURCE_FACE; }
     bool meter() const { return kind == OSC_KIND_SCALAR || face() || has(OSC_PORT_METER); }
+    bool meterKeys() const { return abiMinor == 5 && meter() && has(OSC_PORT_KEY); }
     bool indicator() const { return kind == OSC_KIND_SCALAR && (features & OSC_METER_INDICATOR); }
 };
 } // namespace openosc::plugin

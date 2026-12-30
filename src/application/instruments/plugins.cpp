@@ -2,6 +2,9 @@
 #include "openosc/application/controller.hpp"
 #include "openosc/application/plugin_capture.hpp"
 #include "openosc/board/current.hpp"
+#if defined(__arm__) && OPENOSC_BOARD == 703
+#include "openosc/companion/link.hpp"
+#endif
 #include "openosc/i18n/text.hpp"
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/platform/board.hpp"
@@ -10,6 +13,7 @@
 #include "openosc/platform/input_service.hpp"
 #include "openosc/plugin/abi.h"
 #include "openosc/decode/plugin_source.hpp"
+#include "openosc/decode/protocols/types.hpp"
 #include "openosc/plugin/extension.hpp"
 #include "openosc/plugin/session.hpp"
 #include "openosc/settings/instrument_state.hpp"
@@ -22,7 +26,7 @@
 #include <new>
 
 // Settings > Plugins (docs/PLUGINS.md): one card over plugin::Session. A file is read when it is chosen and
-// runs only after Enable, answered by a key pressed on the instrument itself. The session works a slice a
+// runs after a local Enable or a matching startup choice confirmed on the instrument. The session works a slice a
 // pass (servicePlugins) and gets copies: the measurement, the capture and the generator never wait for it,
 // and a waveform goes to the generator only from here, with its output off. A Scope plugin of ABI 0.2 may ask
 // for HOLD, a log line or a file with a result: done here, for a user who allowed it on the instrument itself,
@@ -67,6 +71,9 @@ struct ApplicationController::PluginScreen {
         switch (asked) {
         case PluginQuestion::Replace: return {tr(TextId::PluginReplaceTitle), tr(TextId::MsgLoad), text};
         case PluginQuestion::Allow: return {"Allow actions?", "Allow", text}; // English, as the rights it names.
+        case PluginQuestion::StartAtBoot: return {tr(TextId::PluginStartAtBoot), tr(TextId::PluginEnable), text};
+        case PluginQuestion::ReplaceStartup: return {tr(TextId::PluginReplaceStartup), tr(TextId::PluginEnable), text};
+        case PluginQuestion::ClearStartup: return {tr(TextId::PluginClearStartup), tr(TextId::PluginDisable), text};
         default: return {tr(TextId::PluginEnableTitle), tr(TextId::PluginEnable), text};
         }
     }
@@ -116,6 +123,20 @@ void ApplicationController::pluginReading(ui::MeterContext &context) {
     context.plugin = session.manifest()->name;
     context.pluginValue = pluginValue_;
     context.pluginStatus = session.status();
+    if (auto *e = session.extension(); e && e->has(OSC_PORT_CUES)) {
+        const auto &cues = e->cues();
+        const auto *rule = cues.active();
+        if (!rule || context.qcActive || context.voltageWarning || meterSelecting() != dmm::Function::Unknown) {
+            if (!session.readouts()) context.plugin = nullptr;
+            return;
+        }
+        if (cues.captioned()) context.pluginValue = rule->caption;
+        else if (!session.readouts()) context.plugin = nullptr;
+        if (cues.lit() && rule->rgb) {
+            context.pluginBand = rule->rgb;
+            context.pluginIndicator = rule->flags & OSC_RULE_BODY ? OSC_INDICATOR_WHITE : OSC_INDICATOR_TOP;
+        }
+    }
 }
 
 void ApplicationController::openPlugins(uint32_t now) {
@@ -136,6 +157,7 @@ void ApplicationController::openPlugins(uint32_t now) {
         plugins_ = new (memory) PluginScreen(session);
     }
     state_.settingsOpen = false;
+    if (fs_.mounted()) plugins_->card.loadPresets();
     session.browse(fs_);
     showPluginCard(0);
 }
@@ -183,7 +205,28 @@ void ApplicationController::servicePlugins(uint32_t now) {
     if (shutdownSequence_.active() || recoveryPending_) return;
     releasePluginHold();
     auto &session = plugin::Session::instance();
+    const bool starting = session.starting();
     const bool busy = data_.zeroBusy() || autoBusy() || bodeOwns() || recorder_ || data_.interleaveMeasurement().active();
+    if (auto *e = session.extension()) {
+        if (e->has(OSC_PORT_INSTRUMENT)) {
+            auto &gen = data_.generator();
+            const auto mode = state_.mode == MeasurementMode::Multimeter ? OSC_MODE_METER :
+                              state_.mode == MeasurementMode::Generator ? OSC_MODE_GENERATOR : OSC_MODE_SCOPE;
+            e->instrument(mode, (gen.enabled() ? unsigned(OSC_GEN_ENABLED) : 0U) |
+                                 (gen.onConfirmed() ? unsigned(OSC_GEN_CONFIRMED) : 0U), gen.settings().frequencyHz.value());
+        }
+        if (e->has(OSC_PORT_CUES)) {
+            const bool visible = !busy && panel_ == Panel::None && state_.mode == MeasurementMode::Multimeter && !state_.settingsOpen &&
+                                 meterSelecting() == dmm::Function::Unknown && !qc_.enabled;
+            if (e->observe(data_, now, visible)) dataRefresh_ = true;
+#if defined(__arm__) && OPENOSC_BOARD == 703
+            companion::BuzzerNote note;
+            auto &link = companion::link();
+            if (visible && !prefs_.meter.diodeTones && link.buzzerStatus().available && e->cues().note(now, note))
+                link.playBuzzer(&note, 1, false);
+#endif
+        }
+    }
     if (busy) decoder_.pausePlugin(now);
     if (!busy && !pluginControl_) servicePluginCapture(now);
     else if (recorder_ && pluginCapture_ && pluginCapture_->due(now)) returnPluginClock(now); // It can run for hours.
@@ -204,7 +247,7 @@ void ApplicationController::servicePlugins(uint32_t now) {
     }
     servicePluginControl(now, true);
     const bool running = session.active();
-    if (pluginRunning_ && !running && *session.error()) { // It stopped by itself.
+    if ((pluginRunning_ || (starting && !session.starting())) && !running && *session.error()) {
         if (plugins_ && plugins_->page == PluginScreen::Page::Picture) showPluginCard(PluginProperties::EnableRow);
         if (uiReady_) view_.notify(Tooltip::Critical, session.error(), now);
     }
@@ -441,6 +484,36 @@ void ApplicationController::pluginCardKeys(uint32_t keys, uint32_t now) {
     } else if (outcome == Outcome::Activate && item == Item::Allow) {
         askPlugin(session.active() ? PluginQuestion::Allow : PluginQuestion::Enable);
         return;
+    } else if (outcome == Outcome::Activate && item == Item::Autostart) {
+        if (*session.startupName() && (!session.active() || session.startsSelected())) askPlugin(PluginQuestion::ClearStartup);
+        else if (!session.active()) view_.notify(Tooltip::Unavailable, tr(TextId::PluginEnableFirst), now);
+        else askPlugin(*session.startupName() ? PluginQuestion::ReplaceStartup : PluginQuestion::StartAtBoot);
+        return;
+    } else if (outcome == Outcome::Activate && item == Item::Uart) {
+        if (!pluginKeyHere(now)) return;
+        const auto &preset = p.card.preset(navigator_.row());
+        decoding::protocols::BitClock clock;
+        const auto rate = data_.scopeMetadata().samplesPerSecond;
+        if (state_.mode != MeasurementMode::Oscilloscope || !data_.scopeRequest().frontend.enabled[preset.channel] ||
+            !data_.scopeEnabled() || !rate.valid()) {
+            view_.notify(Tooltip::Unavailable, tr(TextId::NoData), now);
+            return;
+        }
+        if (!decoding::protocols::BitClock::of(rate, preset.baud, clock)) {
+            view_.notify(Tooltip::Unavailable, tr(TextId::MsgUnsupportedSampleRate), now);
+            return;
+        }
+        auto settings = prefs_.scope.decoder;
+        plugin::Presets::apply(preset, settings);
+        if (!settings.valid()) { view_.notify(Tooltip::Unavailable, tr(TextId::NoData), now); return; }
+        applyDecoder(settings, now);
+        view_.notify(Tooltip::Done, preset.name, now);
+    } else if (outcome == Outcome::Activate && (item == Item::Sound || item == Item::Shortcut)) {
+        if (!pluginKeyHere(now)) return;
+        if (auto *e = session.extension()) {
+            if (item == Item::Sound) e->cues().allowSound(!e->cues().audible());
+            else e->cycleMeterKey();
+        } else view_.notify(Tooltip::Unavailable, tr(TextId::PluginEnableFirst), now);
     } else if (outcome == Outcome::Activate && item == Item::Save) {
         if (!pluginKeyHere(now)) return;
         if (session.saveProfile()) view_.notify(Tooltip::Done, tr(TextId::SettingsSaved), now);
@@ -460,6 +533,7 @@ void ApplicationController::askPlugin(PluginQuestion question) {
     const auto &session = plugin::Session::instance();
     const auto *m = session.manifest();
     if (question == PluginQuestion::Replace) utf8::copy(p.text, sizeof p.text, session.filename(p.card.wanted()));
+    else if (question == PluginQuestion::ClearStartup) utf8::copy(p.text, sizeof p.text, session.startupName());
     else if (!m) return;
     else if (question == PluginQuestion::Allow) {
         char rights[48];
@@ -479,11 +553,15 @@ void ApplicationController::pluginQuestionKeys(uint32_t keys, uint32_t now) {
     auto &p = *plugins_;
     auto &session = plugin::Session::instance();
     const auto asked = p.asked;
+    const bool startup = asked == PluginQuestion::StartAtBoot || asked == PluginQuestion::ReplaceStartup ||
+                         asked == PluginQuestion::ClearStartup;
     auto question = p.question();
     const auto outcome = navigator_.keys(keys, question);
     const bool answered = outcome == Outcome::Activate && navigator_.row();
     if (!answered) {
-        if (outcome == Outcome::Back || outcome == Outcome::Activate) showPluginCard(asked == PluginQuestion::Replace ? 0 : asked == PluginQuestion::Allow ? PluginProperties::AllowRow : PluginProperties::EnableRow);
+        if (outcome == Outcome::Back || outcome == Outcome::Activate)
+            showPluginCard(startup ? p.card.startupRow() : asked == PluginQuestion::Replace ? 0 :
+                           asked == PluginQuestion::Allow ? PluginProperties::AllowRow : PluginProperties::EnableRow);
         else showPlugins();
         return;
     }
@@ -493,6 +571,13 @@ void ApplicationController::pluginQuestionKeys(uint32_t keys, uint32_t now) {
         return;
     }
     if (!pluginKeyHere(now)) return;
+    if (startup) {
+        const bool saved = session.setStartup(asked != PluginQuestion::ClearStartup);
+        showPluginCard(p.card.startupRow());
+        if (saved) view_.notify(Tooltip::Done, tr(TextId::SettingsSaved), now);
+        else view_.notify(Tooltip::Critical, "Cannot save plugin startup", now);
+        return;
+    }
     if (asked == PluginQuestion::Allow) {
         if (session.active()) showPluginResult(now); // It may have stopped behind the question.
         if (!pluginPicture()) { showPluginCard(PluginProperties::AllowRow); return; }

@@ -7,6 +7,7 @@ import {crc32} from "node:zlib";
 import {abi} from "./tools/abi.mjs";
 import {Plugin, PluginError} from "./tools/host.mjs";
 import {envelope, monitor} from "./tools/monitor.mjs";
+import {presets} from "./tools/preset.mjs";
 import {describeAbi, PackageError, sourceName, stepOf} from "./tools/package.mjs";
 import {png} from "./tools/png.mjs";
 import {openRecord, RecordError} from "./tools/records.mjs";
@@ -18,6 +19,7 @@ const usage = `Usage: node osc-plugin.mjs COMMAND PLUGIN ... [options]
 
 PLUGIN is a directory with a plugin.json, which is compiled first, or an .OPL package.
 
+  preset UART.json [-o UART.OPR]     Pack named UART settings without a module.
   build DIRECTORY [-o FILE.OPL]     Compile and pack. The default file is DIRECTORY.OPL, here.
   info PLUGIN                       Check a package and show what it says about itself.
   eval PLUGIN READING...            A DMM plugin's result for each reading, in V, A, ohm, F, Hz or degrees C.
@@ -49,7 +51,7 @@ Scope plugins of ABI 0.2 and 0.4:
   --interval MS         The time between two records, 500 by default. The feature "ticks" gets a call every 250 ms.
   --ticks N             Calls after the last record.
 
-Extensions of ABI 0.3 take these too: --key sends F3, --ticks needs the port "timer", and --armed also allows requests.
+Extensions of ABI 0.3 and 0.5 take these too: --key sends F3, --ticks needs the port "timer", and --armed also allows requests.
   --cursors A,B         The cursors, as samples of the record.
   --absent PORT,PORT    Optional ports the instrument lacks.
 `;
@@ -160,6 +162,13 @@ const commands = {
         data.writeUInt32LE(crc32(data.subarray(0, -4)), data.length - 4);
         save(values.output, data);
     },
+    preset(values, file, ...rest) {
+        if (!file || rest.length) fail("preset takes one JSON file.");
+        let data;
+        try { data = JSON.parse(readFileSync(file, "utf8")); }
+        catch (error) { fail(error.message); }
+        save(values.output ?? "UART.OPR", presets(data));
+    },
     build(values, directory, ...rest) {
         if (!directory || rest.length) fail("build takes one directory.");
         const bytes = compile(directory);
@@ -180,7 +189,7 @@ const commands = {
     scope(values, path, ...sources) {
         if (!sources.length) fail("scope takes a plugin and one or more records.");
         const plugin = load(path, {absent: values.absent?.split(",")}), {extension} = plugin, scale = whole(values, "scale", 1, 10, 3);
-        for (const name of ["cursors", "absent"]) if (!extension && values[name] !== undefined) fail(`--${name} is for a plugin of ABI 0.3.`);
+        for (const name of ["cursors", "absent"]) if (!extension && values[name] !== undefined) fail(`--${name} is for a plugin of ABI 0.3 or 0.5.`);
         if (extension && values.png) fail("An extension gives no picture for --png: its widgets are listed.");
         const cursors = values.cursors?.split(",").map(text => number(text, "--cursors"));
         if (cursors && (cursors.length !== 2 || cursors.some(at => !Number.isInteger(at) || at < 0))) fail("--cursors takes two samples: A,B.");

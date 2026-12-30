@@ -562,11 +562,16 @@ private:
     void closeAwgFiles(bool toPanel);     // toPanel: back to WAVEFORM on its AWG file row.
     void showAwgFiles();
     void awgFileKeys(uint32_t keys, uint32_t now);
+    void deleteAwgFile(uint32_t now);
+    void clearAwgFiles(uint32_t now);
+    void forgetAwgFile(const char *path, uint32_t now);
+    void finishAwgClear(uint32_t now, bool stopped);
     void loadAwgFile(uint32_t now);
     [[gnu::noinline]] void serviceAwgFiles(uint32_t now);
     ui::SoftKeys awgSoftKeys() const;
     class AwgBrowser;
     AwgBrowser *awgFiles_ = nullptr;
+    bool confirmationAwg_ = false;
     // Analyze > Waveform clone (clone_keys.cpp, docs/WAVEFORM_CLONE.md): its draft on the LVGL heap while open.
     struct CloneWorkspace;
     CloneWorkspace *clone_ = nullptr;
@@ -585,7 +590,7 @@ private:
     // generator one while the panel shows it.
 #if OPENOSC_PLUGINS
     struct PluginScreen;
-    enum class PluginQuestion : uint8_t { Enable, Replace, Allow };
+    enum class PluginQuestion : uint8_t { Enable, Replace, Allow, StartAtBoot, ReplaceStartup, ClearStartup };
     PluginScreen *plugins_ = nullptr;
     PluginControl *pluginControl_ = nullptr;
     [[gnu::noinline]] void servicePluginControl(uint32_t now, bool available);

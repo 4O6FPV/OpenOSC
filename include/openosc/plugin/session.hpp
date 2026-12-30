@@ -12,7 +12,7 @@ class Extension;
 //
 // Everything slow is a slice a service() call: the directory, the file, the module's next block. Reading a
 // file never runs it. enable() instantiates the bytes that were checked, and only the application calls it,
-// for a key pressed on the instrument; nothing here starts a module by itself, after an error either.
+// for a local confirmation or the matching startup choice. A failed start is never retried in this boot.
 // A module gets copies and its result is checked before it shows here: it never changes a measurement,
 // the capture or an output.
 class Session {
@@ -24,6 +24,12 @@ public:
     Session &operator=(const Session &) = delete;
 
     void init(); // Before the first service(): clears the memory the startup code leaves alone.
+    // Once after init(). True schedules a lookup and verified load in service(), with permissions off.
+    bool boot(Filesystem &fs, bool skip);
+    bool starting() const;
+    const char *startupName() const; // Empty if no choice is saved.
+    bool startsSelected() const;
+    bool setStartup(bool enabled); // Only after a physical confirmation. Enabling needs a running plugin.
 #ifdef OPENOSC_GD32H737
     // The display lends a frame between refreshes. Return it only after closing the browser and the module.
     void attach(uint16_t *frame);
@@ -68,6 +74,8 @@ public:
     const char *status() const;
     // Changes with anything above or below: a view compares it before it draws again.
     uint32_t revision() const;
+    // Called after each accepted DMM packet, including multiple packets in one poll. No guest calls here.
+    static void meterPacket(DataAccess &data, uint32_t now);
 
     // The scalar profile: a finite value in the manifest's unit, for the reading now on the DMM's digits.
     bool hasValue() const;

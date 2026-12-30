@@ -246,11 +246,12 @@ export class Plugin {
      *   fft            {hz, bands}: the width of a band and 64 amplitudes.
      */
     event(kind, detail = {}, values, {now_ms = this.clock + 100, ...options} = {}) {
-        if (!this.extension) fail('Events need "abi": "0.3" in plugin.json.');
+        if (!this.extension) fail('Events need "abi": "0.3" or "0.5" in plugin.json.');
         this.extension.begin(kind, detail, now_ms);
         if (kind === "settings") Object.assign(this, {dropped: 0, shown: {readouts: [], status: ""}}); // Nothing of the old ones stays.
         const {result, control} = this.#idle({}, values, {...options, now_ms});
-        return {...result, widgets: this.extension.widgets, control};
+        return {...result, widgets: this.extension.widgets, control,
+            ...(this.extension.has("cues") ? {cue: this.extension.options.cue(now_ms)} : {})};
     }
 
     // One call without samples, on top of what is shown.

@@ -2,6 +2,7 @@
 #include "openosc/application/plugin_capture.hpp"
 #include "openosc/generator/waveform.hpp"
 #include "openosc/plugin/session.hpp"
+#include "openosc/plugin/preset.hpp"
 #include "openosc/ui/editors/property_list.hpp"
 
 namespace openosc::ui {
@@ -11,12 +12,15 @@ namespace openosc::ui {
 // it back.
 class PluginProperties final : public PropertyList {
 public:
-    enum class Item : uint8_t { File, Enable, Show, Allow, Capture, Parameter, Name, Input, Digits, Save };
+    enum class Item : uint8_t { File, Enable, Show, Allow, Capture, Parameter, Name, Input, Digits, Save, Sound, Shortcut, Autostart, Uart };
     using Preset = PluginCapture::Preset;
     explicit PluginProperties(plugin::Session &session) : session_(session) {}
     Item item(unsigned row) const;
     static constexpr unsigned EnableRow = 1, ShowRow = 2, AllowRow = 3; // AllowRow: with rights() alone.
     unsigned parameterRow(unsigned index) const { return ShowRow + 1 + (rights() ? 1 : 0) + (video() ? 1 : 0) + index; }
+    unsigned startupRow() const;
+    void loadPresets() { presets_.load(); }
+    const OscUartPreset &preset(unsigned row) const { return presets_[row - (count() - presets_.count())]; }
     unsigned wanted() const { return wanted_; } // The file chosen last: the owner selects it (it may ask first).
     // What the plugin asks to do by itself (OSC_FEATURE_HOLD, LOG, SAVE; 0: nothing), and as text: "HOLD, log, files".
     unsigned rights() const;
@@ -56,6 +60,7 @@ public:
 
 private:
     bool awg() const;
+    const OscMenu *menu(unsigned row) const;
     bool video() const;
     Preset captures() const; // The first one not offered: Stream is for a plugin of ABI 0.4 alone.
     bool selectable() const; // ABI 0.2: the user chooses the channel.
@@ -69,6 +74,7 @@ private:
     unsigned parameter(unsigned row) const { return row - parameterRow(0); }
     const plugin::Param &param(unsigned row) const { return session_.manifest()->params[parameter(row)]; }
     plugin::Session &session_;
+    plugin::Presets presets_;
     mutable generator::Settings preview_; // At the rate the plugin suggests, else at `rate_`.
     uint32_t rate_ = 0;
     double before_ = 0;

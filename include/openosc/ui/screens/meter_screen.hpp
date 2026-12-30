@@ -68,9 +68,10 @@ private:
     struct Indicator {
         uint8_t kind = 0;
         bool analog = false, unitAbove = false; // What the top band has under its texts.
-        bool operator==(const Indicator &o) const { return kind == o.kind && analog == o.analog && unitAbove == o.unitAbove; }
+        uint32_t rgb = 0;
+        bool operator==(const Indicator &o) const { return rgb == o.rgb && kind == o.kind && analog == o.analog && unitAbove == o.unitAbove; }
     };
-    void indicate(unsigned kind);
+    void indicate(unsigned kind, uint32_t rgb);
     bool banded() const;
     // Full width: digital, the sign row and what is free above it; analog, the rows above the sign.
     lv_area_t band() const;

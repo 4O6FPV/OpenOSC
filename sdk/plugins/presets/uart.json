@@ -1,0 +1,4 @@
+[
+    {"name": "187k5 8E1", "baud": 187500, "bits": 8, "parity": "even", "stop": 1, "format": "hex", "channel": 1},
+    {"name": "115k2 8N1", "baud": 115200, "channel": 1}
+]

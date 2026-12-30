@@ -61,6 +61,7 @@ struct MeterContext {
     // line. In QC check's place while that is off: the band, or the pill on the analog and trend displays.
     const char *plugin = nullptr, *pluginValue = "", *pluginStatus = "";
 #if OPENOSC_PLUGINS
+    uint32_t pluginBand = 0;
     uint8_t pluginIndicator = 0; // OSC_INDICATOR_*: a bright body or a band at its top, over the user's look.
     // The digits' picture (PluginFace), read while the DMM shows: valid until the next update(). Null: none.
     // Another revision: other digits at the same place.

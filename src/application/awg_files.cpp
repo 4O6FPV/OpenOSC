@@ -2,6 +2,7 @@
 #include "openosc/i18n/text.hpp"
 #include "openosc/storage/directories.hpp"
 #include "openosc/storage/layout.hpp"
+#include "openosc/storage/open_readers.hpp"
 #include "openosc/generator/waveform.hpp"
 #include <cctype>
 #include <cstdint>
@@ -70,8 +71,12 @@ void AwgFiles::row(const char *name, uint32_t bytes, uint32_t stamp, bool folder
     }
     ++count_;
 }
+bool AwgFiles::listedFile(const FILINFO &info, char (&relative)[NameBytes]) const {
+    return !(info.fattrib & (AM_HID | AM_SYS | AM_DIR)) &&
+           join(relative, sizeof relative, folder_, info.fname) && supportedName(relative);
+}
 bool AwgFiles::scan(unsigned first, const char *find) {
-    count_ = visible_ = 0; first_ = first; found_ = None; rolling_ = find != nullptr;
+    count_ = visible_ = fileCount_ = 0; first_ = first; found_ = None; rolling_ = find != nullptr;
     if (!fs_.mounted()) return fail(tr(TextId::MsgStorageNotAvailable));
     char path[AbsoluteBytes];
     absolute(path, sizeof path); // folder_ is a checked path: it fits.
@@ -106,19 +111,82 @@ bool AwgFiles::scan(unsigned first, const char *find) {
             continue;
         }
         char relative[NameBytes];
-        if (!join(relative, sizeof relative, folder_, info.fname) || !supportedName(relative)) continue; // Too long to remember.
+        if (!listedFile(info, relative)) continue;
+        ++fileCount_;
         row(info.fname, uint32_t(info.fsize), uint32_t(info.fdate) << 16 | info.ftime, false);
     }
     const FRESULT closed = f_closedir(&directory);
     rolling_ = false;
-    return result == FR_OK && closed == FR_OK && !gone ? true : fail(tr(TextId::MsgCannotReadOpenoscAwg));
+    if (result == FR_OK && closed == FR_OK && !gone) return true;
+    fileCount_ = 0; // Never offer Delete All on a partial listing.
+    return fail(tr(TextId::MsgCannotReadOpenoscAwg));
 }
 void AwgFiles::locate() {
     path_[0] = 0;
     if (!count_ || directory() || selected_ - first_ >= visible_) return;
     join(path_, sizeof path_, folder_, names_[selected_ - first_]); // Checked in scan.
 }
+bool AwgFiles::writable() {
+    if (!fs_.mounted()) return fail(tr(TextId::MsgStorageNotAvailable));
+    if (fs_.readOnly()) return fail(tr(TextId::MsgCheckFatRecovery));
+    if (storage::openReaders) return fail(tr(TextId::MsgAFileIsOpenOverUsb));
+    return true;
+}
+bool AwgFiles::eraseSelected() {
+    error_ = nullptr;
+    if (reading() || clearing_ || !*path_) return fail(tr(TextId::MsgNoFileSelected));
+    close(); // Drop any preview before unlinking its file.
+    if (!writable()) return false;
+    char full[AbsoluteBytes], relative[NameBytes];
+    FILINFO info{};
+    // FatFs also unlinks empty directories. Check that this is still the listed file.
+    if (!join(full, sizeof full, Layout::Awg, path_) || f_stat(full, &info) != FR_OK ||
+        !listedFile(info, relative) || std::strcmp(relative, path_) || info.fsize != bytes() ||
+        (uint32_t(info.fdate) << 16 | info.ftime) != stamp() || f_unlink(full) != FR_OK)
+        return fail(tr(TextId::MsgCannotDeleteFile));
+    return true;
+}
+bool AwgFiles::beginClear() {
+    error_ = nullptr;
+    if (reading() || clearing_ || !fileCount_) return fail(tr(TextId::MsgNoCsvFiles));
+    close();
+    if (!writable()) return false;
+    char folder[AbsoluteBytes];
+    absolute(folder, sizeof folder);
+    if (f_opendir(&clearDir_, folder) != FR_OK) return fail(tr(TextId::MsgCannotReadOpenoscAwg));
+    clearing_ = true;
+    erased_ = 0;
+    return true;
+}
+bool AwgFiles::stopClear() {
+    if (!clearing_) return true;
+    clearing_ = false;
+    return f_closedir(&clearDir_) == FR_OK || fail(tr(TextId::MsgCannotReadOpenoscAwg));
+}
+bool AwgFiles::clearStep(char (&removed)[NameBytes]) {
+    removed[0] = 0;
+    if (!clearing_) return false;
+    if (!writable()) { stopClear(); return false; }
+    // FatFs leaves the directory cursor past the entry just read. Bound skipped entries too.
+    FILINFO info{};
+    for (unsigned i = 0; i < 8; ++i) {
+        if (f_readdir(&clearDir_, &info) != FR_OK || !info.fname[0]) {
+            stopClear();
+            return fail(tr(TextId::MsgCannotReadOpenoscAwg)); // Fewer files than confirmed.
+        }
+        char relative[NameBytes], full[AbsoluteBytes];
+        if (!listedFile(info, relative)) continue;
+        if (!join(full, sizeof full, Layout::Awg, relative) || f_unlink(full) != FR_OK) {
+            stopClear();
+            return fail(tr(TextId::MsgCannotDeleteFile));
+        }
+        std::strcpy(removed, relative);
+        return ++erased_ < fileCount_ || stopClear();
+    }
+    return true;
+}
 bool AwgFiles::refresh() {
+    if (clearing_) return false;
     if (previewing()) close();
     error_ = nullptr;
     return settle(scan(selected_ / PageSize * PageSize));
@@ -135,7 +203,7 @@ bool AwgFiles::settle(bool ok) {
 }
 bool AwgFiles::move(int direction) {
     error_ = nullptr; // Not a preview's reason: false with error() is a failed page.
-    if (!count_ || !direction || reading()) return false;
+    if (!count_ || !direction || reading() || clearing_) return false;
     if (previewing()) close();
     selected_ = direction > 0 ? (selected_ + 1) % count_ : (selected_ + count_ - 1) % count_;
     if (selected_ / PageSize * PageSize != first_) return refresh();
@@ -144,7 +212,7 @@ bool AwgFiles::move(int direction) {
 }
 bool AwgFiles::enter() {
     error_ = nullptr;
-    if (reading() || !directory()) return false;
+    if (reading() || clearing_ || !directory()) return false;
     if (previewing()) close();
     const char *row = names_[selected_ - first_];
     char child[NameBytes]{}; // Going up: the folder left, selected again.
@@ -168,8 +236,7 @@ bool AwgFiles::enter() {
 ui::ImageList AwgFiles::list() const {
     ui::ImageList page;
     page.visible = visible_; page.selected = selected_; page.first = first_; page.total = count_;
-    absolute(location_, sizeof location_);
-    page.empty = tr(TextId::MsgNoCsvFiles); page.location = location_;
+    page.empty = tr(TextId::MsgNoCsvFiles); page.location = location();
     for (unsigned i = 0; i < visible_; ++i) {
         page.names[i] = names_[i];
         const uint32_t bytes = sizes_[i];
@@ -188,6 +255,7 @@ bool AwgFiles::open() {
     return open(path_);
 }
 bool AwgFiles::open(const char *path) {
+    if (clearing_) return false;
     close();
     error_ = nullptr;
     if (!supportedName(path)) return fail(tr(TextId::MsgNoFileSelected));

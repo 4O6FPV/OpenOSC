@@ -48,7 +48,7 @@ export function* replay(bytes, session, directory = ".") {
     const {absent, store = "", channel, tolerance = 1e-6} = session;
     if (typeof store !== "string" || !/^([0-9a-f]{2})*$/i.test(store)) fail("The session's store must be bytes in hex.");
     const plugin = new Plugin(bytes, {absent, store: Buffer.from(store, "hex")});
-    if (!plugin.extension) fail('A session is for a plugin of ABI 0.3.');
+    if (!plugin.extension) fail('A session is for a plugin of ABI 0.3 or 0.5.');
     let values = changed(plugin, plugin.manifest.params.map(p => p.initial), session.settings), {armed = false, held = false} = session, now_ms = 1000;
     if (session.events[0].event !== "start") plugin.event("start", {}, values, {now_ms, channel, armed, held});
 
@@ -63,6 +63,7 @@ export function* replay(bytes, session, directory = ".") {
             now_ms = next;
             [armed, held] = [allow, hold];
             if (settings) values = changed(plugin, values, settings);
+            if (kind === "meter" && detail.meter_held !== undefined) { detail.held = detail.meter_held; delete detail.meter_held; }
             const state = {now_ms, channel, armed, held};
             const result = kind === "record" ? plugin.scope(recordOf(detail, plugin, directory, channel), values, state) : plugin.event(kind, detail, values, state);
             yield {kind, now_ms, result, armed, record: plugin.sequence, source: detail.record, problems: expect === undefined ? [] : differences(expect, {...result, store: Buffer.from(plugin.extension.saved).toString("hex")}, tolerance)};

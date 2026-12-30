@@ -11,7 +11,7 @@ A plugin is one `.OPL` file with a small program that OpenOSC runs in a sandbox.
 > OpenOSC is in active development. Checks included computer tests and synthetic inputs on a ZT703S
 > (STM32) and a ZT706S (GD32H737). Both ran the `raster` example from SPI Flash with live Scope
 > captures. The ZT706S also ran the `tubes` example in DMM mode.
-> Verify readings and custom digits with a known input.
+> Autostart has been tested on a computer only. Verify readings and custom digits with a known input.
 
 Starting with [v0.24.7](https://github.com/bve/OpenOSC/releases/tag/v0.24.7), the ZT703S and ZT706S
 use the same `.OPL` files on STM32 and GD32H737. Build GD32H737 firmware from source.
@@ -25,9 +25,13 @@ Existing 0.1 and 0.2 plugins still run.
 Development builds also support [foreground Scope streams](PLUGIN_STREAMS.md) with ABI 0.4.
 This profile adds a 300 × 160 picture, native filtering and a temporary capture preset.
 Use the matching firmware and SDK. Firmware through v0.24.8 cannot load 0.4 packages.
+Development builds also support [instrument extensions](PLUGIN_INSTRUMENTS.md) with ABI 0.5.
+These add DMM rules, typed settings, Recorder input and configurable edge detection.
+You can use [UART presets](PLUGIN_INSTRUMENTS.md#uart-presets) without loading a module.
 The repository provides examples as source code. Firmware images contain no plugin packages.
 
 * [Use a plugin](#use-a-plugin)
+* [Start a plugin at power-on](#start-a-plugin-at-power-on)
 * [Build an extension](PLUGIN_EXTENSIONS.md)
 * [Write a Scope stream](PLUGIN_STREAMS.md)
 * [Write a plugin](#write-a-plugin)
@@ -40,7 +44,8 @@ The repository provides examples as source code. Firmware images contain no plug
 3. Open **Settings → Plugins → File** and choose the plugin. The instrument reads and checks the file. Nothing runs yet.
 4. Select **Enable** and confirm. The question names the plugin, its revision and its id.
 
-**Enable**, **Allow actions**, **Save** and **Send to generator** require a key on the instrument.
+Use a physical key on the instrument for **Enable**, **Autostart**, **Allow actions**,
+**Allow sound**, **DMM shortcut**, applying a UART preset, **Save** and **Send to generator**.
 
 On GD32H737 the plugin browser and running plugins use the second display buffer. This preserves the
 Scope record length. You may see tearing during redraws, and screen updates pause while a screenshot
@@ -54,15 +59,47 @@ and close the browser.
 | View | The latest result. Press **MENU** to open the DMM or the picture. |
 | Send to generator | For a waveform, in the place of **View**. Shows the number of points. |
 | Allow actions | Review the requested actions. Confirm to allow them until you leave the picture. |
+| Allow sound | Permit meter notes on a supported module until this plugin stops. |
+| DMM shortcut | Assign a long F1–F4 press on the DMM screen for this run. |
+| UART profile name | In Scope, press **MENU** to apply a [UART preset](PLUGIN_INSTRUMENTS.md#uart-presets) to the built-in decoder. |
 | Capture | Video plugins offer the current settings or a temporary capture preset. |
 | The plugin's settings | Up to 12 on a block plugin. Press **MENU** to edit. Left and Right change a value by one step, Up and Down by a larger one. **F4** restores the old value. |
-| Name, Input | The plugin's name, revision and source. Choose CH1 or CH2 for Scope input in ABI 0.2 through 0.4. |
+| Name, Input | The plugin's name, revision and source. Choose CH1 or CH2 for Scope input in ABI 0.2 through 0.5. |
 | Large digits | For a running DMM extension, choose Reading or Plugin. The original reading stays visible. |
 | Save | Store numeric settings, channel and any private extension data for this version of the package. |
+| Autostart | Remember one enabled plugin for future starts. Off by default. |
 
-After a restart, choose and enable the plugin again. A matching 0.2, 0.3 or 0.4 settings file in `/openosc/SETTINGS`
+### Start a plugin at power-on
+
+Autostart is available in development builds of the Full firmware. Enable the plugin and try it
+first. At the bottom of its card, select
+**Autostart**, move from **Cancel** to **Enable** and press **MENU** on the instrument.
+To change the choice, enable another plugin and confirm the replacement under **Autostart**.
+Only one plugin can start at power-on.
+
+OpenOSC keeps the normal startup mode. For example, a DMM face appears when you enter the DMM.
+Use **View** to open a picture or start a foreground stream. Capture presets and action permissions
+start off. Sending a waveform to the generator still requires a separate local action.
+
+**Disable** stops the current session. To stop future starts, select **Autostart** again on the saved
+plugin and confirm **Disable**. This leaves the current session running. Restoring the instrument's
+default settings clears the startup choice.
+
+Hold **F4** while turning on the instrument until the measurement screen appears to skip the plugin
+for one boot. You can then clear **Autostart** in **Settings → Plugins**, even if the file is missing.
+OpenOSC also skips the plugin on read-only storage or after a recorded fault. It tries at most once per
+boot. Only files visible in **File** are eligible. After renaming or updating a package, enable it
+and confirm **Autostart** again.
+
+The choice is stored in `/openosc/SETTINGS/PLUGBOOT.CFG`. The instrument checks the device-specific
+record, filename, module length and package CRC-32. These checks detect accidental changes. Anyone
+with write access to the Recovery disk can modify files there. Only use trusted storage and plugins.
+
+### Saved settings
+
+Use **Save** separately to remember plugin settings. A matching settings file for ABI 0.2 through 0.5 in `/openosc/SETTINGS`
 restores the saved values. The package checksum identifies the file. A missing or damaged profile starts
-with the author's defaults. Capture presets and permissions always start off.
+with the author's defaults.
 
 ### On the DMM
 
@@ -114,6 +151,10 @@ Build them with the [SDK](#set-up). Each is a starting point for your own.
 | [`bars`](../sdk/plugins/examples/bars) | Generator | Make a repeating video test line for the generator. |
 | [`cvbs`](../sdk/plugins/examples/cvbs) | CH1 | A grey picture from composite video with PAL or NTSC timing, with the line and field rates. |
 | [`harmonics`](../sdk/plugins/examples/harmonics) | Generator | One period of a sine with a harmonic of your choice added. |
+| [`junction`](../sdk/plugins/examples/junction) | DMM diode | Flash a band or the reading area on contact. Requires ABI 0.5. |
+| [`corrected`](../sdk/plugins/examples/corrected) | DC V or DC mV | Apply a gain and offset to a separate reading and record it in Recorder. Requires ABI 0.5. |
+| [`servo`](../sdk/plugins/examples/servo) | Scope | Decode pulse widths and measure the period and spread within the cursor interval. Requires ABI 0.5. |
+| [`sequence`](../sdk/plugins/examples/sequence) | Generator | Request two frequencies and restore the original setting. Requires ABI 0.5. |
 
 `cvbs` needs 6 to 30 MS/s and a record of at least 22 ms. The field rate appears when the record holds two field syncs.
 A record of 41 ms always does.
@@ -176,6 +217,8 @@ when checking a long record or trying a new video decoder.
 | Made for another plugin API version | Build the plugin again with the SDK of your OpenOSC version. |
 | The file is damaged | Copy the file again. |
 | The file has changed: select it again | Another file took its place. Choose it in **File** and enable it again. |
+| Startup plugin not found | Check that the saved filename appears in **File**, or clear **Autostart**. |
+| Startup plugin changed: enable it again | Check the new package, enable it and confirm **Autostart** again. |
 | *Name* stopped: instruction limit exceeded | The plugin took too long and was stopped. Tell its author the settings and send the record. |
 
 A plugin that fails is stopped and unloaded. Measurements, the capture and the generator go on without it.
@@ -322,13 +365,13 @@ node sdk/plugins/osc-plugin.mjs awg sdk/plugins/examples/harmonics --model zt706
 | `id` | The plugin's identity, such as `yourname.pressure`: 1 to 31 of `a-z 0-9 . _ -`. |
 | `name` | The name on the screen, up to 23 characters. |
 | `source` | What it works on, see below. |
-| `abi` | Set `"0.2"` for the extended block API, `"0.3"` for an extension or `"0.4"` for a [foreground stream](PLUGIN_STREAMS.md). Without this key the tool picks the earliest version that supports the manifest. |
-| `requires`, `optional` | [Extension ports](PLUGIN_EXTENSIONS.md#ports) for ABI 0.3. Use these in place of `features`. |
+| `abi` | Set `"0.2"` for the extended block API, `"0.3"` for an extension or `"0.4"` for a [foreground stream](PLUGIN_STREAMS.md). Use `"0.5"` for [instrument extensions](PLUGIN_INSTRUMENTS.md). Without this key the tool picks the earliest version that supports the manifest. |
+| `requires`, `optional` | [Extension ports](PLUGIN_EXTENSIONS.md#ports) for ABI 0.3 and 0.5. Use these in place of `features`. |
 | `features` | Optional list of the facilities the plugin uses. See [Block features](#block-features). |
 | `unit` | Scalar plugins only. Up to 7 characters. `-` shows none. `Ohm` and `degC` appear as Ω and °C. |
 | `decimals` | Scalar plugins only. 0 to 6, 3 if left out. |
 | `revision` | Your own version number from 1. Raise it with every file you give away. |
-| `params` | Up to 12 settings for a 0.2 block, a 0.3 extension or a 0.4 stream, four otherwise. Each has `label` (up to 15 characters), `default`, `min` and `max`. |
+| `params` | Up to 12 settings for a 0.2 block, a 0.3 or 0.5 extension or a 0.4 stream, four otherwise. Each has `label` (up to 15 characters), `default`, `min` and `max`. |
 | `files` | The C files, relative to the folder. |
 
 Texts are printable ASCII and appear in English in every language of the instrument.
@@ -468,8 +511,8 @@ The firmware writes a CSV in `/openosc/LOGS`, up to 256 KiB per boot. No filenam
 A job is one record, one table, one atlas or one idle event. Read `osc_input()`, write `osc_output()` and return
 
 - `OSC_MORE`: the block is used up, call again with the next one,
-- `OSC_AGAIN` for a Scope record in ABI 0.2 through 0.4 to continue on the same block,
-- `osc_seek(index)` for a Scope record in ABI 0.2 through 0.4 to continue at that sample, anywhere before `total`,
+- `OSC_AGAIN` for a Scope record in ABI 0.2 through 0.5 to continue on the same block,
+- `osc_seek(index)` for a Scope record in ABI 0.2 through 0.5 to continue at that sample, anywhere before `total`,
 - `OSC_DONE`: the job is finished, show the result. A plugin may finish before the last block,
 - any other number: an error. The plugin is stopped and the number is shown.
 
@@ -538,7 +581,7 @@ of settings. Their indices start at 1. Read with `PLUG:PAR? 1` and write with `P
 `PLUG:CHAN?` and `PLUG:CHAN 2` read and select the Scope channel. A video plugin keeps the selected
 channel while its picture is open. `PLUG:RES? 1` reads a scalar result or the first numeric readout.
 Use index 2 for the other readout. Writes are refused while actions are armed. These commands cannot
-select a file, start a plugin or grant permissions.
+select a file, start a plugin, configure autostart or grant permissions.
 
 `PLUG:STAT?` returns the status string with embedded quotes doubled. `PLUG:EXEC "RESET"`
 queues one message for an extension that declares `command`. See [desktop commands](SCPI_DESKTOP.md#plugins).

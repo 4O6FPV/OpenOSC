@@ -2691,6 +2691,7 @@
         "msg_cannot_delete_session": {
             "full": "حذف جلسه ممکن نیست"
         },
+        "msg_cannot_delete_file": "حذف فایل ممکن نیست",
         "msg_cannot_enable_output": {
             "full": "فعال‌سازی خروجی ممکن نیست"
         },
@@ -4343,6 +4344,11 @@
         },
         "plugins": "افزونه‌ها",
         "plugin_file": "فایل",
+        "plugin_autostart": "شروع خودکار",
+        "plugin_start_at_boot": "هنگام روشن شدن اجرا شود؟",
+        "plugin_replace_startup": "افزونه شروع جایگزین شود؟",
+        "plugin_clear_startup": "شروع خودکار غیرفعال شود؟",
+        "plugin_enable_first": "ابتدا افزونه را فعال کنید",
         "plugin_enable": "فعال‌سازی",
         "plugin_disable": "غیرفعال‌سازی",
         "plugin_enable_title": "افزونه فعال شود؟",

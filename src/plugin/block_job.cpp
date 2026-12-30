@@ -22,7 +22,7 @@ uint8_t *BlockJob::samples(Runtime &runtime) { return inputOf(runtime.memory()).
 uint8_t *BlockJob::others(Runtime &runtime) { return contextOf(runtime.memory()).other; }
 uint32_t BlockJob::samples() const {
     uint32_t count = std::min<uint32_t>(OSC_BLOCK_SAMPLES, input_.total - input_.offset);
-    if (minor_ == 3) {
+    if (extensionJob()) {
         const auto &extension = output_->extension;
         if (extension.has(OSC_PORT_EDGES)) count = std::min<uint32_t>(count, OSC_MAX_EDGES);
         // A uniformly sampled full-width trace fits the reply and instruction limit in one pass.
@@ -85,7 +85,7 @@ BlockJob::Step BlockJob::step(Runtime &runtime) {
         if (!streaming() || !scope()) return fail("Open the stream picture first");
         StreamProcessor(page).prepare(input_.step == 0);
     }
-    if (minor_ == 3) output_->extension.prepare(page, inputOf(page), previous_);
+    if (extensionJob()) output_->extension.prepare(page, inputOf(page), previous_);
     uint32_t status = 0;
     if (!runtime.step(InputHead + count, status)) return fail(runtime.error());
     if (status > uint32_t(minor_ >= 2 && scope() ? OSC_SEEK : OSC_MORE)) {
@@ -99,7 +99,7 @@ BlockJob::Step BlockJob::step(Runtime &runtime) {
     if (const char *reason = check(out, done)) return fail(reason);
     if (const char *reason = check(request, status)) return fail(reason);
     if (minor_ == 4 && !StreamProcessor(page).process(done)) return fail("Invalid stream request");
-    if (minor_ == 3) {
+    if (extensionJob()) {
         if (out.row_count || out.awg_count || request.awg_rate) return fail("Use typed extension outputs");
         if (const char *why = output_->extension.accept(page, input_, done, context_.flags & OSC_CONTEXT_ARMED))
             return fail(why);
@@ -159,7 +159,7 @@ bool BlockJob::draw(const OscOutput &out, uint8_t *page) {
 }
 void BlockJob::finish(const OscOutput &out, const OscRequest &request) {
     changed_ = touched_ || std::memcmp(&staged_, &result_, sizeof staged_);
-    if (minor_ == 3) {
+    if (extensionJob()) {
         changed_ = true;
         if (!tick()) dropped_ = 0;
         actions_ = request.actions;

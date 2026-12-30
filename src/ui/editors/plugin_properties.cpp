@@ -5,6 +5,7 @@
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/plugin/abi.h"
 #include "openosc/plugin/catalog.hpp"
+#include "openosc/plugin/extension.hpp"
 #include "openosc/ui/format/meter.hpp"
 #include <algorithm>
 #include <cmath>
@@ -93,13 +94,21 @@ const char *PluginProperties::notice() const {
     i18n::format<TextId::PluginNone>(notice_, sizeof notice_, plugin::Catalog::Directory);
     return notice_;
 }
-unsigned PluginProperties::count() const {
+unsigned PluginProperties::startupRow() const {
     const auto *m = session_.manifest();
-    return m ? parameterRow(m->paramCount) + 2U + PluginDisplay::instance().offersDigits() + (m->abiMinor >= 2 && (selectable() || m->paramCount || m->has(OSC_PORT_STORE))) : 1;
+    return m ? parameterRow(m->paramCount) + m->meterKeys() + m->has(OSC_PORT_SOUND) + 2U + PluginDisplay::instance().offersDigits() + (m->abiMinor >= 2 && (selectable() || m->paramCount || m->has(OSC_PORT_STORE))) : 1;
+}
+unsigned PluginProperties::count() const {
+    // Keep the choice accessible even if the saved file was removed or failed validation.
+    return startupRow() + (session_.manifest() || *session_.startupName()) + presets_.count();
 }
 PluginProperties::Item PluginProperties::item(unsigned row) const {
     const auto *m = session_.manifest();
+    if (row >= count() - presets_.count() && row < count()) return Item::Uart;
+    if (row == startupRow()) return Item::Autostart;
     if (!row || !m) return Item::File;
+    if (m->meterKeys() && row + 1 + m->has(OSC_PORT_SOUND) == startupRow()) return Item::Shortcut;
+    if (m->has(OSC_PORT_SOUND) && row + 1 == startupRow()) return Item::Sound;
     if (row == EnableRow) return Item::Enable;
     if (row == ShowRow) return Item::Show;
     if (row < parameterRow(0)) return row == AllowRow && rights() ? Item::Allow : Item::Capture;
@@ -109,13 +118,18 @@ PluginProperties::Item PluginProperties::item(unsigned row) const {
     if (row == m->paramCount + 2U && PluginDisplay::instance().offersDigits()) return Item::Digits;
     return row == m->paramCount + 1U ? Item::Input : Item::Save;
 }
+const OscMenu *PluginProperties::menu(unsigned row) const {
+    const auto *e = session_.extension();
+    const auto *m = e ? e->menu(parameter(row)) : nullptr;
+    return m && param(row).low == 0 && param(row).high == m->count - 1 ? m : nullptr;
+}
 PropertyKind PluginProperties::kind(unsigned row) const {
     switch (item(row)) {
     case Item::File: case Item::Capture: case Item::Digits: return PropertyKind::Choice;
     case Item::Show: return generator::PwmOnly && awg() ? PropertyKind::Info : PropertyKind::Action;
-    case Item::Enable: case Item::Allow: case Item::Save: return PropertyKind::Action;
+    case Item::Enable: case Item::Allow: case Item::Save: case Item::Sound: case Item::Shortcut: case Item::Uart: case Item::Autostart: return PropertyKind::Action;
     case Item::Input: return selectable() ? PropertyKind::Choice : PropertyKind::Info;
-    case Item::Parameter: return adjustable(param(row)) ? PropertyKind::Number : PropertyKind::Info;
+    case Item::Parameter: return menu(row) ? PropertyKind::Choice : adjustable(param(row)) ? PropertyKind::Number : PropertyKind::Info;
     default: return PropertyKind::Info;
     }
 }
@@ -126,11 +140,15 @@ TextId PluginProperties::nameId(unsigned row) const {
     case Item::Show: return !awg() ? TextId::MsgView : generator::PwmOnly ? TextId::ShapeArbitrary : TextId::CloneSend;
     case Item::Input: return TextId::GainInput;
     case Item::Save: return TextId::SettingsSave;
+    case Item::Autostart: return TextId::PluginAutostart;
     default: return TextId::Count;
     }
 }
 void PluginProperties::name(unsigned row, char *output, size_t capacity) const {
     switch (item(row)) {
+    case Item::Uart: utf8::copy(output, capacity, preset(row).name); break;
+    case Item::Shortcut: utf8::copy(output, capacity, "DMM shortcut"); break;
+    case Item::Sound: utf8::copy(output, capacity, "Allow sound"); break;
     case Item::Digits: utf8::copy(output, capacity, "Large digits"); break;
     case Item::Parameter: utf8::copy(output, capacity, param(row).label); break;
     case Item::Name: utf8::copy(output, capacity, session_.manifest()->name); break;
@@ -150,9 +168,26 @@ void PluginProperties::value(unsigned row, char *output, size_t capacity) const 
         break;
     }
     case Item::Digits: optionName(row, option(row), output, capacity); break;
+    case Item::Uart: std::snprintf(output, capacity, "UART %lu", (unsigned long)preset(row).baud); break;
+    case Item::Shortcut: {
+        const auto key = session_.extension() ? session_.extension()->meterKey() : 0;
+        if (key) std::snprintf(output, capacity, "Hold F%u", key);
+        else utf8::copy(output, capacity, tr(TextId::Off));
+        break;
+    }
+    case Item::Sound:
+        utf8::copy(output, capacity, tr(session_.extension() && session_.extension()->cues().audible() ? TextId::On : TextId::Off));
+        break;
     case Item::Allow: rightsText(output, capacity); break;
+    case Item::Autostart:
+        utf8::copy(output, capacity, session_.startsSelected() ? tr(TextId::On) :
+                   *session_.startupName() ? session_.startupName() : tr(TextId::Off));
+        break;
     case Item::Capture: utf8::copy(output, capacity, PluginCapture::name(capture())); break;
-    case Item::Parameter: setting(param(row), session_.param(parameter(row)), output, capacity); break;
+    case Item::Parameter:
+        if (menu(row)) optionName(row, option(row), output, capacity);
+        else setting(param(row), session_.param(parameter(row)), output, capacity);
+        break;
     case Item::Name: std::snprintf(output, capacity, "r%lu", static_cast<unsigned long>(m->revision)); break;
     case Item::Input: utf8::copy(output, capacity, input(*m, session_.channel())); break;
     case Item::Show:
@@ -170,6 +205,7 @@ void PluginProperties::value(unsigned row, char *output, size_t capacity) const 
 }
 unsigned PluginProperties::options(unsigned row) const {
     switch (item(row)) {
+    case Item::Parameter: return menu(row) ? menu(row)->count : 0;
     case Item::Digits: return 2;
     case Item::File: return session_.count();
     case Item::Capture: return unsigned(captures());
@@ -179,6 +215,7 @@ unsigned PluginProperties::options(unsigned row) const {
 }
 unsigned PluginProperties::option(unsigned row) const {
     switch (item(row)) {
+    case Item::Parameter: return menu(row) ? unsigned(session_.param(parameter(row))) : 0;
     case Item::Digits: return PluginDisplay::instance().digits();
     case Item::Capture: return unsigned(capture());
     case Item::Input: return session_.channel() - unsigned(OSC_SOURCE_SCOPE_CH1);
@@ -187,6 +224,11 @@ unsigned PluginProperties::option(unsigned row) const {
 }
 void PluginProperties::optionName(unsigned row, unsigned index, char *output, size_t capacity) const {
     switch (item(row)) {
+    case Item::Parameter: {
+        const auto *m = menu(row);
+        utf8::copy(output, capacity, m && index < m->count ? m->labels[index] : "");
+        break;
+    }
     case Item::Digits: utf8::copy(output, capacity, index ? "Plugin" : "Reading"); break;
     case Item::Capture: utf8::copy(output, capacity, PluginCapture::name(Preset(index))); break;
     case Item::Input: utf8::copy(output, capacity, input(*session_.manifest(), OSC_SOURCE_SCOPE_CH1 + index)); break;
@@ -195,6 +237,10 @@ void PluginProperties::optionName(unsigned row, unsigned index, char *output, si
 }
 bool PluginProperties::choose(unsigned row, unsigned index) {
     switch (item(row)) {
+    case Item::Parameter:
+        if (index >= options(row)) return false;
+        session_.setParam(parameter(row), index);
+        break;
     case Item::Digits: PluginDisplay::instance().digits(index != 0); break;
     case Item::Capture: capture_ = Preset(index); break;
     case Item::Input: session_.channel(uint8_t(OSC_SOURCE_SCOPE_CH1 + index)); break;
@@ -240,7 +286,11 @@ void PluginProperties::setNumber(unsigned row, int32_t count) {
     const double offset = s.inverse ? count / s.inverse : count * s.size;
     session_.setParam(parameter(row), count == s.count ? p.high : std::min(p.low + offset, p.high));
 }
-void PluginProperties::adjust(unsigned row, int count) { setNumber(row, number(row) + count); }
+void PluginProperties::adjust(unsigned row, int count) {
+    if (const auto *m = menu(row); m && count)
+        choose(row, (option(row) + (count > 0 ? 1 : m->count - 1)) % m->count);
+    else setNumber(row, number(row) + count);
+}
 int PluginProperties::coarseStep(unsigned row) const { return kind(row) == PropertyKind::Number ? steps(param(row)).coarse : 1; }
 void PluginProperties::result(const plugin::Session &session, char *output, size_t capacity) {
     const auto *m = session.manifest();

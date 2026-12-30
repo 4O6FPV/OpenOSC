@@ -178,7 +178,15 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
     if (bootStart_.armed) guardConfirmation_.armed(Board::milliseconds());
     performance_.start(DWT->CYCCNT);
 #if OPENOSC_PLUGINS
-    plugin::Session::instance().init();
+    auto &plugins = plugin::Session::instance();
+    plugins.init();
+    // A local escape on every boot. Also skip once after a recorded fault or watchdog stall.
+    const bool skip = !started_ || boot_diagnostics.lastCause || (Keypad::read() & Keypad::F4);
+#ifdef OPENOSC_GD32H737
+    if (plugins.boot(fs_, skip)) plugins.attach(display_.borrowForPlugin());
+#else
+    plugins.boot(fs_, skip);
+#endif
 #endif
     InputService::enable();
     while (true) {

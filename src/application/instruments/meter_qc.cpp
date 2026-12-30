@@ -1,4 +1,8 @@
 #include "openosc/application/controller.hpp"
+#if OPENOSC_PLUGINS
+#include "openosc/plugin/extension.hpp"
+#include "openosc/plugin/session.hpp"
+#endif
 #include "openosc/i18n/text.hpp"
 #include "openosc/measurement/meter_function.hpp"
 #include "openosc/storage/directories.hpp"
@@ -66,6 +70,14 @@ bool ApplicationController::qcLive(double &si) const {
 bool ApplicationController::meterQcHold(uint32_t holds, uint32_t now) {
     holds &= Keypad::F1 | Keypad::F2 | Keypad::F3 | Keypad::F4;
     if (!holds || state_.mode != MeasurementMode::Multimeter || panel_ != Panel::None || state_.settingsOpen || !uiReady_) return false;
+#if OPENOSC_PLUGINS
+    // A local, session-only assignment. The key that ends a running QC check remains available.
+    if (auto *e = plugin::Session::instance().extension(); e && !qc_.enabled && e->meterKey() &&
+        holds == (uint32_t(Keypad::F1) << (e->meterKey() - 1))) {
+        e->key(e->meterKey());
+        return true;
+    }
+#endif
     const auto f = qcFunction();
     if (f == dmm::Function::Unknown) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgQcNeedsReading), now); return true; }
     if (!dmm::QcSettings::supported(f)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgQcNotHere), now); return true; }

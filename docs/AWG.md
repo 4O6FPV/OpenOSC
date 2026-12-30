@@ -43,6 +43,17 @@ code
 
 On the ZT703S, this four-point table repeats at 10 Hz at 40 S/s. The ZT706S needs at least 20 codes per file.
 
+## Delete CSV files
+
+Open **Generator → Wave (F1) → AWG file** in the Full firmware.
+
+- **F2** deletes the highlighted CSV. It is inactive on folders and `../`.
+- **F3** deletes all listed CSV files in the current folder, including those on other pages. Subfolders, their contents and unlisted files stay untouched.
+
+Check the filename or the folder and file count in the confirmation. **Cancel** is selected first. Move down and press **MENU** to confirm. **F4** or **MODE** cancels the question. During **Delete all**, **F4** stops the operation. Files already deleted stay deleted.
+
+Deleting the source CSV leaves the waveform in memory and playback continues. OpenOSC clears the saved path for that file, so the waveform will no longer load at power-on.
+
 ## Load a waveform over SCPI/VISA
 
 `SOUR:ARB:DATA` accepts an IEEE 488.2 definite-length block of little-endian signed 16-bit integers. The block header declares the payload length in bytes. Each integer must be a code from 0 to 4095. End the SCPI message with LF or use USBTMC EOM. An interrupted transfer or an invalid code leaves the previous table in place.

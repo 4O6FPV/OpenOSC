@@ -1,0 +1,12 @@
+{
+    "id": "example.corrected",
+    "name": "Corrected voltage",
+    "abi": "0.5",
+    "requires": ["meter", "live", "recorder"],
+    "optional": ["key"],
+    "params": [
+        {"label": "Gain", "default": 1, "min": 0.5, "max": 2},
+        {"label": "Offset mV", "default": 0, "min": -100, "max": 100}
+    ],
+    "files": ["corrected.c"]
+}

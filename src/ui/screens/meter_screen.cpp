@@ -117,8 +117,10 @@ void MeterScreen::paint() {
 #if OPENOSC_PLUGINS
     look_ = own_;
     lv_obj_remove_event_cb(panel, drawBand);
-    if (indicator_.kind && !banded()) MeterStyles::indicate(look_, indicator_.kind);
-    else if (banded()) {
+    if (indicator_.kind && !banded()) {
+        MeterStyles::indicate(look_, indicator_.kind);
+        look_.colors[unsigned(MeterRole::Background)] = look_.palette.background = indicator_.rgb;
+    } else if (banded()) {
         lv_obj_add_event_cb(panel, drawBand, LV_EVENT_DRAW_MAIN, this);
         if (!indicator_.analog) // The texts on the band. The analog display has none there.
             for (const auto role : {MeterRole::Function, MeterRole::Details, MeterRole::Mode, MeterRole::Range}) look_.colors[unsigned(role)] = 0;
@@ -139,9 +141,13 @@ void MeterScreen::paint() {
     host_.dial().palette(look_);
 }
 #if OPENOSC_PLUGINS
-void MeterScreen::indicate(unsigned kind) {
+void MeterScreen::indicate(unsigned kind, uint32_t rgb) {
     if (kind > OSC_INDICATOR_TOP) kind = OSC_INDICATOR_OFF;
-    const Indicator indicator{uint8_t(kind), analog_, !analog_ && largeReading_};
+    // Black text and the jack symbols must stay legible even with a dark custom swatch.
+    if (!rgb) rgb = MeterStyles::indicator(kind).background;
+    else if ((rgb >> 16) * 299 + ((rgb >> 8) & 255) * 587 + (rgb & 255) * 114 < 145000)
+        rgb = (rgb >> 1 & 0x7f7f7f) + 0x808080;
+    const Indicator indicator{uint8_t(kind), analog_, !analog_ && largeReading_, rgb};
     if (indicator == indicator_) return;
     indicator_ = indicator;
     paint();
@@ -158,7 +164,7 @@ void MeterScreen::drawBand(lv_event_t *event) {
     const auto &self = *static_cast<const MeterScreen *>(lv_event_get_user_data(event));
     lv_draw_rect_dsc_t band;
     lv_draw_rect_dsc_init(&band);
-    band.bg_color = lv_color_hex(MeterStyles::indicator(OSC_INDICATOR_TOP).background);
+    band.bg_color = lv_color_hex(self.indicator_.rgb);
     const auto area = self.band();
     lv_draw_rect(lv_event_get_layer(event), &band, &area);
 }
@@ -543,7 +549,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
 #if OPENOSC_PLUGINS
     // The user put a plugin's number in the large digits: its band names it, the reading goes under them.
     const bool pluginDigits = plugin && context.pluginDigits && qcBand && !loopActive && MeterText::state(result) == DataStatus::Ok;
-    indicate(context.pluginIndicator); // The sign row's place and what is on it are known.
+    indicate(context.pluginIndicator, context.pluginBand); // The sign row's place and what is on it are known.
 #else
     constexpr bool pluginDigits = false;
 #endif
@@ -664,7 +670,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
 #endif
 #if OPENOSC_PLUGINS
     if (indicator_.kind) { // On a bright body or, the unit, on the band: the same colours, dark enough.
-        const uint32_t bright = MeterStyles::indicator(indicator_.kind).background;
+        const uint32_t bright = indicator_.rgb;
         if (!banded()) shownDigits = MeterStyles::readable(shownDigits, bright);
         if (!banded() || indicator_.unitAbove) shownUnitColor = MeterStyles::readable(shownUnitColor, bright);
     }

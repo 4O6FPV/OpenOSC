@@ -1,0 +1,12 @@
+{
+    "id": "example.sequence",
+    "name": "Frequency sequence",
+    "abi": "0.5",
+    "requires": ["instrument", "generator", "key", "timer"],
+    "params": [
+        {"label": "F3 action", "default": 1, "min": 0, "max": 2},
+        {"label": "First Hz", "default": 1000, "min": 100, "max": 10000},
+        {"label": "Second Hz", "default": 2000, "min": 100, "max": 10000}
+    ],
+    "files": ["sequence.c"]
+}

@@ -1,18 +1,18 @@
 #ifndef OPENOSC_PLUGIN_ABI_H
 #define OPENOSC_PLUGIN_ABI_H
 /*
- * OpenOSC plugin ABI 0.4: the one definition of what the instrument, a plugin and the packager agree on.
+ * OpenOSC plugin ABI 0.5: the one definition of what the instrument, a plugin and the packager agree on.
  * Included by the firmware (C++17), by a plugin (C11, wasm32) and by host tools, so it is plain C with
  * fixed layouts. The guide for authors is docs/PLUGINS.md.
  *
- * All integers and IEEE 754 binary64 fields are little endian. The 0.4 host also runs 0.1, 0.2 and 0.3 packages
+ * All integers and IEEE 754 binary64 fields are little endian. The 0.5 host also runs 0.1 through 0.4 packages
  * with their original layouts and limits. All extensions use previously unused space in the same page.
  */
 #include <stddef.h>
 #include <stdint.h>
 
 #define OSC_ABI_MAJOR 0
-#define OSC_ABI_MINOR 4
+#define OSC_ABI_MINOR 5
 
 #ifdef __cplusplus
 #define OSC_STATIC_ASSERT(condition, message) static_assert(condition, message)
@@ -79,7 +79,7 @@ typedef struct OscPackageHeader {
     char unit[8];        /* Of a scalar result. A block plugin names its units in OscReadout: "-" here. */
     uint8_t param_count; /* 0..OSC_MAX_PARAMS, or up to OSC_BLOCK_PARAMS for a block in 0.2. */
     uint8_t decimals;    /* Decimal places of a scalar result, 0..OSC_MAX_DECIMALS. */
-    uint8_t reserved[10]; /* 0.2 and 0.4: reserved[0] is the profile's feature bits. 0.3: required and optional port masks, two little-endian u32s. Unused bytes zero. */
+    uint8_t reserved[10]; /* 0.2 and 0.4: reserved[0] is the profile's feature bits. 0.3 and 0.5: required and optional port masks, two little-endian u32s. Unused bytes zero. */
     uint32_t crc32;      /* As in zlib, over bytes [0, 92) and then [96, end of file). */
 } OscPackageHeader;
 
@@ -237,7 +237,7 @@ typedef struct OscRequest {
     uint32_t awg_rate;    /* AWG: suggested samples per second. Zero keeps the current rate. */
 } OscRequest;
 
-/* ABI 0.4: foreground Scope blocks. These regions and 0.3 events are mutually exclusive. */
+/* ABI 0.4: foreground Scope blocks. These regions and extension events are mutually exclusive. */
 #define OSC_STREAM_WIDTH 300u
 #define OSC_STREAM_HEIGHT 160u
 #define OSC_STREAM_ROWS 4u
@@ -317,7 +317,7 @@ typedef struct OscOutput {
     };
 } OscOutput;
 
-/* ---- 0.3 extensions: osc_step_v1 with a page, including the 0.2 input/context/readouts ---- */
+/* ---- 0.3 and 0.5 extensions: osc_step_v1 with a page, including the 0.2 input/context/readouts ---- */
 enum {
     OSC_PORT_HOLD = 1u << 0,
     OSC_PORT_LOG = 1u << 1,
@@ -343,8 +343,14 @@ enum {
     OSC_PORT_GENERATOR = 1u << 21,
     OSC_PORT_RANGE = 1u << 22,
     OSC_PORT_STATS = 1u << 23,
+    OSC_PORT_INSTRUMENT = 1u << 24,
+    OSC_PORT_CUES = 1u << 25,
+    OSC_PORT_SOUND = 1u << 26,
+    OSC_PORT_THRESHOLD = 1u << 27,
+    OSC_PORT_RECORDER = 1u << 28,
 };
-#define OSC_KNOWN_PORTS 0xffffffu
+#define OSC_LEGACY_PORTS 0xffffffu
+#define OSC_KNOWN_PORTS 0x1fffffffu
 #define OSC_EVENT_OFFSET 2048u
 #define OSC_STORE_OFFSET 3088u
 #define OSC_REPLY_OFFSET 6784u
@@ -362,7 +368,7 @@ enum {
 enum {
     OSC_EVENT_START = 1, OSC_EVENT_RECORD = 2, OSC_EVENT_METER = 3, OSC_EVENT_KEY = 4,
     OSC_EVENT_TIMER = 5, OSC_EVENT_SETTINGS = 6, OSC_EVENT_COMMAND = 7, OSC_EVENT_RESULT = 8,
-    OSC_EVENT_FFT = 9
+    OSC_EVENT_FFT = 9, OSC_EVENT_INSTRUMENT = 10
 };
 enum {
     OSC_METER_VALID = 1, OSC_METER_HELD = 2, OSC_METER_AUTO = 4, OSC_METER_RELATIVE = 8,
@@ -391,7 +397,7 @@ typedef struct OscEvent {
     double meter_value, meter_secondary; /* Base units. Invalid values are NaN. */
     char command[64]; /* A PLUG:EXEC message, copied verbatim. */
     uint32_t edge_count, initial_level;
-    OscEdge edges[OSC_MAX_EDGES]; /* Rising (1) or falling (0) crossing of code 128. */
+    OscEdge edges[OSC_MAX_EDGES]; /* Rising (1) or falling (0). Default threshold: 128. */
     double minimum, maximum, mean, rms; /* Block statistics in unsigned code units. */
     double fft_hz; /* Frequency span of one band. */
     float bands[OSC_FFT_BANDS]; /* Peak amplitudes of consecutive FFT bands. */
@@ -401,6 +407,72 @@ typedef struct OscEvent {
     uint32_t pair_count, peak_index;
     double sum_xx, sum_xy, sum_yy, peak_xy;
 } OscEvent;
+
+/* UART.OPR is a sequence of 1..4 checksummed records without executable code. */
+#define OSC_UART_PRESETS 4u
+typedef struct OscUartPreset {
+    char magic[4], name[16];
+    uint32_t baud;
+    uint8_t bits, parity, stop_half_bits, msb_first, inverted, ascii, channel, reserved;
+    uint32_t crc;
+} OscUartPreset;
+OSC_STATIC_ASSERT(sizeof(OscUartPreset) == 36, "UART preset layout");
+
+/* ABI 0.5 extends event plugins only. Both regions were unused by 0.3. */
+#define OSC_INSTRUMENT_OFFSET 3032u
+#define OSC_OPTIONS_OFFSET 3344u
+#define OSC_RULES 6u
+enum {
+    OSC_DMM_UNKNOWN = 0, OSC_DMM_DC_V = 1, OSC_DMM_AC_V = 2, OSC_DMM_OHM = 3,
+    OSC_DMM_CONTINUITY = 4, OSC_DMM_DIODE = 5, OSC_DMM_CAPACITANCE = 6,
+    OSC_DMM_DC_A = 7, OSC_DMM_AC_A = 8, OSC_DMM_DC_MV = 9, OSC_DMM_AC_MV = 10,
+    OSC_DMM_DC_MA = 11, OSC_DMM_AC_MA = 12, OSC_DMM_TEMPERATURE = 13, OSC_DMM_LOOP = 14
+};
+enum {
+    OSC_READING_OFF = 0, OSC_READING_OK = 1, OSC_READING_OVERLOAD = 2,
+    OSC_READING_TRANSITION = 3, OSC_READING_STALE = 4, OSC_READING_MISSING = 5, OSC_READING_INVALID = 6
+};
+enum {
+    OSC_MODE_SCOPE = 1, OSC_MODE_METER = 2, OSC_MODE_GENERATOR = 3,
+    OSC_GEN_ENABLED = 1, OSC_GEN_CONFIRMED = 2
+};
+typedef struct OscInstrument {
+    double raw_value, full_scale, frequency_hz; /* Raw SI when paired, range in converted SI, requested GEN Hz. */
+    uint32_t raw_source, mode, generator_flags;
+    uint8_t function, range, status, secondary_source; /* One-based range, zero if unknown. */
+} OscInstrument;
+
+/* Rules operate on absolute live readings in base units. The first matching interval wins.
+ * A rule cannot apply to another quantity after a clamp or thermocouple conversion. */
+enum { OSC_RULE_BODY = 1 };
+typedef struct OscRule {
+    double low, high, hysteresis; /* Inclusive interval, extra margin to leave it. */
+    uint32_t function, source, rgb;
+    uint16_t on_ms, off_ms, pitch_hz; /* Zero pitch: silent. */
+    uint8_t pulses, confirm;
+    char caption[16];
+    uint16_t caption_ms, flags; /* Zero: until the contact ends, top band. */
+} OscRule;
+
+#define OSC_MENUS 4u
+#define OSC_CHOICES 6u
+typedef struct OscMenu {
+    uint32_t parameter, count;
+    char labels[OSC_CHOICES][12];
+} OscMenu;
+
+enum { OSC_SET_RULES = 1, OSC_SET_EDGES = 2, OSC_SET_MENUS = 4 };
+typedef struct OscOptions {
+    uint32_t set, rule_count, falling, rising; /* Falling below, rising at or above the ADC code. */
+    OscRule rules[OSC_RULES];
+    uint32_t menu_count;
+    OscMenu menus[OSC_MENUS];
+} OscOptions;
+
+OSC_STATIC_ASSERT(OSC_EVENT_OFFSET + sizeof(OscEvent) <= OSC_INSTRUMENT_OFFSET &&
+                  OSC_INSTRUMENT_OFFSET + sizeof(OscInstrument) <= OSC_REQUEST_OFFSET, "instrument layout");
+OSC_STATIC_ASSERT(OSC_STORE_OFFSET + OSC_STORE_BYTES <= OSC_OPTIONS_OFFSET &&
+                  OSC_OPTIONS_OFFSET + sizeof(OscOptions) <= OSC_OUTPUT_OFFSET, "options layout");
 
 typedef struct OscControl {
     uint32_t op, channel;

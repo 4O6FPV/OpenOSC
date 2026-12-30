@@ -8,6 +8,7 @@
 #include "openosc/plugin/package.hpp"
 #include "openosc/plugin/profile.hpp"
 #include "openosc/plugin/runtime.hpp"
+#include "openosc/plugin/startup.hpp"
 #ifdef OPENOSC_GD32H737
 #include "runtime/workspace.hpp"
 #include "openosc/display/display.hpp"
@@ -47,6 +48,8 @@ struct State final : scope::BackgroundReader {
         if (captured.valid()) abandon(true, 0);
     }
     Catalog catalog;
+    Startup startup;
+    bool starting = false;
     PackageFile file;
 #ifdef OPENOSC_GD32H737
     BlockJob job;
@@ -186,6 +189,10 @@ void State::open() {
 }
 void State::adopt() {
     const auto &package = file.package();
+    if (starting && !startup.matches(name, package.crc, package.wasmBytes)) {
+        lose("Startup plugin changed: enable it again");
+        return;
+    }
     if (again) {
         // Another module never takes the place of the one on show: a question about that one may be open.
         if (package.crc != crc || package.wasmBytes != wasmBytes) { lose("The file has changed: select it again"); return; }
@@ -398,6 +405,29 @@ void Session::init() {
     built = true;
     state().runtime().reset();
 }
+bool Session::boot(Filesystem &fs, bool skip) {
+    State &s = state();
+    s.fs = &fs;
+    if (!fs.mounted()) return false;
+    s.startup.load();
+    if (!*s.startup.name() || skip || fs.readOnly()) return false;
+    s.starting = true;
+    s.catalog.begin();
+    return true;
+}
+bool Session::starting() const { return state().starting; }
+const char *Session::startupName() const { return state().startup.name(); }
+bool Session::startsSelected() const {
+    const State &s = state();
+    return s.checked && s.startup.matches(s.name, s.crc, s.wasmBytes);
+}
+bool Session::setStartup(bool enabled) {
+    State &s = state();
+    if (!s.fs || !s.fs->mounted() || s.fs->readOnly() || reading() || s.armed) return false;
+    if (enabled && !s.active) return false;
+    ++s.revision;
+    return enabled ? s.startup.save(s.name, s.crc, s.wasmBytes) : s.startup.clear();
+}
 #ifdef OPENOSC_GD32H737
 void Session::attach(uint16_t *frame) {
     auto *workspace = new (frame) Workspace;
@@ -406,7 +436,7 @@ void Session::attach(uint16_t *frame) {
 }
 bool Session::release() {
     auto &s = state();
-    if (s.active || s.browsing || s.file.reading()) return false;
+    if (s.active || s.browsing || s.starting || s.file.reading()) return false;
     s.runtime().reset();
     s.job.bind(nullptr);
     interpreter = nullptr;
@@ -417,6 +447,7 @@ bool Session::release() {
 
 void Session::browse(Filesystem &fs) {
     State &s = state();
+    s.starting = false; // Opening the browser takes precedence over an unfinished startup.
     s.fs = &fs;
     s.browsing = true;
     s.file.close(); // One reading at a time. A stale file's comes after the list.
@@ -494,7 +525,7 @@ bool Session::enable() {
     }
     s.forgetResult();
     if (s.manifest.extension()) {
-        s.extension = &s.job.install(s.manifest.ports);
+        s.extension = &s.job.install(s.manifest.ports, s.manifest.abiMinor);
         s.extension->storeSize() = s.saved.size;
         std::memcpy(s.extension->store(), s.saved.bytes, s.saved.size);
     }
@@ -503,6 +534,7 @@ bool Session::enable() {
 }
 void Session::disable() {
     State &s = state();
+    if (s.starting) { s.starting = false; s.catalog.close(); }
     s.file.close();
     s.stop();
     s.error[0] = 0;
@@ -510,11 +542,24 @@ void Session::disable() {
 bool Session::active() const { return state().active; }
 void Session::service(DataAccess &data, uint32_t now) {
     State &s = state();
-    if (s.file.reading()) s.readFile();
+    if (s.file.reading()) {
+        s.readFile();
+        if (s.starting && !s.file.reading()) {
+            s.starting = false;
+            if (s.checked) enable();
+        }
+    }
     else if (s.catalog.reading()) {
         s.catalog.service();
         if (s.catalog.reading()) return;
-        if (*s.catalog.error()) s.refuse(s.catalog.error());
+        if (*s.catalog.error()) { s.starting = false; s.refuse(s.catalog.error()); }
+        else if (s.starting) {
+            // Only use a listed name. Never turn the contents of a settings file into a path.
+            const unsigned index = s.catalog.find(s.startup.name());
+            if (index < s.catalog.count()) select(index);
+            else s.refuse("Startup plugin not found");
+            if (!s.file.reading()) s.starting = false;
+        }
         ++s.revision;
     } else if (!s.active) {
         if (s.browsing && s.stale()) s.open();
@@ -528,6 +573,11 @@ bool Session::working() const { return state().job.running() && !state().catalog
 
 const char *Session::error() const { return state().error; }
 const char *Session::status() const { return *state().waiting ? state().waiting : state().job.result().status; }
+void Session::meterPacket(DataAccess &data, uint32_t now) {
+    if (!built) return;
+    auto &s = state();
+    if (s.extension && s.extension->observing() && s.extension->observe(data, now, true)) ++s.revision;
+}
 uint32_t Session::revision() const { return state().revision; }
 bool Session::hasValue() const { return state().hasValue; }
 double Session::value() const { return state().value; }

@@ -44,7 +44,8 @@ An [extension](PLUGIN_EXTENSIONS.md) with the `command` port can receive a messa
 `PLUG:EXEC "RESET"`. Supply 1 to 63 printable ASCII characters inside single or double quotes.
 Double the chosen delimiter to include it in the message. This queues a message for the plugin's next
 available event. Its meaning and the status reply depend on the extension. A full queue, missing port or
-armed session gives -221. The instrument requires a local key press to start a plugin and grant actions.
+armed session gives -221. Enabling a plugin, confirming [autostart](PLUGINS.md#start-a-plugin-at-power-on)
+and granting actions require a key press on the instrument. Each startup begins with actions disabled.
 
 In the Scope shortcut settings, `plugin` assigns the long press of F1–F4 to the active extension.
 MATH has an extra choice while the active plugin offers a curve. Read `DISP:CONT? MATH` for its current

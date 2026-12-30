@@ -4,6 +4,10 @@
 #include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
 #include "openosc/ui/components/recorder_view.hpp"
+#if OPENOSC_PLUGINS
+#include "openosc/plugin/extension.hpp"
+#include "openosc/plugin/session.hpp"
+#endif
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -21,7 +25,16 @@ constexpr Measurement Fields[] = {Measurement::PeakToPeak, Measurement::Frequenc
 constexpr unsigned FieldCount = sizeof Fields / sizeof *Fields;
 constexpr unsigned Meter = 2;
 constexpr uint32_t HintMs = 2500;
-constexpr const char *Sources[] = {"CH1", "CH2", "DMM"};
+constexpr unsigned Computed = Meter + 1;
+constexpr const char *Sources[] = {"CH1", "CH2", "DMM", "PLG"};
+bool pluginSource() {
+#if OPENOSC_PLUGINS
+    const auto *extension = plugin::Session::instance().extension();
+    return extension && extension->has(OSC_PORT_RECORDER);
+#else
+    return false;
+#endif
+}
 // A block of the GUI heap, taken only while LVGL keeps room after it for its draw descriptors, texts
 // and objects: the screen itself, and later its page of file names.
 void *guiBlock(size_t bytes) {
@@ -62,6 +75,7 @@ struct ApplicationController::RecorderScreen {
     ui::RecorderView view;
     dmm::LogContext context;
     unsigned source = 0, field = 0;
+    char computedLabel[12]{}, computedUnit[8]{};
     uint32_t sequence = 0, painted = 0, revision = 0, noticeUntil = 0, shownSecond = 0, shownCount = 0;
     uint64_t frameTime = 0;
     unsigned progress = 0;
@@ -91,30 +105,33 @@ struct ApplicationController::RecorderScreen {
     void clearNotice() { notice = nullptr; timedNotice = false; }
 
     const char *parameter() const {
-        return source == Meter ? meterField(context.function) : scope::Measurements::tag(unsigned(Fields[field]), probe);
+        if (source == Computed) return *computedLabel ? computedLabel : "--";
+        return source >= Meter ? meterField(context.function) : scope::Measurements::tag(unsigned(Fields[field]), probe);
     }
     const char *unit() const {
-        return source == Meter ? dmm::LogContext::siUnit(context.quantity) : scope::Measurements::unit(unsigned(Fields[field]), probe);
+        if (source == Computed) return computedUnit;
+        return source >= Meter ? dmm::LogContext::siUnit(context.quantity) : scope::Measurements::unit(unsigned(Fields[field]), probe);
     }
     // The probe type the next captures have. The DMM's readings name their own unit.
     void followProbe(const ApplicationController &app) {
-        if (source != Meter) probe = app.data_.scopeRequest().probeKind[app.view_.channelView().input(source)];
+        if (source < Meter) probe = app.data_.scopeRequest().probeKind[app.view_.channelView().input(source)];
     }
     uint64_t silence(const DataAccess &data) const {
         const auto &m = data.scopeMetadata();
-        if (source == Meter || m.rolling || !m.samplesPerSecond.valid()) return TrendRecorder::SilenceUs;
+        if (source >= Meter || m.rolling || !m.samplesPerSecond.valid()) return TrendRecorder::SilenceUs;
         const uint64_t capture = uint64_t(1000000.0 * m.samples / m.samplesPerSecond.value());
         return std::max<uint64_t>(TrendRecorder::SilenceUs, 2 * capture + 1000000);
     }
     bool manualHold(DataAccess &data) const {
         // A completed Single is rearmed on Run. Never discard a manually frozen frame.
-        return source == Meter ? data.meter().userHeld() : data.scopeHeld() && !data.scopeSingleDone();
+        return source >= Meter ? data.meter().userHeld() : data.scopeHeld() && !data.scopeSingleDone();
     }
     void preview(ApplicationController &app) {
         sourceHeld = manualHold(app.data_);
         app.readouts_.reset(app.data_);
         log.preview(app.data_.nowUs(), silence(app.data_));
         context = {};
+        *computedLabel = *computedUnit = 0;
         followProbe(app);
         sequence = 0;
         browser = Browser::Closed;
@@ -170,15 +187,15 @@ struct ApplicationController::RecorderScreen {
     }
     void start(ApplicationController &app) {
         auto &data = app.data_;
-        if (source == Meter) {
-            if (!context.valid()) { notice = tr(TextId::NoData); return; }
+        if (source >= Meter) {
+            if (source == Computed ? !pluginSource() || !*computedLabel : !context.valid()) { notice = tr(TextId::NoData); return; }
         } else if (data.scopeHeld() && !data.runScope()) { notice = tr(TextId::NoData); return; }
         followProbe(app);
         char name[TrendRecorder::SourceBytes];
         std::snprintf(name, sizeof name, "%s %s", Sources[source], parameter());
         app.readouts_.reset(data);
         // Only new acquisitions go to disk, never a previous preview or a frozen record.
-        sequence = source == Meter ? data.meter().live().sequence : data.scopeFrameSequence();
+        sequence = source >= Meter ? data.meter().live().sequence : data.scopeFrameSequence();
         clearNotice();
         if (!log.begin(name, unit(), data.nowUs(), silence(data))) {
             const auto status = log.status();
@@ -188,11 +205,35 @@ struct ApplicationController::RecorderScreen {
     }
     void sample(ApplicationController &app, uint32_t now, uint64_t us) {
         auto &data = app.data_;
-        if (source == Meter) {
+        if (source >= Meter) {
             const auto &m = data.meter();
             const auto &r = m.live();
             if (!r.sequence || r.sequence == sequence || m.status(us, TrendRecorder::SilenceUs) == DataStatus::Stale) return;
             sequence = r.sequence;
+#if OPENOSC_PLUGINS
+            if (source == Computed) {
+                auto &session = plugin::Session::instance();
+                if (pluginSource()) session.service(data, now); // One bounded event. Never run record jobs here.
+                const auto *e = session.extension();
+                const auto *value = e ? e->recorded(sequence) : nullptr;
+                Status status = Status::NoReading;
+                if (value) {
+                    const bool changed = std::strcmp(computedLabel, value->label) || std::strcmp(computedUnit, value->unit);
+                    if (!log.recording() && changed) {
+                        log.preview(r.timestampUs);
+                        std::memcpy(computedLabel, value->label, sizeof computedLabel);
+                        std::memcpy(computedUnit, value->unit, sizeof computedUnit);
+                    }
+                    if (changed && log.recording()) status = Status::OtherFunction;
+                    else if (m.held() || m.holding()) status = Status::Held;
+                    else if (r.primary.status == DataStatus::Overload) status = Status::Overload;
+                    else if (e->recordingGap()) status = Status::NoData;
+                    else if (r.primary.valid() && std::isfinite(value->value)) status = Status::Ok;
+                }
+                log.sample(r.timestampUs, value ? value->value : 0, status);
+                return;
+            }
+#endif
             const auto function = m.reported(r);
             const auto type = m.temperatureSettings().curve();
             const auto sensor = m.temperatureSettings().sensor;
@@ -240,7 +281,7 @@ struct ApplicationController::RecorderScreen {
         dirty = false;
         ui::RecorderFrame f;
         f.input = Sources[source];
-        f.meter = f.returnToMeter = source == Meter;
+        f.meter = f.returnToMeter = source >= Meter;
         f.field = parameter();
         f.unit = unit();
         f.message = notice;
@@ -301,7 +342,7 @@ struct ApplicationController::RecorderScreen {
                     break;
                 }
             }
-            f.meter = f.input == Sources[Meter];
+            f.meter = f.input == Sources[Meter] || f.input == Sources[Computed];
             cursor();
             if (log.end() == dmm::LogEnd::StorageFull) f.message = tr(TextId::LogEndStorageFull);
             else if (log.invalid()) f.message = tr(TextId::MsgCsvLoggingFailed);
@@ -337,7 +378,7 @@ void ApplicationController::openRecorder(uint32_t now) {
     auto &r = *recorder_;
     panel_ = Panel::Recorder;
     r.source = state_.mode == MeasurementMode::Multimeter ? Meter : view_.channelView().slot(selectedChannel_);
-    if (r.source != Meter && !data_.scopeRequest().frontend.enabled[selectedChannel_]) r.source ^= 1;
+    if (r.source < Meter && !data_.scopeRequest().frontend.enabled[selectedChannel_]) r.source ^= 1;
     r.preview(*this);
     r.view.create(activeTheme());
     r.paint(now);
@@ -393,7 +434,7 @@ void ApplicationController::serviceRecorder(uint32_t now) {
     if (r.log.state() == State::Preview && r.browser == Browser::Closed && r.sourceHeld != r.manualHold(data_))
         r.preview(*this); // A host may change HOLD while the preview is visible.
     if (recorderLive()) r.sample(*this, now, us);
-    if (!recorderLive() || r.source == Meter) {
+    if (!recorderLive() || r.source >= Meter) {
         if (readouts_.recordRunning()) readouts_.reset(data_);
         if (data_.scopeEnabled()) data_.skipScopeDisplayFrame();
     }
@@ -463,9 +504,10 @@ void ApplicationController::recorderKeys(const KeyEvents &events, uint32_t keys,
         r.browse(now);
     } else if (keys & Keypad::F1) {
         const auto channels = view_.channelView();
-        unsigned next = (r.source + 1) % 3;
-        if (next != Meter && !data_.scopeRequest().frontend.enabled[channels.input(next)]) ++next;
-        const auto mode = next == Meter ? MeasurementMode::Multimeter : MeasurementMode::Oscilloscope;
+        unsigned next = r.source + 1;
+        if (next > Computed || (next == Computed && !pluginSource())) next = 0;
+        if (next < Meter && !data_.scopeRequest().frontend.enabled[channels.input(next)]) ++next;
+        const auto mode = next >= Meter ? MeasurementMode::Multimeter : MeasurementMode::Oscilloscope;
         readouts_.reset(data_);
         panel_ = Panel::None;
         const auto result = selectMode(mode, now);
@@ -473,7 +515,7 @@ void ApplicationController::recorderKeys(const KeyEvents &events, uint32_t keys,
         if (result != ModeChange::Selected) { r.notice = tr(TextId::MsgRunModeBusyFinishTheCurrentOperation); return; }
         r.source = next;
         r.preview(*this);
-    } else if ((keys & Keypad::F2) && r.source != Meter) {
+    } else if ((keys & Keypad::F2) && r.source < Meter) {
         r.field = (r.field + 1) % FieldCount;
         r.preview(*this);
     }

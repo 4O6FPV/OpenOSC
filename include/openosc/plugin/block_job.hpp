@@ -28,7 +28,7 @@ public:
         uint16_t codes[OSC_AWG_MAX_POINTS];
     };
     static_assert(sizeof(Output) == OSC_CANVAS_HEIGHT * OSC_CANVAS_WIDTH, "Extensions share the canvas");
-    Extension &install(uint32_t ports) { return *new (&output_->extension) Extension(ports); }
+    Extension &install(uint32_t ports, unsigned minor = 3) { return *new (&output_->extension) Extension(ports, minor); }
     void previous(uint8_t code) { previous_ = code; }
     enum class Step : uint8_t { More, Done, Failed };
     explicit BlockJob(Output &output) : output_(&output) {}
@@ -95,6 +95,7 @@ private:
     const char *error_ = "";
     char message_[40]{};
     uint16_t codes_ = 0;
+    bool extensionJob() const { return minor_ == 3 || minor_ == 5; }
     uint8_t minor_ = 1, features_ = 0, previous_ = 0;
     bool running_ = false, touched_ = false, picture_ = false, changed_ = false;
 };

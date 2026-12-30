@@ -1,6 +1,7 @@
-// What ABI 0.3 adds to a step, as src/plugin/extension.cpp does it: the event beside the blocks of 0.2, and the checks of the
+// What the event ABI adds to a step, as src/plugin/extension.cpp does it: the event beside the blocks of 0.2, and the checks of the
 // typed answer. A change of the rules there has to be made here too.
 import {abi, bitsOf, items, named, read, records, write} from "./abi.mjs";
+import {Options} from "./cues.mjs";
 import {checkText, fail} from "./checks.mjs";
 import {grantedPorts, ports, sources} from "./package.mjs";
 
@@ -20,6 +21,8 @@ const replyHead = ["control", "point_count", "marker_count", "packet_count", "wi
 
 export class Extension {
     constructor(manifest, {absent, store = []} = {}) {
+        this.options = manifest.abiMinor === 5 ? new Options() : null;
+        this.instrument = {raw_value: NaN};
         this.declared = manifest.requires | manifest.optional;
         this.ports = grantedPorts(manifest, absent);
         // What every event carries, whatever its kind.
@@ -51,6 +54,8 @@ export class Extension {
     beginRecord() {
         this.#answered("record");
         this.current = {kind: eventKinds.record};
+        this.edgeOffset = 0;
+        this.edgeStart = undefined;
         this.#clear();
     }
     // {a, b}: record indices; null: the cursors are gone.
@@ -71,6 +76,7 @@ export class Extension {
     _settings({cursors}) {
         if (cursors !== undefined) return this.setCursors(cursors);
         this.widgets = [];
+        if (this.options) { this.options.reset(); this.options.rules = []; }
         this.gap = true;
     }
     _key({key = 3}) {
@@ -93,24 +99,50 @@ export class Extension {
         if (!(hz > 0) || bands?.length !== abi.OSC_FFT_BANDS) fail(`A spectrum has {hz, bands}: ${abi.OSC_FFT_BANDS} amplitudes and the width of one band.`);
         Object.assign(this.state, {fft_hz: hz, bands});
     }
-    // A reading of the DMM. GAP comes as on the instrument: after a pause, a change of the function, a lost or an invalid reading.
-    _meter({value = NaN, secondary = NaN, source, ms, sequence, ...flags}, now_ms) {
+    _instrument({mode, frequency_hz = 0, enabled = false, confirmed = false}) {
+        if (!Number.isFinite(frequency_hz) || frequency_hz < 0) fail("Invalid generator frequency.");
+        Object.assign(this.instrument, {mode: pick(named("OSC_MODE_"), mode, "Instrument mode"), frequency_hz,
+            generator_flags: (enabled ? abi.OSC_GEN_ENABLED : 0) | (confirmed ? abi.OSC_GEN_CONFIRMED : 0)});
+        if (mode !== "meter") this.options.reset();
+    }
+    // A reading of the DMM. GAP follows a pause, a function change or a lost or invalid reading.
+    _meter({value = NaN, secondary = NaN, source, ms, sequence, function: fn, status, range = 0,
+            full_scale = 0, raw_value = NaN, raw_source, secondary_source, ...flags}, now_ms) {
         const last = this.state, unknown = Object.keys(flags).find(name => !Object.hasOwn(meterFlags, name) || name === "valid");
         if (unknown) fail(`"${unknown}" is no part of a reading.`);
-        const number = pick(meterSources, source, "The source of a reading"), valid = Number.isFinite(value);
+        if (this.options) {
+            const i = this.instrument;
+            const f = pick(named("OSC_DMM_"), fn ?? "unknown", "DMM function");
+            const s = pick(named("OSC_READING_"), status ?? (Number.isFinite(value) ? "ok" : "invalid"), "Reading status");
+            if (s !== abi.OSC_READING_OK) value = NaN;
+            if (i.function !== f || i.status !== s || i.range !== range) this.gap = true;
+            if (!Number.isInteger(range) || range < 0 || range > 255 || !Number.isFinite(full_scale) || full_scale < 0)
+                fail("Invalid meter range.");
+            Object.assign(i, {function: f, status: s, range, full_scale, raw_value,
+                raw_source: raw_source ? pick(meterSources, raw_source, "Raw source") : 0,
+                secondary_source: secondary_source ? pick(meterSources, secondary_source, "Secondary source") : 0});
+        }
+        const valid = Number.isFinite(value);
+        const number = !valid && this.options && !source ? 0 : pick(meterSources, source, "The source of a reading");
         const at = ms ?? now_ms, next = (last.meter_sequence ?? 0) + 1 >>> 0, count = sequence ?? next, passed = at - (last.meter_ms ?? 0);
         const gap = flags.gap || this.gap || passed <= 0 || passed > MeterGapMs || count !== next || number !== last.meter_source;
         const all = {...flags, gap, valid}, bits = bitsOf(meterFlags, Object.keys(all).filter(name => all[name]));
         this.gap = !valid;
         Object.assign(last, {meter_flags: bits, meter_sequence: count, meter_ms: at, meter_source: number, meter_value: valid ? value : NaN, meter_secondary: secondary});
+        this.options?.sample(now_ms, last, this.instrument);
     }
 
     // The host's side of the page before a call. `samples` is the block at `offset` of a record, `previous` the code before it.
     place(memory, samples, offset, previous, input, context, other) {
+        if (this.options) {
+            memory.fill(0, abi.OSC_INSTRUMENT_OFFSET, abi.OSC_REQUEST_OFFSET);
+            write("OscInstrument", memory, abi.OSC_INSTRUMENT_OFFSET, this.instrument);
+            memory.fill(0, abi.OSC_OPTIONS_OFFSET, abi.OSC_OPTIONS_OFFSET + records.OscOptions.bytes);
+        }
         memory.fill(0, abi.OSC_EVENT_OFFSET, abi.OSC_EVENT_OFFSET + records.OscEvent.bytes);
         write("OscEvent", memory, abi.OSC_EVENT_OFFSET, {
             ...this.state, ...this.current,
-            ...samples.length && this.has("edges") ? edgesOf(samples, offset, previous) : {}, ...samples.length && this.has("stats") ? statistics(samples) : {},
+            ...samples.length && this.has("edges") ? edgesOf(samples, offset, previous, this) : {}, ...samples.length && this.has("stats") ? statistics(samples) : {},
             ...samples.length && other?.length && this.has("stats") ? moments(samples, input, context, other, this.state) : {},
         });
         if (this.has("store")) memory.set(this.store, abi.OSC_STORE_OFFSET);
@@ -120,6 +152,7 @@ export class Extension {
     // What the call answered, checked. Points, markers and packets gather in `found`; the rest takes effect with OSC_DONE.
     accept(memory, {total, done, armed}) {
         const reply = read("OscReply", memory, abi.OSC_REPLY_OFFSET, replyHead);
+        this.options?.accept(memory, this, done);
         this.#recordOutput(memory, reply, total);
         const {control, widget_count, store_size, clear_panel} = reply;
         if (!done) {
@@ -189,15 +222,21 @@ export class Extension {
     }
 }
 
-// The crossings of the middle code in one block.
-function edgesOf(samples, offset, previous) {
-    const edges = [], initial_level = Number(previous >= Middle);
+// Preserve hysteresis across consecutive blocks and when repeating a block.
+function edgesOf(samples, offset, previous, host) {
+    const {falling = Middle, rising = Middle} = host.options ?? {};
+    const edges = [], initial_level = offset === host.edgeStart ? host.initialLevel :
+        offset && offset === host.edgeOffset ? host.edgeLevel : Number(previous >= rising);
+    host.edgeStart = offset;
+    host.initialLevel = initial_level;
     let level = initial_level;
     samples.forEach((code, i) => {
-        const next = Number(code >= Middle);
+        const next = Number(code >= (level ? falling : rising));
         if (next !== level) edges.push({index: offset + i, level: next});
         level = next;
     });
+    host.edgeOffset = offset + samples.length;
+    host.edgeLevel = level;
     return {initial_level, edge_count: edges.length, edges};
 }
 function moments(samples, input, context, other, {cursor_a, cursor_b}) {

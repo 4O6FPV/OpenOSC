@@ -1,6 +1,6 @@
 # Build an OpenOSC extension
 
-ABI 0.3 is experimental. Use the SDK and firmware from the same source tree. One WebAssembly
+ABIs 0.3 and 0.5 are experimental. Use the SDK and firmware from the same source tree. One WebAssembly
 package runs on ZT703S and ZT706S with STM32 or GD32H737.
 
 > [!WARNING]
@@ -13,6 +13,9 @@ its own views and owns the instruments. One plugin runs at a time. The [plugin g
 covers installation, compiler setup and simpler APIs for sensor conversions, video, digit atlases
 and arbitrary generator tables. Existing 0.1 and 0.2 files still run.
 
+See [instrument extensions](PLUGIN_INSTRUMENTS.md) for ABI 0.5, including DMM flashes and
+sounds, named settings, Recorder, servo pulse decoding, frequency sequences and UART presets.
+
 ## Try the examples
 
 Compile from the repository root. The examples are source code for developing your own plugins.
@@ -24,6 +27,8 @@ node sdk/plugins/osc-plugin.mjs replay sdk/plugins/examples/autotest sdk/plugins
 ```
 
 Copy your package to `/openosc/PLUGINS` and enable it in **Settings → Plugins**.
+To load it at power-on, confirm [Autostart](PLUGINS.md#start-a-plugin-at-power-on) on its card.
+You still need to allow actions separately each time.
 Each example demonstrates a different integration.
 
 | Example | Try it on the instrument |
@@ -104,6 +109,8 @@ the [usual format](PLUGINS.md#pluginjson). Read them with `osc_param(0)` through
 | `panel`, `store` | Drawing commands on the plugin page or private bytes saved with the profile. |
 | `log`, `hold`, `save` | Request a log line, HOLD or a file. HOLD and files require `record`. |
 | `capture`, `range`, `single`, `generator` | Request temporary changes or a single acquisition. Review the permissions below. |
+
+For ABI 0.5 see the [additional ports](PLUGIN_INSTRUMENTS.md#new-inputs-and-options).
 
 ## Events and records
 

@@ -1,0 +1,15 @@
+{
+    "id": "example.junction",
+    "name": "Junction cues",
+    "abi": "0.5",
+    "requires": ["meter", "live", "cues"],
+    "optional": ["sound"],
+    "params": [
+        {"label": "Profile", "default": 0, "min": 0, "max": 1},
+        {"label": "Colour", "default": 0, "min": 0, "max": 2},
+        {"label": "Sound", "default": 0, "min": 0, "max": 1},
+        {"label": "Split mV", "default": 450, "min": 102, "max": 900},
+        {"label": "Flash", "default": 0, "min": 0, "max": 1}
+    ],
+    "files": ["junction.c"]
+}

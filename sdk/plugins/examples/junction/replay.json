@@ -1,0 +1,24 @@
+{
+    "absent": ["sound"],
+    "events": [
+        {"event":"meter", "function":"dc_v", "source":"dc_voltage", "value":0.6, "expect":{"cue":null}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.100, "expect":{"cue":null}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.101, "expect":{"cue":{"caption":"Schottky?", "rgb":16768000}}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.250, "after":80, "expect":{"cue":{"rgb":0}}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.449, "after":80, "expect":{"cue":{"rgb":16768000}}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.449, "after":80, "expect":{"cue":{"rgb":0}}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.4495, "expect":{"cue":{"caption":"Si?", "rgb":2289254}}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.450, "after":10, "expect":{"cue":{"caption":"Si?", "rgb":2289254}}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.900, "after":80, "expect":{"cue":{"rgb":0}}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.9005, "expect":{"cue":null}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.901, "expect":{"cue":null}},
+        {"event":"meter", "function":"diode", "status":"overload", "expect":{"cue":null,"status":"OL"}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.6, "expect":{"cue":{"rgb":2289254}}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.6, "meter_held":true, "expect":{"cue":null}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.6, "relative":true, "expect":{"cue":null}},
+        {"event":"meter", "function":"diode", "status":"stale", "expect":{"cue":null}},
+        {"event":"settings", "settings":{"Profile":1}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.6, "expect":{"cue":null}},
+        {"event":"meter", "function":"diode", "source":"dc_voltage", "value":0.6, "expect":{"cue":{"caption":"Si?"}}}
+    ]
+}

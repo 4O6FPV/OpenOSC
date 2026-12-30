@@ -3,13 +3,15 @@
 #include "openosc/platform/input.hpp"
 #include <cstdio>
 #include <new>
+#include <strings.h>
 #include <type_traits>
 
 // GEN > Waveform > AWG file (both boards, GitHub #175, docs/AWG.md): the /openosc/AWG list (its folders
 // too, GitHub #666: MENU opens one, "../" goes up), and the chosen
 // CSV read a slice a main-loop pass into the generator's stage (the waveform in force stays until the
 // whole file is validated), then committed. Up/Down select (the selected file's waveform beside the
-// list once it rests, AwgPreview), MENU (or Right, F1) loads, F4 back to WAVEFORM; MODE leaves as
+// list once it rests, AwgPreview), MENU (or Right, F1) loads. F2/F3 delete one or all listed CSVs
+// in this folder after confirmation (Nikonist, #816). F4 stops a clear or goes back to WAVEFORM. MODE leaves as
 // anywhere (the browser and an unfinished load go, serviceAwgFiles).
 namespace openosc {
 // Keep the prompt in the browser, with its validated stage. Cancel and F4 return to the same
@@ -18,6 +20,7 @@ class ApplicationController::AwgBrowser final : public AwgFiles {
 public:
     using AwgFiles::AwgFiles;
     AwgPreview preview;
+    char progress[24]{}; // F4 shows Stop and the number deleted, without a notice covering the key.
     using Table = generator::ArbitraryBanks::Table;
     static_assert(sizeof(Table) == sizeof(AwgPreview::Codes));
     // One table from the LVGL heap, when first needed: the preview's codes between loads, or (ZT703S,
@@ -71,6 +74,7 @@ void ApplicationController::openAwgFiles(uint32_t now) {
     refreshSoftKeys();
 }
 void ApplicationController::closeAwgFiles(bool toPanel) {
+    confirmationAwg_ = false;
     if (awgFiles_) {
         view_.dismissNotice(ApplicationView::Notice::AwgLoading);
         data_.generator().abortArbitrary(awgFiles_); // An unfinished load: the waveform in force stays.
@@ -90,6 +94,10 @@ void ApplicationController::showAwgFiles() {
 }
 void ApplicationController::awgFileKeys(uint32_t keys, uint32_t now) {
     if (!keys || !awgFiles_) return;
+    if (awgFiles_->clearing()) {
+        if (keys & Keypad::F4) finishAwgClear(now, true);
+        return;
+    }
     auto &choice = awgFiles_->choice;
     if (choice.file) {
         using Outcome = ui::PropertyNavigator::Outcome;
@@ -106,6 +114,17 @@ void ApplicationController::awgFileKeys(uint32_t keys, uint32_t now) {
     }
     if (keys & Keypad::F4) { closeAwgFiles(true); return; } // Also cancels a load in progress.
     if (awgFiles_->reading()) return;
+    if (keys == Keypad::F2 && *awgFiles_->path()) {
+        confirmOperation(ui::Confirmation(tr(TextId::MsgDeleteThisWaveform), tr(TextId::MsgDeleteSelectedWaveform), awgFiles_->name()),
+                         &ApplicationController::deleteAwgFile);
+        return;
+    }
+    if (keys == Keypad::F3 && awgFiles_->fileCount()) {
+        std::snprintf(confirmationText_, sizeof confirmationText_, "CSV (%u)  %s", awgFiles_->fileCount(), awgFiles_->location());
+        confirmOperation(ui::Confirmation(tr(TextId::LogDeleteAll), tr(TextId::MsgDeleteAllWaveforms), confirmationText_),
+                         &ApplicationController::clearAwgFiles);
+        return;
+    }
     if (keys & (Keypad::Up | Keypad::Down)) {
         if (!awgFiles_->move(keys & Keypad::Down ? 1 : -1) && awgFiles_->error()) view_.notify(Tooltip::Critical, awgFiles_->error(), now);
         showAwgFiles();
@@ -144,7 +163,16 @@ void ApplicationController::loadAwgFile(uint32_t now) {
 }
 void ApplicationController::serviceAwgFiles(uint32_t now) {
     if (!awgFiles_) return;
+    if (panel_ == Panel::Confirmation && confirmationAwg_) return;
     if (panel_ != Panel::AwgFiles) { closeAwgFiles(false); return; } // MODE, Remote, a shutdown, any other path.
+    if (awgFiles_->clearing()) {
+        char removed[AwgFiles::NameBytes];
+        awgFiles_->clearStep(removed);
+        if (*removed) forgetAwgFile(removed, now);
+        if (!awgFiles_->clearing()) finishAwgClear(now, false);
+        else if (*removed) refreshSoftKeys();
+        return;
+    }
     if (!awgFiles_->reading()) { // The list alone: the selected file's preview, a slice a pass.
         if (awgFiles_->choice.file) return; // Its stage holds the scratch (ZT703S).
         awgFiles_->lendPreview();
@@ -202,12 +230,61 @@ void ApplicationController::finishAwgFile(uint32_t rate, uint32_t now) {
     view_.notify(Tooltip::Done, text, now);
     closeAwgFiles(true);
 }
+void ApplicationController::forgetAwgFile(const char *path, uint32_t now) {
+    // Playback owns its table. Only the next boot depends on the deleted CSV.
+    if (strcasecmp(path, preferences_.awgFile())) return;
+    preferences_.awgFile(nullptr);
+    changed(now);
+}
+void ApplicationController::deleteAwgFile(uint32_t now) {
+    if (!awgFiles_) { leaveConfirmation(now); return; }
+    auto &files = *awgFiles_;
+    files.preview.release(files);
+    if (files.eraseSelected()) {
+        forgetAwgFile(files.path(), now);
+        fs_.refreshFree();
+    }
+    const char *error = files.error();
+    if (!files.refresh()) error = files.error();
+    leaveConfirmation(now);
+    view_.notify(error ? Tooltip::Critical : Tooltip::Done, error ? error : tr(TextId::MsgWaveformDeleted), now);
+}
+void ApplicationController::clearAwgFiles(uint32_t now) {
+    if (!awgFiles_) { leaveConfirmation(now); return; }
+    auto &files = *awgFiles_;
+    files.preview.release(files);
+    const bool started = files.beginClear();
+    leaveConfirmation(now);
+    if (!started) view_.notify(Tooltip::Critical, files.error(), now);
+}
+void ApplicationController::finishAwgClear(uint32_t now, bool stopped) {
+    auto &files = *awgFiles_;
+    if (stopped) files.stopClear();
+    const char *error = files.error();
+    char progress[96];
+    const i18n::Integer done{long(files.erased())}, total{long(files.fileCount())};
+    if (stopped) i18n::format<TextId::WaveformsCleanupStopped>(progress, sizeof progress, done, total);
+    else i18n::format<TextId::LogDeleted>(progress, sizeof progress, done, total);
+    if (files.erased()) fs_.refreshFree();
+    if (!files.refresh()) error = files.error();
+    showAwgFiles();
+    refreshSoftKeys();
+    view_.notify(error ? Tooltip::Critical : stopped ? Tooltip::Advisory : Tooltip::Done, error ? error : progress, now);
+}
 ui::SoftKeys ApplicationController::awgSoftKeys() const {
     if (awgFiles_ && awgFiles_->choice.file) return ui::SoftKeys::cancel("");
     ui::SoftKeys keys;
+    if (awgFiles_ && awgFiles_->clearing()) {
+        std::snprintf(awgFiles_->progress, sizeof awgFiles_->progress, "%u/%u", awgFiles_->erased(), awgFiles_->fileCount());
+        keys.keys[3] = {TextId::MsgStop, awgFiles_->progress, true};
+        return keys;
+    }
     keys.keys[3] = {TextId::Back, TextId::MsgWaveform, true};
-    if (awgFiles_ && awgFiles_->count() && !awgFiles_->reading())
+    if (awgFiles_ && awgFiles_->count() && !awgFiles_->reading()) {
         keys.keys[0] = {awgFiles_->directory() ? TextId::MsgOpen : TextId::MsgLoad, "MENU", true};
+        keys.keys[1] = {TextId::MsgDelete, "", *awgFiles_->path() != 0};
+        keys.keys[2] = {TextId::MsgDelete, TextId::MsgAll, awgFiles_->fileCount() != 0};
+    }
     return keys;
 }
 } // namespace openosc

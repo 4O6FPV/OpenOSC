@@ -23,7 +23,7 @@ bool known(const OscPackageHeader &header) {
     if (header.abi_minor == 4)
         return header.kind == OSC_KIND_BLOCK && !(header.reserved[0] & OSC_FEATURE_TICKS) &&
                (header.source == OSC_SOURCE_SCOPE_CH1 || header.source == OSC_SOURCE_SCOPE_CH2);
-    if (header.abi_minor == 3)
+    if (header.abi_minor == 3 || header.abi_minor == 5)
         return header.kind == OSC_KIND_EXTENSION &&
                (header.source == OSC_SOURCE_SCOPE_CH1 || header.source == OSC_SOURCE_SCOPE_CH2);
     const bool extended = header.abi_minor >= 2;
@@ -48,11 +48,19 @@ uint32_t mask(const uint8_t *p) {
 const char *ports(Manifest &m, const uint8_t *p) {
     const uint32_t required = mask(p), optional = mask(p + 4);
     if (!required || (required & optional)) return "Invalid plugin ports";
-    if (required & ~OSC_KNOWN_PORTS) return "Required port is unavailable";
-    m.ports = required | (optional & OSC_KNOWN_PORTS);
+    uint32_t available = m.abiMinor == 3 ? OSC_LEGACY_PORTS : OSC_KNOWN_PORTS;
+#if OPENOSC_BOARD != 703
+    available &= ~uint32_t(OSC_PORT_SOUND);
+#endif
+    if (required & ~available) return "Required port is unavailable";
+    m.ports = required | (optional & available);
     if ((m.has(OSC_PORT_TRACE | OSC_PORT_MARKER | OSC_PORT_DECODER | OSC_PORT_EDGES | OSC_PORT_CURSORS |
                OSC_PORT_STATS | OSC_PORT_HOLD | OSC_PORT_SAVE | OSC_PORT_REFERENCE | OSC_PORT_DUAL) && !m.scope()) ||
-        (m.has(OSC_PORT_LIVE) && !m.meter())) return "Missing plugin input";
+        (m.has(OSC_PORT_LIVE | OSC_PORT_CUES) && !m.meter()) ||
+        (m.has(OSC_PORT_SOUND) && !m.has(OSC_PORT_CUES)) ||
+        (m.has(OSC_PORT_THRESHOLD) && !m.has(OSC_PORT_EDGES))) return "Missing plugin input";
+    if (m.has(OSC_PORT_RECORDER) && (!m.has(OSC_PORT_LIVE) || m.scope() || m.controls() || m.has(OSC_PORT_LOG)))
+        return "Recorder needs a live DMM input without actions";
     // Translate only the facilities the legacy block job and settings screen understand.
     m.features = (m.ports & (OSC_PORT_HOLD | OSC_PORT_LOG | OSC_PORT_SAVE | OSC_PORT_DUAL | OSC_PORT_KEY | OSC_PORT_REFERENCE)) |
                  (m.has(OSC_PORT_TIMER) ? unsigned(OSC_FEATURE_TICKS) : 0);

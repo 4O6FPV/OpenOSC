@@ -1,0 +1,8 @@
+{
+    "id": "example.servo",
+    "name": "Servo pulses",
+    "abi": "0.5",
+    "requires": ["record", "edges", "threshold", "decoder"],
+    "optional": ["cursors", "marker", "panel"],
+    "files": ["servo.c"]
+}

@@ -1,5 +1,8 @@
 #include "openosc/gd32h737/hot_code.h"
 #include "openosc/instrument/data_access.hpp"
+#if OPENOSC_PLUGINS
+#include "openosc/plugin/session.hpp"
+#endif
 #include <algorithm>
 #include <utility>
 
@@ -106,6 +109,9 @@ void DataAccess::poll(uint32_t now) {
 #endif
             if (meter_.accept(packet, sizeof packet, timeUs_, dmm_.functionPending(meter_.latest()))) {
                 reportMeterStatus(meter_.latest().primary.status);
+#if OPENOSC_PLUGINS
+                plugin::Session::meterPacket(*this, now);
+#endif
 #if !defined(OPENOSC_LITE)
                 const auto &reading = meter_.recorded();
                 if (logger_.active())

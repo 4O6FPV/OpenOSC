@@ -18,7 +18,7 @@ public:
     static constexpr unsigned PageSize = ui::ImageList::Rows, NameBytes = generator::AwgFilename::Capacity;
     static constexpr uint32_t SliceBytes = 2048; // A pass's share: well under a millisecond of NOR reading.
     explicit AwgFiles(Filesystem &fs) : fs_(fs) {}
-    ~AwgFiles() { close(); }
+    ~AwgFiles() { stopClear(); close(); }
     AwgFiles(const AwgFiles &) = delete;
     AwgFiles &operator=(const AwgFiles &) = delete;
     static bool supportedName(const char *path) { return generator::AwgFilename::supported(path); }
@@ -42,11 +42,21 @@ public:
     const char *name() const { return count_ && selected_ - first_ < visible_ ? names_[selected_ - first_] : ""; }
     const char *path() const { return path_; }
     const char *folder() const { return folder_; }
+    const char *location() const { absolute(location_, sizeof location_); return location_; }
     bool directory() const { return count_ && selected_ - first_ < visible_ && folders_[selected_ - first_]; }
     // The selected file's size and FAT time as listed: with path(), what a preview read.
     uint32_t bytes() const { return path_[0] ? sizes_[selected_ - first_] : 0; }
     uint32_t stamp() const { return path_[0] ? stamps_[selected_ - first_] : 0; }
     unsigned count() const { return count_; } // With "../" below the top.
+    unsigned fileCount() const { return fileCount_; } // Listed CSV files across all pages, no folders.
+    // After confirmation only. Keep the current list until the caller has handled the removed
+    // path (it may be remembered for startup), then refresh on completion, error or cancellation.
+    bool eraseSelected();
+    bool beginClear();
+    bool clearStep(char (&removed)[NameBytes]); // At most one deletion. Empty path if none.
+    bool stopClear();
+    bool clearing() const { return clearing_; }
+    unsigned erased() const { return erased_; }
     // The selected file opened for reading (false: error()); then read() a slice at a time into `sink`
     // until it is done (true) or failed (false, error()); points() the codes it held.
     bool open();
@@ -63,6 +73,8 @@ public:
     const char *error() const { return error_; }
 private:
     bool fail(const char *message) { error_ = message; return false; }
+    bool writable();
+    bool listedFile(const FILINFO &info, char (&relative)[NameBytes]) const;
     // The page from `first`; `find`: a folder whose index goes to found_ (else None), its page listed
     // (rolling_: the pages go by until it is found). The folder gone: the top, false with error().
     bool scan(unsigned first, const char *find = nullptr);
@@ -82,6 +94,9 @@ private:
     mutable char location_[AbsoluteBytes]{};
     unsigned count_ = 0, selected_ = 0, first_ = 0, visible_ = 0, found_ = None;
     bool rolling_ = false;
+    DIR clearDir_{};
+    unsigned fileCount_ = 0, erased_ = 0;
+    bool clearing_ = false;
     FIL file_{};
     bool open_ = false, preview_ = false;
     generator::ArbitraryCsv csv_;
