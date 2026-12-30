@@ -8,6 +8,7 @@ class BlockJournal {
 public:
     static constexpr uint32_t BlockBytes = 4096;
     static constexpr uint32_t StockDiskBytes = 14 * 1024 * 1024;
+    static constexpr const char* StockDirectories[] = {"FIRMWARE   ", "APPLIC~1   ", "LOG        ", "PIC        ", "DATA       "};
     explicit BlockJournal(NorFlash& nor) : nor_(nor) {}
     bool supported() const;
     bool open(uint8_t* scratch);

@@ -12,7 +12,11 @@ FatCheckOperation::FatCheckOperation(BlockDevice& disk, Display& screen)
 bool FatCheckOperation::inspectForStartup(bool recover) {
     if (!recover && !disk_.readOnly() && !disk_.changed()) return true;
     startup_ = true;
-    const bool checked = guard_.verify(recover);
+    bool checked = guard_.verify(recover);
+    // Only on initial entry, before creating UPDATE or starting USB. Keep the
+    // disk protected until a second check has read the actual programmed NOR.
+    if (!checked && recover && guard_.readable() && !disk_.journaled() && completeStockFormat(workspace.source))
+        checked = guard_.verify(false);
     startup_ = false;
     return checked;
 }

@@ -17,7 +17,6 @@ constexpr uint8_t FatBootFlags = 3;
 constexpr unsigned PhysicalStateShift = 8;
 constexpr uint32_t DirectoryEntryBytes = 32;
 constexpr uint32_t AliasCount = 1024;
-constexpr const char* StockDirectories[] = {"FIRMWARE   ", "APPLIC~1   ", "LOG        ", "PIC        ", "DATA       "};
 
 int aliasIndex(const uint8_t* name) {
     if (std::memcmp(name, "OSCR", 4) || std::memcmp(name + 8, "DIR", 3)) return -1;

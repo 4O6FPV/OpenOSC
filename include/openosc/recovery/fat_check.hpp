@@ -18,8 +18,17 @@ public:
         return checker_.error() ? checker_.error() : disk_.error() ? disk_.error() : "DISK REMAINS READ ONLY";
     }
 private:
+    class StartupGuard final : public VolumeGuard {
+    public:
+        using VolumeGuard::VolumeGuard;
+        bool testStockFormat();
+        bool read(uint32_t sector, uint8_t* data) override;
+    private:
+        bool trial_ = false;
+    };
+    bool completeStockFormat(uint8_t* buffer);
     BlockDevice& disk_;
-    VolumeGuard guard_;
+    StartupGuard guard_;
     bool startup_ = false;
     void checkpoint() override;
     void progress(const char* phase, uint32_t done, uint32_t total) override;
