@@ -116,7 +116,7 @@
     "plugin_autostart": "자동 시작",
     "plugin_start_at_boot": "전원을 켤 때 시작할까요?",
     "plugin_replace_startup": "시작 플러그인을 바꿀까요?",
-    "plugin_clear_startup": "자동 시작을 끌까요?",
+    "plugin_clear_startup": "자동 시작을 해제할까요?",
     "plugin_enable_first": "먼저 플러그인을 켜세요",
     "plugin_enable": "켜기",
     "plugin_disable": "끄기",

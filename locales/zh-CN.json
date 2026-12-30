@@ -115,7 +115,7 @@
         "plugin_file": "文件",
         "plugin_autostart": "自动启动",
         "plugin_start_at_boot": "开机时自动启动？",
-        "plugin_replace_startup": "替换开机启动的插件？",
+        "plugin_replace_startup": "更换开机启动的插件？",
         "plugin_clear_startup": "关闭自动启动？",
         "plugin_enable_first": "请先启用插件",
         "plugin_enable": "启用",
