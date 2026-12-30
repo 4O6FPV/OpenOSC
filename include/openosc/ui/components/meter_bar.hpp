@@ -13,14 +13,10 @@ namespace openosc::ui {
 // scale), the numbers are thousands of counts without a unit; a blank or stale reading on the same
 // scale keeps the range's numbers. Temperature uses signed degree bands. Labels change only with the
 // scale, the decimals or the unit (no text work per packet).
-// GitHub #139: a notch marks each number's value on the segments, where valueX() places it; the
-// number is centred on it, the first starts and the last ends there. Each segment owns 1/Segments of
-// the scale over its cell (segment and gap), so the fill reaches a value's notch as it reaches the
-// value. A notch takes the numbers' colour over unlit segments and gaps and the face's colour over
-// lit ones (a cut): lighter or darker by the theme, never hidden by the fill. The two end notches are
-// two pixels wide, always in the numbers' colour. Every notch also protrudes NotchDepth rows below the
-// segments in the numbers' colour on any fill, clear of the numbers' ink. Notches move only with the
-// scale; the fill alone never moves them or the numbers.
+// GitHub #139, #806: digits stay centred on their notches except at the end caps. Interior
+// notches sit in the gaps on the ZT706S and on both diode scales. On the fixed 48-segment
+// bar they can cross a lit segment, where the face colour keeps them visible. The two end
+// caps are two pixels wide. All notches extend NotchDepth rows below the segments.
 class MeterBar {
 public:
     void create(lv_obj_t *parent);
@@ -34,8 +30,7 @@ public:
     void palette(const MeterPalette &palette); // Unlit segments, scale text, the face and the OL colour.
     void visible(bool value);                   // The analog dial replaces the bar.
     void top(int y);                            // Its rows from y (sign, segments, numbers); default Top.
-    // The unit after the last number (Measurement > Bar scale unit, default On): Off leaves the last
-    // number alone, ending at its notch. Relabels at once, without a new reading.
+    // Measurement > Bar scale unit toggles the last number's unit without waiting for a new reading.
     void unit(bool shown);
     static constexpr int Top = 63;
     static constexpr int Rows = 25; // From top(): the segments, then the numbers' 13 rows from 12 below.
@@ -44,18 +39,33 @@ public:
     lv_obj_t *segments() const { return bar_; } // Tests: the segments' area.
     // The segments centred in their 296 px block (MeterSummary::Width): (296 - 287) / 2. The minus
     // before them, SignWidth wide, reaches left of the block (its parents let it overflow).
-    static constexpr int Segments = 48, Pitch = 6, SegmentWidth = 5, BarX = 4, SignWidth = 8;
+    static constexpr int RowWidth = 296, SignWidth = 8;
     // The segments' rows, then the notches' protrusion below them: the bar's 10 rows down to the numbers'
     // label box, its top rows blank above the glyphs' ink (a gap of two rows in the scale font).
     static constexpr int SegmentHeight = 8, NotchDepth = 2, Height = SegmentHeight + NotchDepth;
-    static constexpr int Cells = Segments * Pitch, Width = Cells - (Pitch - SegmentWidth); // 288 units, 287 px.
-    // The column (in the parent, from BarX) of the value numerator / denominator of the full scale: the
-    // nearest pixel to its place, the full scale on the last segment's last pixel.
-    static constexpr int valueX(int numerator, int denominator) {
-        return BarX + std::min(Width - 1, (2 * numerator * Cells + denominator) / (2 * denominator));
+    static constexpr int Cells = 288, Width = Cells - 1; // Omit the last one-pixel gap.
+    static constexpr int BarX = (RowWidth - Width) / 2;
+    static constexpr int tickX(int tick, const dmm::CountScale &scale) {
+        if (!tick) return BarX;
+        if (tick == scale.ticks()) return BarX + Width - 1;
+        return BarX + boundary(tick, scale.ticks()) - (aligned(scale) ? 1 : 0);
     }
-    static constexpr int tickX(int index, int labels) { return valueX(index, labels - 1); } // A number's notch.
 private:
+    static constexpr int FixedSegments = 48, FixedPitch = Cells / FixedSegments;
+    static constexpr bool aligned(const dmm::CountScale &scale) {
+        return board::Current::Features.dmmCounts == board::DmmCounts::Counts66000 || scale == dmm::DiodeScale;
+    }
+    // Use a whole number of segments per minor division, aiming for about 50 across the bar.
+    static constexpr int segmentCount(const dmm::CountScale &scale) {
+        if (!aligned(scale)) return FixedSegments;
+        constexpr int Target = 50;
+        const int ticks = scale.ticks();
+        return ticks * std::max(1, (Target + ticks / 2) / ticks);
+    }
+    // Round segment and tick boundaries identically. The preceding pixel is the gap.
+    static constexpr int boundary(int index, int count) {
+        return (index * Cells + count / 2) / count;
+    }
     static constexpr int StateX = BarX + 118, StateWidth = 52; // The state caption over the scale numbers.
     static constexpr int LabelGap = 2; // Between neighbouring numbers and around the state caption.
     static void draw(lv_event_t *event);

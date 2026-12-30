@@ -216,9 +216,10 @@ bool AnalogDial::scale(unsigned decimals, const char *unit, dmm::CountScale coun
     std::memcpy(legend_, legend, sizeof legend_);
     // The labelled ticks in display units (MeterText::scaleNumber, shared with the bar); unknown
     // decimals: thousands of counts.
-    const int major = counts_.major;
-    for (int i = 0; i < counts_.labels(); ++i)
-        MeterText::scaleNumber(known ? counts_.tickValue(i * major) : i * major, known ? decimals : 0, labels_[i], sizeof labels_[i]);
+    for (int i = 0; i < counts_.labels(); ++i) {
+        const int tick = counts_.labelTick(i);
+        MeterText::scaleNumber(known ? counts_.tickValue(tick) : tick, known ? decimals : 0, labels_[i], sizeof labels_[i]);
+    }
     measure();
     if (shown()) lv_obj_invalidate(object_);
     return true;
@@ -329,7 +330,7 @@ float AnalogDial::clearRadius() const {
 [[gnu::noinline]] lv_area_t AnalogDial::numberArea(int major, const lv_area_t &face) const {
     const auto &e = extents_[std::clamp(major, 0, dmm::MaxScaleLabels - 1)];
     const auto g = geometry();
-    const float a = angle(float(major * counts_.major) / counts_.ticks()) * Degree, s = std::sin(a), c = std::cos(a);
+    const float a = angle(float(counts_.labelTick(major)) / counts_.ticks()) * Degree, s = std::sin(a), c = std::cos(a);
     const float clear = clearRadius();
     // The ink at a box's top left (x, y) lies inside the face (1 px margin) and `away` from the pivot.
     const auto fits = [&](int32_t x, int32_t y, float away) {
@@ -447,16 +448,16 @@ void AnalogDial::paint(lv_layer_t *layer) const {
     };
     const int ticks = counts_.ticks(), step = counts_.major;
     for (int i = 0; i <= ticks; ++i) {
-        const bool major = i % step == 0;
+        const bool numbered = i % step == 0, major = numbered || i == ticks; // The end is major without a number too.
         const float a = angle(float(i) / ticks) * Degree, s = std::sin(a), c = std::cos(a);
         // From inside the arc's outer edge (LVGL's arc: `radius` its outer edge), rounded (integer
         // coordinates: a cast would floor them, up to a pixel past the arc), never out of the stroke.
-        const float outer = g.radius - 1, inner = g.radius - (major ? 9 : 5);
+        const float outer = g.radius - 1, inner = g.radius - (major ? 9 : counts_.halfTick(i) ? 7 : 5);
         tick.width = look_.tickWidth + (major ? 1 : 0);
         tick.p1 = {lv_value_precise_t(std::lround(g.px + s * outer)), lv_value_precise_t(std::lround(g.py - c * outer))};
         tick.p2 = {lv_value_precise_t(std::lround(g.px + s * inner)), lv_value_precise_t(std::lround(g.py - c * inner))};
         if (hits(tick.p1.x, tick.p1.y, tick.p2.x, tick.p2.y, tick.width + 1)) lv_draw_line(layer, &tick);
-        if (!major) continue;
+        if (!numbered) continue;
         const lv_area_t box = numberArea(i / step, area);
         if (!hits(box.x1, box.y1, box.x2, box.y2, 0)) continue;
         number.text = labels_[i / step]; number.text_local = 1;

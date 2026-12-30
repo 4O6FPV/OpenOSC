@@ -17,9 +17,14 @@ void MeterBar::draw(lv_event_t *event) {
     lv_draw_rect_dsc_t on, off;
     lv_draw_rect_dsc_init(&on); lv_draw_rect_dsc_init(&off);
     on.bg_color = lv_color_hex(self.color_); off.bg_color = lv_color_hex(self.off_);
-    for (int i = 0; i < Segments; ++i) {
-        lv_area_t segment = {lv_coord_t(area.x1 + i * Pitch), area.y1, lv_coord_t(area.x1 + i * Pitch + SegmentWidth - 1), segmentsBottom};
+    const auto &scale = self.scale_;
+    const int count = segmentCount(scale);
+    int left = area.x1;
+    for (int i = 0; i < count; ++i) {
+        const int next = area.x1 + boundary(i + 1, count);
+        const lv_area_t segment = {lv_coord_t(left), area.y1, lv_coord_t(next - 2), segmentsBottom};
         lv_draw_rect(layer, i < self.lit_ ? &on : &off, &segment);
+        left = next;
     }
     // GitHub #139: each number's notch, a cut through a lit segment, the numbers' colour elsewhere; the
     // two ends always in the numbers' colour (the bar's end caps). Below the segments every notch
@@ -27,14 +32,18 @@ void MeterBar::draw(lv_event_t *event) {
     lv_draw_rect_dsc_t cut, mark;
     lv_draw_rect_dsc_init(&cut); lv_draw_rect_dsc_init(&mark);
     cut.bg_color = lv_color_hex(self.face_); mark.bg_color = lv_color_hex(self.muted_);
-    const int labels = self.scale_.labels();
-    for (int i = 0; i < labels; ++i) {
-        const int x = tickX(i, labels) - BarX;
-        const int first = x - (i + 1 == labels), last = x + (i == 0); // Widen the end marks inward.
+    const int ticks = scale.ticks();
+    for (int i = 0; i <= ticks; ++i) {
+        const bool half = scale.halfTick(i);
+        if (i % scale.major && !half && i != ticks) continue;
+        const int x = tickX(i, scale) - BarX;
+        const auto top = lv_coord_t(area.y1 + (half ? SegmentHeight / 2 : 0));
+        const int first = x - (i == ticks), last = x + (i == 0); // Widen the end marks inward.
         for (int column = first; column <= last; ++column) {
-            const bool lit = first == last && column % Pitch < SegmentWidth && column / Pitch < self.lit_;
+            const bool lit = !aligned(scale) && first == last &&
+                             column % FixedPitch != FixedPitch - 1 && column / FixedPitch < self.lit_;
             const auto x1 = lv_coord_t(area.x1 + column);
-            const lv_area_t notch = {x1, area.y1, x1, segmentsBottom}, protrusion = {x1, lv_coord_t(segmentsBottom + 1), x1, area.y2};
+            const lv_area_t notch = {x1, top, x1, segmentsBottom}, protrusion = {x1, lv_coord_t(segmentsBottom + 1), x1, area.y2};
             lv_draw_rect(layer, lit ? &cut : &mark, &notch);
             lv_draw_rect(layer, &mark, &protrusion);
         }
@@ -83,9 +92,6 @@ void MeterBar::visible(bool value) {
     visible_ = value;
     showTicks();
 }
-// Each number on its notch (GitHub #139): the first starts and the last ends there, the others are
-// centred on it. Move an intermediate label left only if a wide label to its right needs the space,
-// such as the full-scale label with the engineering unit (unless Bar scale unit is Off).
 void MeterBar::scale(dmm::CountScale counts, unsigned decimals, const char *unit) {
     const bool known = decimals <= 6;
     if (counts != scale_) lv_obj_invalidate(bar_); // Its notches move with it.
@@ -99,25 +105,39 @@ void MeterBar::unit(bool shown) {
     if (bar_) label();
 }
 void MeterBar::label() {
-    const auto counts = scale_;
+    const auto &counts = scale_;
     const bool known = decimals_ <= 6;
     const int labels = counts.labels(), last = labels - 1;
     const int stateLeft = StateX, stateRight = StateX + StateWidth; // The caption's box, as before.
-    int right = tickX(last, labels) + 1; // Past the last number's right edge, its notch.
+    const bool labelledEnd = counts.labelledEnd();
+    int right = labelledEnd ? BarX + Width : RowWidth;
     for (int i = last; i >= 0; --i) {
         char text[24];
-        MeterText::scaleNumber(counts.tickValue(i * counts.major), known ? decimals_ : 3, text, sizeof text);
+        const int tick = counts.labelTick(i);
+        const int x = tickX(tick, counts);
+        MeterText::scaleNumber(counts.tickValue(tick), known ? decimals_ : 3, text, sizeof text);
+        unsigned font = 12;
+        int digits = Elements::textWidth(text), width = digits;
         if (i == last && unitShown_ && *unit_) {
             const size_t length = std::strlen(text);
             std::snprintf(text + length, sizeof text - length, " %s", unit_);
+            width = Elements::textWidth(text);
+            // On a partial last division keep the digits on their notch even for "600 mA".
+            if (!labelledEnd && x - (digits - 1) / 2 + width > right) {
+                font = 11;
+                width = Elements::textWidth(text, font);
+                text[length] = 0;
+                digits = Elements::textWidth(text, font);
+                text[length] = ' ';
+            }
         }
-        lv_point_t size;
-        lv_text_get_size(&size, text, Elements::font(12), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        const int width = std::max(1, int(size.x));
-        const int tick = tickX(i, labels);
-        const int ideal = i == last ? tick + 1 - width : i ? tick - (width - 1) / 2 : tick;
+        const int ideal = i == last && labelledEnd ? x + 1 - width : i ? x - (digits - 1) / 2 : x;
         const int left = std::min(ideal, right - width);
         auto *number = ticks_[i];
+        if (lv_obj_get_style_text_font(number, LV_PART_MAIN) != Elements::font(font)) {
+            lv_obj_set_style_text_font(number, Elements::font(font), 0);
+            lv_obj_set_style_pad_top(number, font == 11 ? 1 : 0, 0);
+        }
         Elements::setText(number, text);
         lv_obj_set_width(number, width);
         lv_obj_set_x(number, left);
@@ -143,7 +163,8 @@ void MeterBar::update(const dmm::Result &result, DataStatus health, uint32_t acc
     const auto color = over ? overload_ : value.status == DataStatus::Ok ? accent : 0x64748b;
     const int magnitude = std::abs(value.counts);
     const int full = value.scale.fullScale;
-    const int lit = over ? Segments : std::min(Segments, (magnitude * Segments + full - 1) / full);
+    const int count = segmentCount(value.scale);
+    const int lit = over ? count : std::min(count, (magnitude * count + full - 1) / full);
     // The numbers follow the range: a scale, decimals or unit of their own (the same counts at 2.5 V
     // and 25 V differ by their decimals); unknown decimals keep the range's numbers on the same scale.
     const unsigned decimals = value.decimals(result);

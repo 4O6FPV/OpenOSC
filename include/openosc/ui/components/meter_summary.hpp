@@ -20,7 +20,7 @@ namespace openosc::ui {
 // digits (GitHub #185): a mix of prefixes, an overload or no reading keep every unit.
 class MeterSummary {
 public:
-    static constexpr int Width = 296, Columns = 3, ColumnGap = 4, ColumnWidth = (Width - (Columns - 1) * ColumnGap) / Columns;
+    static constexpr int Width = MeterBar::RowWidth, Columns = 3, ColumnGap = 4, ColumnWidth = (Width - (Columns - 1) * ColumnGap) / Columns;
     // Digital: the block's rows from its top (no meta row there any more): MIN/MAX/AVG's row, the bar.
     // Lowered: how far below the block's top rows they sit (the screen keeps its equal gaps above them).
     static constexpr int CompactRow = 14;
