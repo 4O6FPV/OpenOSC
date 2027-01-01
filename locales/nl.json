@@ -206,6 +206,7 @@
             "short": "Uitschakelen: duur"
         },
         "settings_generator_at_startup": "Generator bij opstarten",
+        "settings_generator_keep_powered": "Module aan laten",
         "settings_generator_reference": "1 kHz-referentie",
         "settings_battery_gain": "Batterijversterking",
         "settings_battery_offset": "Batterij-offset",

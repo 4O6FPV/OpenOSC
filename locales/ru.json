@@ -254,6 +254,7 @@
             "full": "Генератор при включении",
             "short": "Генератор при старте"
         },
+        "settings_generator_keep_powered": "Оставлять модуль включённым",
         "settings_generator_reference": "Опорный сигнал 1 kHz",
         "settings_battery_gain": {
             "full": "Коэффициент батареи",

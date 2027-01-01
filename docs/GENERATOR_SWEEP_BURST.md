@@ -6,6 +6,15 @@ Press **MENU** to accept a field or **F4** to cancel the edit. Press **F4** agai
 
 The ZT706S has a separate generator module. Its built-in waveforms have amplitude, duty (square only), preset and layout controls. The ZT703S with GD32H737 supports a PWM square wave only. Sweep and burst require the ZT703S DAC. Selecting [Arbitrary](AWG.md) or a frequency preset returns to continuous operation.
 
+## ZT706S generator power
+
+By default, the ZT706S cuts power to the module when the output is off. Two switches under **Settings → Device → Power → Generator** change this behavior. Both default to **Off** on the ZT706S.
+
+- **1 kHz reference** supplies the probe compensation square wave in Scope while the manual output is off. Starting a waveform takes priority. Stopping it returns to the reference while Scope remains active.
+- **Keep module powered** powers the module even when idle. With both outputs off, the firmware sends a zero waveform. The module stays powered through Scope and DMM changes, so starting another waveform skips the cold start.
+
+**Cold start.** Whenever the module receives power, it can briefly output its own 1 kHz square wave of about 5 V before it receives the first waveform. This can also happen when enabling **Keep module powered**. The firmware allows 200 ms for startup, then sends the first frame in about 0.53 s. The module can take longer to respond. Leave the jack disconnected from sensitive circuits until the requested output has settled.
+
 ## DAC voltage and calibration
 
 **Params** shows the peak-to-peak amplitude and the midpoint of the DAC range as **Offset**. Moving either by one step (about 50 mV) selects **Custom** and reveals **DAC min** and **DAC max** below **Offset**. Moving the offset preserves the span. Increasing amplitude expands the range around the midpoint until one end reaches a limit. A PWM square has a fixed logic level. Select a DAC level to edit its voltage.

@@ -185,6 +185,7 @@
     "settings_wake_on_measurement": "측정 시 화면 켜기",
     "settings_power_off_hold": "전원 끄기 길게",
     "settings_generator_at_startup": "시작 시 신호 발생기",
+    "settings_generator_keep_powered": "모듈 전원 유지",
     "settings_generator_reference": "1 kHz 기준",
     "settings_battery_gain": "배터리 게인",
     "settings_battery_offset": "배터리 오프셋",

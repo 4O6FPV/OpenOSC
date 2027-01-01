@@ -185,6 +185,7 @@
         "settings_wake_on_measurement": "Accendi con misura",
         "settings_power_off_hold": "Pressione per spegnere",
         "settings_generator_at_startup": "Generatore all'avvio",
+        "settings_generator_keep_powered": "Mantieni modulo acceso",
         "settings_generator_reference": "Riferimento 1 kHz",
         "settings_battery_gain": "Guadagno batteria",
         "settings_battery_offset": "Offset batteria",

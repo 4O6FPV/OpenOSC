@@ -30,6 +30,7 @@ enum class SettingsAction : uint8_t {
     ScaleSteps, // Settings > Keys & tips > Scope shortcuts > V/div steps (GitHub #649): 1-2-5 or all.
     AutoOffset, // Settings > Display > Scope shortcuts > AUTO vertical offset (GitHub #348): Auto or Keep 0 V.
     GeneratorReference, // Settings > Device > Power > 1 kHz reference (GitHub #362): the automatic probe-compensation square.
+    GeneratorKeepPowered, // ZT706S external generator module.
     Language, // Settings > Language: the user interface's language (i18n), in each language's own name.
     AdjustmentPopups, // Settings > Display > Adjustment pop-ups (GitHub #395, #418): Off, DMM, Scope or Both.
     MeasureInterleave, // Scope calibration > Interleave offset > Start measurement (ZT706S, GitHub #405).

@@ -185,6 +185,7 @@
         "settings_wake_on_measurement": "测量唤醒",
         "settings_power_off_hold": "关机长按",
         "settings_generator_at_startup": "开机时信号源",
+        "settings_generator_keep_powered": "保持模块供电",
         "settings_generator_reference": "1 kHz 基准信号",
         "settings_battery_gain": "电池增益",
         "settings_battery_offset": "电池偏移",

@@ -62,7 +62,8 @@ PropertyKind SettingsProperties::kind(unsigned row) const {
     switch (entry.action) {
     case Action::Brightness: case Action::BatteryGain: case Action::BatteryOffset: return PropertyKind::Number;
     case Action::SwapChannels: case Action::KeepScopeZoom:
-    case Action::InvertScaleKeys: case Action::ChannelMenuCycle: case Action::GeneratorReference: return PropertyKind::Toggle;
+    case Action::InvertScaleKeys: case Action::ChannelMenuCycle:
+    case Action::GeneratorReference: case Action::GeneratorKeepPowered: return PropertyKind::Toggle;
     case Action::AdjustmentPopups: case Action::ShowFps: case Action::ClockIndicator: case Action::PanDirection: case Action::MenuLeftKey: case Action::MenuContrast: case Action::HoldTime:
     case Action::BatteryDisplay: case Action::BatteryColor: case Action::RunProfile: case Action::BufferSize:
     case Action::BacklightTimeout: case Action::BacklightIdleLevel: case Action::PowerOffTimeout: case Action::MeasurementWake:
@@ -99,7 +100,7 @@ unsigned SettingsProperties::options(unsigned row) const {
     case Action::ClockIndicator: case Action::SwapChannels: return 2;
     case Action::AdjustmentPopups: return AdjustmentScreenCount;
     case Action::PanDirection: case Action::MenuLeftKey: case Action::KeepScopeZoom:
-    case Action::InvertScaleKeys: case Action::ChannelMenuCycle: case Action::GeneratorReference:
+    case Action::InvertScaleKeys: case Action::ChannelMenuCycle: case Action::GeneratorReference: case Action::GeneratorKeepPowered:
     case Action::AutoOffset: case Action::ScaleSteps: return 2;
 #if defined(OPENOSC_LITE)
     case Action::ScopeColors: return unsigned(ScopeScheme::Count);
@@ -137,6 +138,7 @@ unsigned SettingsProperties::option(unsigned row) const {
     case Action::AutoOffset: return prefs_.scope.keys.keepOffset;
     case Action::ScaleSteps: return prefs_.scope.keys.allScaleSteps;
     case Action::GeneratorReference: return prefs_.generatorReference != 0;
+    case Action::GeneratorKeepPowered: return prefs_.generatorKeepPowered;
     case Action::SwapChannels: return prefs_.swapChannels;
     case Action::AdjustmentPopups: return (prefs_.scopeAdjustmentPopups ? AdjustmentScope : 0) | (prefs_.meterAdjustmentPopups ? AdjustmentMeter : 0);
     case Action::PanDirection: return prefs_.panReverse;
@@ -188,7 +190,8 @@ void SettingsProperties::optionName(unsigned row, unsigned index, char *output, 
     case Action::AdjustmentPopups: text(IdleSettings::WakeNames[index % AdjustmentScreenCount]); break;
     case Action::ClockIndicator: case Action::SwapChannels:
     case Action::KeepScopeZoom: case Action::InvertScaleKeys: case Action::ChannelMenuCycle:
-    case Action::GeneratorReference: case Action::TooltipUsage: case Action::TooltipUnavailable: case Action::TooltipProgress:
+    case Action::GeneratorReference: case Action::GeneratorKeepPowered:
+    case Action::TooltipUsage: case Action::TooltipUnavailable: case Action::TooltipProgress:
     case Action::TooltipDone: case Action::TooltipAdvisory: text(index ? TextId::On : TextId::Off); break;
     case Action::HoldTime: { static constexpr const char *holds[] = {"1 s", "1.5 s", "2 s"}; std::snprintf(output, capacity, "%s", holds[index % 3]); break; }
     case Action::RunProfile: {
@@ -321,6 +324,7 @@ bool SettingsProperties::choose(unsigned row, unsigned index) {
     case Action::AutoOffset: prefs_.scope.keys.keepOffset = index != 0; break;
     case Action::ScaleSteps: prefs_.scope.keys.allScaleSteps = index != 0; break;
     case Action::GeneratorReference: prefs_.generatorReference = index != 0; break;
+    case Action::GeneratorKeepPowered: prefs_.generatorKeepPowered = index != 0; break;
     case Action::SwapChannels: prefs_.swapChannels = index; break;
     case Action::AdjustmentPopups:
         prefs_.scopeAdjustmentPopups = index & AdjustmentScope;

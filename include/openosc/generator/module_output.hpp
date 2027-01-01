@@ -13,7 +13,7 @@ namespace openosc::generator {
 // Run-mode changes only between frames: clockBusy() while one is on the wire (the change is refused
 // as Busy, nothing stopped), then the UART stops and starts again on the new PCLK1; a frame that was
 // waiting for its acknowledge goes again whole. The output is not switched off for it.
-// enabled() is what was asked (ON/OFF); applied what the module acknowledged (unknown after reset, a
+// enabled() is what was asked (ON/OFF); applied what the module acknowledged (also Off with no supply, unknown after reset, a
 // timeout, a stuck UART or while a frame is on its way): never On without the module's acknowledge.
 // status(): Busy until acknowledged, Ok, Timeout (no acknowledge after ModuleLink::Attempts),
 // HardwareError (UART did not start or finish). After a failure the latest requested state goes
@@ -40,6 +40,11 @@ public:
     // Recovery uses the latest request and policy.
     // A confirmed reference reports the user's output as OFF.
     void reference(bool allowed);
+    // DataAccess owns the supply bit. The UART must not drive an unpowered module.
+    bool powered() const { return power_ != Power::Off; }
+    bool starting() const { return power_ == Power::Starting; }
+    void powerDown();
+    void powerUp();
     void service();
     bool clockBusy() const { return !link_.suspendable(); }
     bool suspendForClock();
@@ -100,5 +105,8 @@ private:
     uint32_t sentEpoch_ = 0;            // The interrupt's TC count when the frame awaiting its ACK ended.
     bool requested_ = false, running_ = false, portFailed_ = false, onWire_ = false;
     bool reference_ = false;            // OFF plays the calibration reference (reference()).
+    enum class Power : uint8_t { Ready, Off, Starting };
+    Power power_ = Power::Ready; // DataAccess puts the module in Off at boot.
+    uint32_t poweredAt_ = 0;
 };
 } // namespace openosc::generator

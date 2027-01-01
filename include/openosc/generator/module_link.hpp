@@ -21,6 +21,13 @@ public:
     static constexpr uint32_t ExchangeMs = TransmitMs + Attempts * (TransmitMs + AcknowledgeMs);
     enum class State : uint8_t { Idle, Waiting, Sending, Acknowledging };
     enum class Failure : uint8_t { None, Timeout, Stuck }; // Stuck: the UART must be stopped.
+    // The UART is stopped and no earlier frame or ACK can still be used.
+    void reset() {
+        state_ = State::Idle;
+        status_ = DataStatus::Ok;
+        attempts_ = 0;
+        offPending_ = wavePending_ = currentOff_ = false;
+    }
     void submit(const ModuleWave::Frame &frame);     // ON: after a waiting OFF.
     void submitOff(const ModuleWave::Frame &frame);  // OFF: before every older ON, which it drops.
     bool due() const { return state_ == State::Waiting; }

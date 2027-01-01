@@ -116,7 +116,12 @@ constexpr Setting Settings[] = {
      [](P &v, unsigned i) { return indexed(v.holdTime, i, 3); }},
     {"generator.startup_output", Kind::Name, 0, nullptr, nullptr, [](P &t, const P &f) { t.generatorStartup = f.generatorStartup; },
      [](P &v, unsigned i) { return indexed(v.generatorStartup, i, 2); }},
-    {"generator.reference_output", Kind::Bool, 0, "true", nullptr, [](P &t, const P &f) { t.generatorReference = f.generatorReference; }, nullptr},
+    {"generator.reference_output", Kind::Bool, 0, P::DefaultReference ? "true" : "false", nullptr,
+     [](P &t, const P &f) { t.generatorReference = f.generatorReference; }, nullptr},
+#if OPENOSC_BOARD == 706
+    {"generator.keep_powered", Kind::Bool, 0, "false", nullptr,
+     [](P &t, const P &f) { t.generatorKeepPowered = f.generatorKeepPowered; }, nullptr},
+#endif
     {"power.battery_gain_permille", Kind::Number, 0, nullptr, nullptr,
      [](P &t, const P &f) { t.batteryGainPermille = f.batteryGainPermille; }, nullptr},
     {"power.battery_offset_mv", Kind::Number, 0, nullptr, nullptr, [](P &t, const P &f) { t.batteryOffsetMv = f.batteryOffsetMv; }, nullptr},

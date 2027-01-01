@@ -872,7 +872,7 @@ void test_scope_auto_offset_setting_round_trip() {
     TEST_ASSERT_EQUAL(int(ScopeKeys::Auto::Quick), int(decoded.scope.keys.automatic));
 }
 
-// Issue #362: Settings > Device > Power > Generator > 1 kHz reference, after Generator at startup. On by default; the
+// Issue #362: Settings > Device > Power > Generator > 1 kHz reference, after Generator at startup. The
 // toggle changes only the automatic reference square, never the manual generator settings, and is saved.
 void test_power_generator_reference_setting_round_trip() {
     using Page = ui::SettingsPage;
@@ -886,14 +886,25 @@ void test_power_generator_reference_setting_round_trip() {
     TEST_ASSERT_EQUAL(int(TextId::SettingsGeneratorReference), int(settings.entry(row).name));
 
     Preferences initial, decoded;
-    TEST_ASSERT_TRUE(initial.generatorReference != 0);
+    TEST_ASSERT_EQUAL(OPENOSC_BOARD == 703, initial.generatorReference);
     initial.generatorStartup = 1;
     initial.generatorLastOutput = 1;
     ui::SettingsProperties rows(settings, initial, initial.scope.runMode);
     TEST_ASSERT_EQUAL(int(ui::PropertyKind::Toggle), int(rows.kind(row)));
     TEST_ASSERT_EQUAL_UINT(2, rows.options(row));
-    TEST_ASSERT_EQUAL_UINT(1, rows.option(row));
+    TEST_ASSERT_EQUAL_UINT(OPENOSC_BOARD == 703, rows.option(row));
     static char json[PreferencesJson::MaxBytes + 1];
+#if OPENOSC_BOARD == 706
+    const auto keep = row + 1;
+    TEST_ASSERT_EQUAL(int(Action::GeneratorKeepPowered), int(settings.entry(keep).action));
+    TEST_ASSERT_EQUAL(int(ui::PropertyKind::Toggle), int(rows.kind(keep)));
+    TEST_ASSERT_EQUAL_UINT(0, rows.option(keep));
+    TEST_ASSERT_TRUE(rows.choose(keep, 1));
+    TEST_ASSERT_EQUAL_UINT(1, rows.option(keep));
+    TEST_ASSERT_FALSE(rows.preferences().generatorReference);
+#else
+    TEST_ASSERT_EQUAL(int(Action::Back), int(settings.entry(row + 1).action));
+#endif
     for (unsigned option : {0u, 1u}) {
         TEST_ASSERT_TRUE(rows.choose(row, option));
         TEST_ASSERT_EQUAL(option != 0, rows.preferences().generatorReference != 0);
@@ -904,6 +915,7 @@ void test_power_generator_reference_setting_round_trip() {
         TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
         TEST_ASSERT_TRUE(PreferencesJson::parse(json, bytes, decoded));
         TEST_ASSERT_EQUAL(option != 0, decoded.generatorReference != 0);
+        TEST_ASSERT_EQUAL(OPENOSC_BOARD == 706, decoded.generatorKeepPowered);
         TEST_ASSERT_EQUAL_UINT(1, decoded.generatorStartup);
     }
     TEST_ASSERT_FALSE(rows.choose(row, 2));
@@ -1194,6 +1206,10 @@ void test_diode_tones_settings_round_trip() {
     TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
     TEST_ASSERT_NULL(std::strstr(json, "\"diode_tones\""));
     settings.meter.diodeTones = true;
+    if (!board::Current::Features.diodeTones) {
+        TEST_ASSERT_FALSE(settings.valid());
+        return;
+    }
     TEST_ASSERT_TRUE(settings.valid());
     bytes = PreferencesJson::encode(settings, json, sizeof json);
     TEST_ASSERT_NOT_NULL(std::strstr(json, "\"diode_tones\""));

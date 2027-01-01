@@ -91,8 +91,7 @@ bool AnalogFrontend::scope(const FrontendSettings &settings,int16_t triggerLevel
                 word |= 1U << (6 + c);
             word |= 1U << (14 + c);
         }
-    scopeWord_ = word;
-    ControlLatch::write(scopeWord_ | (scopeMeterPowered_ ? MeterPower : 0));
+    applyWord(word | (scopeMeterPowered_ ? MeterPower : 0));
     usbtrace::mark(usbtrace::Tag::Latched);
     GPIOE->BSRR = (settings.enabled[0] || settings.enabled[1]) ? GPIO_PIN_8 : uint32_t(GPIO_PIN_8) << 16;
     GPIOC->BSRR = settings.coupling[0] == Coupling::Dc ? GPIO_PIN_12 : uint32_t(GPIO_PIN_12) << 16;
@@ -130,22 +129,37 @@ bool AnalogFrontend::scope(const FrontendSettings &settings,int16_t triggerLevel
     usbtrace::mark(usbtrace::Tag::FrontendEnd);
     return true;
 }
+void AnalogFrontend::applyWord(uint16_t word) {
+    // Range, interleave and DMM changes must preserve the independent ZT706S supply.
+    constexpr uint16_t mask = board::Current::GeneratorControlBits;
+    controlWord_ = (word & ~mask) | (controlWord_ & mask);
+    ControlLatch::write(controlWord_);
+}
+#if OPENOSC_BOARD == 706
+void AnalogFrontend::generatorPower(bool enabled) {
+    // Even before the first capture the latch must keep the instrument itself powered.
+    if (!controlWord_) controlWord_ = board::Current::BootPowerControlWord;
+    constexpr uint16_t mask = board::Current::GeneratorControlBits;
+    controlWord_ = (controlWord_ & ~mask) | (enabled ? mask : 0);
+    ControlLatch::write(controlWord_);
+}
+#endif
 void AnalogFrontend::scopeMeterPower(bool enabled) {
     if (scopeMeterPowered_ == enabled) return;
     scopeMeterPowered_ = enabled;
-    if (scopeActive_) ControlLatch::write(scopeWord_ | (enabled ? MeterPower : 0));
+    if (scopeActive_) applyWord((controlWord_ & ~MeterPower) | (enabled ? MeterPower : 0));
     else if (!enabled) multimeterOff(); // Scope is waiting for its first capture after a DMM screen.
 }
 void AnalogFrontend::multimeterOff() {
     initialize();
-    ControlLatch::write(0x1600); // The scope word with both channels off.
+    applyWord(0x1600); // The scope word with both channels off.
     GPIOE->BSRR = uint32_t(GPIO_PIN_8) << 16;
     scopeActive_ = false;
     scopeMeterPowered_ = false;
 }
 void AnalogFrontend::multimeter() {
     initialize();
-    ControlLatch::write(0x1200 | MeterPower | board::Current::GeneratorControlBits);
+    applyWord(0x1200 | MeterPower);
     GPIOE->BSRR = uint32_t(GPIO_PIN_8) << 16;
     scopeActive_ = false;
     scopeMeterPowered_ = false;

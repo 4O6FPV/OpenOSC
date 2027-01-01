@@ -321,6 +321,12 @@ bool PreferencesJson::parse(const char *input, size_t bytes, Preferences &output
         if (!generator["reference_output"].is<bool>()) return false;
         candidate.generatorReference = generator["reference_output"].as<bool>();
     }
+#if OPENOSC_BOARD == 706
+    if (generator.containsKey("keep_powered")) {
+        if (!generator["keep_powered"].is<bool>()) return false;
+        candidate.generatorKeepPowered = generator["keep_powered"].as<bool>();
+    }
+#endif
     if (generator.containsKey("shape")) {
         if (!generator["shape"].is<const char *>())
             return false;
@@ -445,7 +451,11 @@ size_t PreferencesJson::encode(const Preferences &values, char *output, size_t c
     document["generator"]["square_drive"] = generatorDrives[values.generatorSquareDrive];
     document["generator"]["startup_output"] = generatorStartups[values.generatorStartup];
     document["generator"]["last_output"] = bool(values.generatorLastOutput);
-    if (!values.generatorReference) document["generator"]["reference_output"] = false;
+    if (values.generatorReference != Preferences::DefaultReference)
+        document["generator"]["reference_output"] = values.generatorReference;
+#if OPENOSC_BOARD == 706
+    if (values.generatorKeepPowered) document["generator"]["keep_powered"] = true;
+#endif
 #if !defined(OPENOSC_LITE)
     arrangement(document["generator"].as<JsonObject>(), "arrangement", values.generatorArrangement);
 #endif

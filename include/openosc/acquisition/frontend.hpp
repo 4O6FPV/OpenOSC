@@ -48,6 +48,9 @@ public:
     explicit AnalogFrontend(const calibration::ScopeCalibration &calibration) : calibration_(calibration) {}
     bool scope(const FrontendSettings &settings,int16_t triggerLevel);
     void scopeMeterPower(bool enabled); // Change only the meter's supply while using the scope path.
+#if OPENOSC_BOARD == 706
+    void generatorPower(bool enabled);
+#endif
     void multimeter();
     void multimeterOff(); // The DMM chip unpowered, as on MODE to the scope.
     static bool rangeForMillivolts(uint32_t value, unsigned &index) { return VoltageRanges::index(value, index); }
@@ -69,13 +72,14 @@ public:
 
 private:
     void initialize();
+    void applyWord(uint16_t word);
     const calibration::ScopeCalibration &calibration_;
     uint32_t generation_ = 0; // Of the compares applied: another one is a change of the analog path.
     bool initialized_ = false;
     bool referenceReady_ = false;
     bool scopeActive_ = false, settling_ = false, forced_ = false;
     bool scopeMeterPowered_ = false;
-    uint16_t scopeWord_ = 0;
+    uint16_t controlWord_ = 0;
     uint32_t changedAt_ = 0, applies_ = 0;
     FrontendSettings previous_;
     int16_t previousLevel_=0;

@@ -52,11 +52,42 @@ bool DataAccess::referenceAllowed() const {
                                                 scopeEnabled(), zeroBusy(), serial_.enabled()});
 #endif
 }
+#if OPENOSC_BOARD == 706
+void DataAccess::serviceModule() {
+    if (clockSuspended_) return;
+    const bool reference = referenceAllowed();
+    generator_.reference(reference);
+    bool needed = generator_.enabled() || reference || (keepGeneratorPowered_ && initialized_ && !stopping_);
+    if (!generator_.powered()) {
+        if (!needed) return;
+        frontend_.generatorPower(true);
+        generator_.powerUp();
+    }
+    // Avoid shifting the shared latch during DMM startup (#737). Keep sending the
+    // zero waveform in the meantime. A silent meter cannot hold the supply forever.
+    constexpr uint32_t MeterStartupUs = 2000000;
+    if (!needed && active_ && !stopping_ && meterEnabled() && !watchdog_.off() && timeUs_ < dmmActivatedAtUs_ + MeterStartupUs) {
+        const auto &r = meter_.latest();
+        needed = !r.sequence || r.timestampUs < dmmActivatedAtUs_ || dmm::Functions::starting(r);
+    }
+    // A cancelled cold start can stop immediately. Otherwise finish the zero frame
+    // or its bounded retries before releasing the UART and cutting the supply.
+    if (needed || !generator_.starting()) {
+        generator_.service();
+        if (needed || generator_.busy()) return;
+    }
+    generator_.powerDown();
+    frontend_.generatorPower(false);
+}
+#endif
 OPENOSC_GD32_HOT_CODE("service") void DataAccess::serviceStreams(uint32_t now) {
     timeUs_ += uint64_t(uint32_t(now - previousTick_)) * 1000;
     previousTick_ = now;
     StorageAdmission::service(now); // A NOR SPI stop that failed is tried again: the barrier goes once it holds.
-#if OPENOSC_BOARD == 703 && !defined(OPENOSC_GD32H737)
+#if OPENOSC_BOARD == 706
+    serviceModule();
+#else
+#if !defined(OPENOSC_GD32H737)
 #if defined(OPENOSC_LITE)
     const bool parkIdle = initialized_ && active_ && !stopping_ && !clockSuspended_ && !zeroBusy();
 #else
@@ -64,9 +95,10 @@ OPENOSC_GD32_HOT_CODE("service") void DataAccess::serviceStreams(uint32_t now) {
 #endif
     generator_.reference(referenceAllowed(), parkIdle);
 #else
-    generator_.reference(referenceAllowed()); // Let the Scope reference replace a queued boot OFF before transmission.
+    generator_.reference(referenceAllowed());
 #endif
     generator_.service();
+#endif
     followBusLoad(); // After a generator fault too: the plans follow the bus load it leaves.
     if (active_ && !stopping_ && scopeEnabled()) counters_.service(now);
     uart_.service(now);

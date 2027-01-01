@@ -225,6 +225,7 @@
         "settings_wake_on_measurement": "Réveil sur mesure",
         "settings_power_off_hold": "Appui long arrêt",
         "settings_generator_at_startup": "Générateur au démarrage",
+        "settings_generator_keep_powered": "Garder le module alimenté",
         "settings_generator_reference": "Référence 1 kHz",
         "settings_battery_gain": "Gain batterie",
         "settings_battery_offset": "Décalage batterie",

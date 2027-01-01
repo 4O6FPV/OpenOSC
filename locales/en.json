@@ -254,6 +254,7 @@
         "settings_wake_on_measurement": "Wake on measurement",
         "settings_power_off_hold": "Power-off hold",
         "settings_generator_at_startup": "Generator at startup",
+        "settings_generator_keep_powered": "Keep module powered",
         "settings_generator_reference": "1 kHz reference",
         "settings_battery_gain": "Battery gain",
         "settings_battery_offset": "Battery offset",

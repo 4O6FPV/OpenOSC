@@ -63,6 +63,7 @@ struct Preferences {
     // Status bar > Battery color (#502). Use the padding before generatorArbitraryRate.
     // Inherit keeps the current screen's text color. The low-battery warning always takes priority.
     uint8_t batteryColor = ColorValue::Inherit;
+    bool generatorKeepPowered = false; // ZT706S idle supply. Uses the last byte before generatorArbitraryRate.
     static constexpr bool batteryColorValid(uint8_t color) { return color < ColorCatalog::Swatches || color == ColorValue::Inherit; }
     uint32_t generatorArbitraryRate = 1024000;
     bool menuLeftStep = false; // Settings > Display > Left key in menus. Uses the padding before generatorMillihertz.
@@ -77,7 +78,8 @@ struct Preferences {
     uint16_t generatorMinimumCode = 1000, generatorMaximumCode = 3000;
     generator::Program generatorProgram;
     uint8_t generatorSquareDrive = 0; // generator::SquareDrive (ZT703S Dedicated square): 0 factory, 1 PWM.
-    bool generatorReference = true; // Automatic 1 kHz while the Scope is active and the user's output is off.
+    static constexpr bool DefaultReference = board::Current::Features.generator != board::GeneratorDriver::SerialModule;
+    bool generatorReference = DefaultReference; // Automatic 1 kHz while Scope is active and the user's output is off.
     // Settings > Display > Adjustment pop-ups (GitHub #395, #418): Off, DMM, Scope or Both. Scope: a value
     // pop-up on the Scope view while a setting changes; DMM: the function the DMM settles on after F1-F4.
     // Absent from older files: none; their On (the Scope's key alone) covers both screens (PreferencesJson).

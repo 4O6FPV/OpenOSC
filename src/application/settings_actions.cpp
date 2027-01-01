@@ -214,7 +214,8 @@ void ApplicationController::applySettings(const Preferences &chosen, uint32_t no
     prefs_.idle = chosen.idle;
     prefs_.generatorStartup = chosen.generatorStartup; // The confirmed state is already followed.
     prefs_.generatorReference = chosen.generatorReference;
-    data_.referenceOutput(prefs_.generatorReference);
+    prefs_.generatorKeepPowered = chosen.generatorKeepPowered;
+    data_.generatorPolicy(prefs_.generatorReference, prefs_.generatorKeepPowered);
     prefs_.panReverse = chosen.panReverse; prefs_.holdTime = chosen.holdTime;
     prefs_.scopeAdjustmentPopups = chosen.scopeAdjustmentPopups;
     prefs_.meterAdjustmentPopups = chosen.meterAdjustmentPopups;

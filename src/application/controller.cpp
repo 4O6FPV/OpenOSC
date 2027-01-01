@@ -387,7 +387,7 @@ void ApplicationController::applyPreferences() {
     state_.scope.measurements = prefs_.scope.measurements;
     for (unsigned c = 0; c < 2; ++c) state_.scope.millivoltsPerDivision[c] = prefs_.millivolts[c];
     state_.meter.function = prefs_.meterFunction;
-    data_.referenceOutput(prefs_.generatorReference);
+    data_.generatorPolicy(prefs_.generatorReference, prefs_.generatorKeepPowered);
 #if !defined(OPENOSC_LITE)
     configureDecoder();
 #endif

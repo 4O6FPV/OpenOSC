@@ -52,7 +52,11 @@ bool DataAccess::initialize(MeasurementMode view, FactoryRecordPolicy factoryRec
         status_ = DataStatus::HardwareError;
         return false;
     }
-    generator_.disable(); // A known OFF state (the ZT706S module may still play what it had).
+#if OPENOSC_BOARD == 706
+    generator_.powerDown(); // BootPowerControlWord leaves the module unpowered.
+#else
+    generator_.disable();
+#endif
     initialized_ = true;
     return select(view == MeasurementMode::Generator ? MeasurementMode::Oscilloscope : view);
 }
@@ -142,7 +146,7 @@ void DataAccess::applyMeterPower(bool enabled) {
     if (parallel_) {
         frontend_.scopeMeterPower(enabled);
     } else if (enabled) {
-        generator_.reference(false); // The Scope's reference ends: the ZT706S module gets its zero frame.
+        generator_.reference(false); // The Scope's reference ends.
         frontend_.multimeter();
     } else {
         frontend_.multimeterOff();

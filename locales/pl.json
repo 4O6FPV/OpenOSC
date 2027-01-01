@@ -218,6 +218,7 @@
         "settings_wake_on_measurement": "Wybudź przy pomiarze",
         "settings_power_off_hold": "Przytrzymanie wył.",
         "settings_generator_at_startup": "Generator przy starcie",
+        "settings_generator_keep_powered": "Pozostaw moduł włączony",
         "settings_generator_reference": "Wzorzec 1 kHz",
         "settings_battery_gain": "Wzmocnienie baterii",
         "settings_battery_offset": "Offset baterii",

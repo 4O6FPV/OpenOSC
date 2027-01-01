@@ -165,6 +165,9 @@ constexpr SettingsEntry power[] = {
 constexpr SettingsEntry powerGenerator[] = {
     {TextId::SettingsGeneratorAtStartup, Action::GeneratorStartup},
     {TextId::SettingsGeneratorReference, Action::GeneratorReference}, // GitHub #362: the automatic 1 kHz square.
+#if OPENOSC_BOARD == 706
+    {TextId::SettingsGeneratorKeepPowered, Action::GeneratorKeepPowered},
+#endif
     {TextId::Back, Action::Back},
 };
 // The battery display trim (GitHub #107), apart from the Status bar's choice of how it is shown.

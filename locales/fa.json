@@ -4173,6 +4173,7 @@
         "settings_generator_layout": {
             "full": "چیدمان ژنراتور سیگنال"
         },
+        "settings_generator_keep_powered": {"full": "روشن نگه داشتن ماژول"},
         "settings_generator_reference": {
             "full": "مرجع 1 kHz"
         },

@@ -332,6 +332,7 @@
             "full": "Generador al arrancar",
             "short": "Generador inicio"
         },
+        "settings_generator_keep_powered": "Mantener módulo encendido",
         "settings_generator_reference": {
             "full": "Referencia de 1 kHz",
             "short": "Referencia 1 kHz"

@@ -99,7 +99,7 @@ The ZT706S sends the waveform to its generator module as the 512-byte frame the 
 - **Levels.** The module receives `round(code × 255 / 4095)`. Codes 0, 2048 and 4095 become bytes 0, 128 and 255. `SOUR:ARB:DATA?` returns the original codes, which the preview also uses. **Amplitude** applies to the built-in waveforms. The output voltage for each byte has not been measured.
 - **Rate.** The instrument picks the divisor whose rate, 200 MHz ÷ divisor, is nearest the requested rate. When two divisors are equally near, it takes the higher rate. Divisor 1 gives the highest nominal rate, 200 MS/s. The stock firmware uses this divisor for its 20-point sine at 10 MHz. A request for 150 MS/s selects 200 MS/s, and a request for 120 MS/s selects 100 MS/s. The screen shows the resulting rate. ZT706S rates and frequencies are nominal.
 - **Confirmation.** A new table or rate while the output is on sends a new frame. The screen shows **SENDING** until the module returns the frame's checksum byte. SCPI commands that send a frame, including `SOUR:ARB:DATA`, `SOUR:ARB:SRAT`, `SOUR:FREQ` in AWG mode and `OUTP ON`, complete with that answer. `*OPC?` waits for it. If the module does not answer, the command reports `-240` and the instrument retries as it does for the built-in waveforms.
-- **Off.** **Output OFF** sends the module's zero waveform, as for every other waveform. The loaded table stays in RAM.
+- **Off.** By default, **Output OFF** sends a zero waveform and cuts power to the module. The loaded table stays in RAM. See [ZT706S generator power](GENERATOR_SWEEP_BURST.md#zt706s-generator-power) for the cold-start signal, the optional reference and how to keep the module powered.
 
 ## Limits and errors
 

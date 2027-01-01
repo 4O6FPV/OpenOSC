@@ -10,8 +10,7 @@
 // - The generator is asked once a point (BodePort::tune) and polled (tuned): the DAC is confirmed at
 //   once, the module only by its acknowledge of exactly that frame with the output ON; the settle counts
 //   from it. Its bounded retries are ModuleRecovery's; Failed or MaximumTuneMs fails the sweep.
-// - ZT706S gating: the module's control-word bit 10 is in every Scope and DMM word, so Bode needs no
-//   enable of its own.
+// - On ZT706S the normal output request also starts the module supply. Bode waits for the first ACK.
 // - The original capture request (its channels' couplings too: the sweep's are AC, GitHub #87) and
 //   generator settings and output state are kept when the sweep starts
 //   and put back when it ends (done, stopped, failed) and whenever the panel goes: Exit/MODE, a mode
